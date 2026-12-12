@@ -12,6 +12,11 @@ impl KafkaView {
         let connect_configured = !value(&self.connect_endpoint, cx).is_empty();
         let schema_registry_configured = !value(&self.schema_registry_endpoint, cx).is_empty();
         let compact = f32::from(window.viewport_size().width) < 1040.0;
+        let connect_panel = ramag_ui::workbench_panel(cx);
+        let sasl_panel = ramag_ui::workbench_panel(cx);
+        let tls_panel = ramag_ui::workbench_panel(cx);
+        let broker_metrics_panel = ramag_ui::workbench_panel(cx);
+        let schema_registry_panel = ramag_ui::workbench_panel(cx);
         v_flex()
             .id("kafka-config")
             .debug_selector(|| "kafka-config".into())
@@ -102,17 +107,13 @@ impl KafkaView {
                             ),
                     )
                     .child(
-                        v_flex()
+                        connect_panel
                             .id("kafka-connect-config")
                             .debug_selector(|| "kafka-connect-config".into())
                             .w_full()
                             .min_w_0()
                             .gap(px(10.0))
                             .p(px(12.0))
-                            .border_1()
-                            .border_color(theme.border.opacity(0.82))
-                            .rounded(theme.radius)
-                            .bg(theme.secondary)
                             .child(
                                 div()
                                     .text_xs()
@@ -178,15 +179,11 @@ impl KafkaView {
                     )
                     .when(sasl, |form| {
                         form.child(
-                            v_flex()
-                                .w_full()
-                                .min_w_0()
-                                .gap(px(10.0))
+                            sasl_panel
+                                .id("kafka-sasl-config")
+                                .debug_selector(|| "kafka-sasl-config".into())
                                 .p(px(12.0))
-                                .border_1()
-                                .border_color(theme.border.opacity(0.82))
-                                .rounded(theme.radius)
-                                .bg(theme.secondary)
+                                .gap(px(10.0))
                                 .child(div().text_xs().text_color(theme.muted_foreground).child("SASL 认证"))
                                 .child(self.render_sasl_mechanisms(cx))
                                 .child(
@@ -207,15 +204,11 @@ impl KafkaView {
                     })
                     .when(tls, |form| {
                         form.child(
-                            v_flex()
-                                .w_full()
-                                .min_w_0()
-                                .gap(px(10.0))
+                            tls_panel
+                                .id("kafka-tls-config")
+                                .debug_selector(|| "kafka-tls-config".into())
                                 .p(px(12.0))
-                                .border_1()
-                                .border_color(theme.border.opacity(0.82))
-                                .rounded(theme.radius)
-                                .bg(theme.secondary)
+                                .gap(px(10.0))
                                 .child(div().text_xs().text_color(theme.muted_foreground).child("TLS 证书路径"))
                                 .child(field("CA 证书", Input::new(&self.ca_cert_path).small(), 0.0))
                                 .child(
@@ -254,17 +247,13 @@ impl KafkaView {
                             ),
                     )
                     .child(
-                        v_flex()
+                        broker_metrics_panel
                             .id("kafka-broker-metrics-auth")
                             .debug_selector(|| "kafka-broker-metrics-auth".into())
                             .w_full()
                             .min_w_0()
                             .gap(px(10.0))
                             .p(px(12.0))
-                            .border_1()
-                            .border_color(theme.border.opacity(0.82))
-                            .rounded(theme.radius)
-                            .bg(theme.secondary)
                             .child(
                                 div()
                                     .text_xs()
@@ -299,17 +288,13 @@ impl KafkaView {
                             ),
                     )
                     .child(
-                        v_flex()
+                        schema_registry_panel
                             .id("kafka-schema-registry-config")
                             .debug_selector(|| "kafka-schema-registry-config".into())
                             .w_full()
                             .min_w_0()
                             .gap(px(10.0))
                             .p(px(12.0))
-                            .border_1()
-                            .border_color(theme.border.opacity(0.82))
-                            .rounded(theme.radius)
-                            .bg(theme.secondary)
                             .child(
                                 div()
                                     .text_xs()
