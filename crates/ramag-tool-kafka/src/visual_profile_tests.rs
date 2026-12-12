@@ -63,6 +63,8 @@ fn kafka_welcome_action_stays_reachable_in_a_short_compact_window(cx: &mut TestA
     let mut cluster = KafkaClusterConfig::new("Compact Kafka", vec!["127.0.0.1:19092".into()]);
     cluster.schema_registry.endpoint = Some("http://127.0.0.1:18081".into());
     cluster.connect.endpoint = Some("http://127.0.0.1:18083".into());
+    cluster.security_protocol = ramag_domain::entities::KafkaSecurityProtocol::SaslSsl;
+    cluster.sasl_mechanism = Some(ramag_domain::entities::KafkaSaslMechanism::ScramSha256);
     let service = Arc::new(KafkaService::new(
         Arc::new(FakeKafkaDriver),
         Arc::new(FakeStorage {
@@ -207,6 +209,36 @@ fn kafka_welcome_action_stays_reachable_in_a_short_compact_window(cx: &mut TestA
         "已配置可选资源地址时应显示认证字段"
     );
     assert!(visual_cx.debug_bounds("kafka-ksqldb-config").is_none());
+    for theme in [ramag_ui::Mode::Light, ramag_ui::Mode::Dark] {
+        visual_cx.update(|_, app| ramag_ui::apply_theme(theme, app));
+        for (width, height) in [(360.0, 640.0), (1024.0, 720.0), (1440.0, 900.0)] {
+            visual_cx.simulate_resize(size(px(width), px(height)));
+            visual_cx.run_until_parked();
+            for selector in [
+                "kafka-connect-config",
+                "kafka-sasl-config",
+                "kafka-tls-config",
+                "kafka-broker-metrics-auth",
+                "kafka-schema-registry-config",
+            ] {
+                assert_within_width(visual_cx, selector, width);
+            }
+        }
+    }
+    kafka_entity.update(visual_cx, |view, cx| {
+        view.security_protocol = ramag_domain::entities::KafkaSecurityProtocol::Plaintext;
+        cx.notify();
+    });
+    visual_cx.run_until_parked();
+    assert!(visual_cx.debug_bounds("kafka-sasl-config").is_none());
+    assert!(visual_cx.debug_bounds("kafka-tls-config").is_none());
+    kafka_entity.update(visual_cx, |view, cx| {
+        view.security_protocol = ramag_domain::entities::KafkaSecurityProtocol::SaslSsl;
+        cx.notify();
+    });
+    visual_cx.run_until_parked();
+    assert!(visual_cx.debug_bounds("kafka-sasl-config").is_some());
+    assert!(visual_cx.debug_bounds("kafka-tls-config").is_some());
 
     visual_cx.simulate_resize(size(px(1024.0), px(720.0)));
     visual_cx.run_until_parked();

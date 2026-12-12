@@ -2393,6 +2393,16 @@ Linux/macOS Kafka 工作台各 61 项测试通过，远端分支已清理。
 将已配置双端点的资源卡片回归扩展至明暗主题和三个窗口尺寸；保留未配置资源隐藏和概览快捷入口测试。
 按现行 Sprite Rustfmt/严格 Clippy 与 GitHub 三平台 CI 执行，真实窗口和辅助功能证据仍须另行取得。
 
+[PR #38](https://github.com/bruceblink/ramag-platform/pull/38) 已 Rebase 合并至 `da53db87c9a8360fd38ed8306f4b2c73d3b9f186`，
+[Desktop CI #48949616256](https://github.com/bruceblink/ramag-platform/actions/runs/48949616256) 源码与三平台门禁通过，
+Linux/macOS Kafka 工作台各 61 项测试通过，远端分支已清理。
+
+以 `da53db87c9a8360fd38ed8306f4b2c73d3b9f186` 为基线继续连接配置表面统一（待验收）：
+Kafka Connect、SASL、TLS、Broker 指标认证和 Schema Registry 配置分组复用共享工作台面板。
+保留 Topic 管理模式的警示边框、原字段尺寸与顺序、条件显示、认证草稿及保存/测试连接行为。
+新增 SASL_SSL 配置下的明暗主题和三个窗口尺寸检查，并验证切换至 PLAINTEXT 时 SASL/TLS 分组隐藏，
+切回后恢复；不修改凭据存储和连接协议。
+
 
 
 #### Kafka 工作台 UI 重新设计（2026-12-08，历史记录）
