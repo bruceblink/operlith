@@ -355,6 +355,20 @@ fn overview_shortcuts_use_shared_navigation_with_partial_metadata(cx: &mut TestA
         for (width, height) in [(360.0, 640.0), (1024.0, 768.0), (1440.0, 900.0)] {
             cx.simulate_resize(size(px(width), px(height)));
             cx.run_until_parked();
+            let partial = cx.debug_bounds("kafka-overview-partial");
+            let gutter = cx.debug_bounds("kafka-overview-v-scrollbar");
+            let viewport = cx.debug_bounds("kafka-overview-scroll-viewport");
+            assert!(
+                partial
+                    .zip(gutter)
+                    .zip(viewport)
+                    .is_some_and(|((partial, gutter), viewport)| {
+                        partial.right() <= gutter.origin.x
+                            && gutter.right() <= viewport.right()
+                            && gutter.size.width == px(16.0)
+                    }),
+                "partial overview must preserve the dedicated scrollbar gutter: width={width}"
+            );
             let grid = cx.debug_bounds("kafka-overview-key-data-grid");
             assert!(grid.is_some(), "configured resource grid");
             for selector in [

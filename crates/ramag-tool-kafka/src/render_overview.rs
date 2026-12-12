@@ -88,34 +88,39 @@ impl KafkaView {
                     &theme,
                 ));
             match metadata {
-                None => v_flex()
-                    .id("kafka-overview-partial")
-                    .debug_selector(|| "kafka-overview-partial".into())
-                    .flex_1()
-                    .min_w_0()
-                    .min_h_0()
-                    .overflow_y_scroll()
-                    .p(px(22.0))
-                    .gap(px(14.0))
-                    .child(
-                        ramag_ui::pulse_ui::pulse_status_notice_with_label(
-                            ramag_ui::pulse_ui::PulseStatus::Unavailable,
-                            "元数据未取得",
-                            "请刷新元数据或检查集群配置；已取得的资源仍可查看。",
-                            cx,
+                None => {
+                    let partial = v_flex()
+                        .id("kafka-overview-partial")
+                        .debug_selector(|| "kafka-overview-partial".into())
+                        .flex_1()
+                        .min_w_0()
+                        .min_h_0()
+                        .items_stretch()
+                        .overflow_y_scroll()
+                        .track_scroll(&self.overview_scroll)
+                        .p(px(22.0))
+                        .gap(px(14.0))
+                        .child(
+                            ramag_ui::pulse_ui::pulse_status_notice_with_label(
+                                ramag_ui::pulse_ui::PulseStatus::Unavailable,
+                                "元数据未取得",
+                                "请刷新元数据或检查集群配置；已取得的资源仍可查看。",
+                                cx,
+                            )
+                            .id("kafka-overview-metadata-unavailable")
+                            .role(gpui_kit::Role::Status)
+                            .aria_label("元数据未取得，请刷新或检查配置")
+                            .flex_none()
+                            .whitespace_normal(),
                         )
-                        .id("kafka-overview-metadata-unavailable")
-                        .role(gpui_kit::Role::Status)
-                        .aria_label("元数据未取得，请刷新或检查配置")
-                        .flex_none()
-                        .whitespace_normal(),
-                    )
-                    .child(metrics)
-                    .child(self.render_key_data_summary(&theme, cx))
-                    .when(self.topics_loaded, |view| {
-                        view.child(self.render_topic_preview(cx))
-                    })
-                    .into_any_element(),
+                        .child(metrics)
+                        .child(self.render_key_data_summary(&theme, cx))
+                        .when(self.topics_loaded, |view| {
+                            view.child(self.render_topic_preview(cx))
+                        })
+                        .into_any_element();
+                    self.render_overview_scroll_viewport(partial, &theme)
+                }
                 Some(metadata) => {
                     let broker_section = v_flex()
                         .id("kafka-overview-broker")
@@ -189,30 +194,7 @@ impl KafkaView {
                         .child(self.render_metrics_snapshot(window, cx))
                         .child(sections)
                         .into_any_element();
-                    h_flex()
-                        .id("kafka-overview-scroll-viewport")
-                        .debug_selector(|| "kafka-overview-scroll-viewport".into())
-                        .flex_1()
-                        .w_full()
-                        .min_w_0()
-                        .min_h_0()
-                        .items_stretch()
-                        .child(overview_content)
-                        .child(
-                            div()
-                                .id("kafka-overview-v-scrollbar")
-                                .debug_selector(|| "kafka-overview-v-scrollbar".into())
-                                .h_full()
-                                .w(px(16.0))
-                                .flex_none()
-                                .bg(theme.scrollbar)
-                                .child(
-                                    Scrollbar::vertical(&self.overview_scroll)
-                                        .id("kafka-overview-v-scrollbar-control")
-                                        .mode(ScrollbarMode::Always),
-                                ),
-                        )
-                        .into_any_element()
+                    self.render_overview_scroll_viewport(overview_content, &theme)
                 }
             }
         };
@@ -319,17 +301,11 @@ impl KafkaView {
             vec![Some(112.0), None, Some(96.0), Some(118.0)]
         };
 
-        let snapshot = v_flex()
+        let snapshot = ramag_ui::workbench_panel(cx)
             .id("kafka-overview-metrics-snapshot")
             .debug_selector(|| "kafka-overview-metrics-snapshot".into())
-            .w_full()
-            .min_w_0()
             .flex_none()
             .gap(px(10.0))
-            .p(px(14.0))
-            .border_1()
-            .border_color(theme.border)
-            .rounded(px(6.0))
             .child(
                 h_flex()
                     .w_full()
@@ -397,7 +373,11 @@ impl KafkaView {
                     .child(div().size(px(8.0)).rounded_full().bg(theme.warning))
                     .child(skeleton_bar(theme, 152.0, 8.0)),
             )
-            .child(skeleton_table(theme, 5, &broker_columns));
+            .child(ramag_ui::workbench_panel(cx).p_0().child(skeleton_table(
+                theme,
+                5,
+                &broker_columns,
+            )));
         let topic_section = v_flex()
             .id("kafka-overview-loading-topic")
             .debug_selector(|| "kafka-overview-loading-topic".into())
@@ -406,7 +386,11 @@ impl KafkaView {
             .flex_none()
             .gap(px(10.0))
             .child(skeleton_section_heading(theme, 96.0, 222.0))
-            .child(skeleton_table(theme, 5, &[None, Some(104.0)]));
+            .child(ramag_ui::workbench_panel(cx).p_0().child(skeleton_table(
+                theme,
+                5,
+                &[None, Some(104.0)],
+            )));
         let primary_sections = v_flex()
             .id("kafka-overview-loading-primary")
             .debug_selector(|| "kafka-overview-loading-primary".into())
@@ -425,13 +409,8 @@ impl KafkaView {
             .when(!compact, |panel| panel.w(px(320.0)).flex_none())
             .child(skeleton_section_heading(theme, 94.0, 180.0))
             .child(
-                v_flex()
-                    .w_full()
+                ramag_ui::workbench_panel(cx)
                     .gap(px(8.0))
-                    .p(px(14.0))
-                    .border_1()
-                    .border_color(theme.border)
-                    .rounded(px(6.0))
                     .child(skeleton_table(theme, 4, &[Some(92.0), None])),
             );
         let sections = h_flex()
@@ -462,6 +441,16 @@ impl KafkaView {
         let overview_content =
             loading_transition(overview_content, "kafka-overview-loading-transition");
 
+        self.render_overview_scroll_viewport(overview_content, theme)
+    }
+
+    /// Keep the same scroll gutter and handle when metadata is missing,
+    /// loading, or available; a partial result remains a usable workbench.
+    fn render_overview_scroll_viewport(
+        &self,
+        overview_content: gpui_kit::AnyElement,
+        theme: &gpui_kit::component::Theme,
+    ) -> gpui_kit::AnyElement {
         h_flex()
             .id("kafka-overview-scroll-viewport")
             .debug_selector(|| "kafka-overview-scroll-viewport".into())

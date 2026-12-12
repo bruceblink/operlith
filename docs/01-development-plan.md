@@ -2387,7 +2387,7 @@ Schema Registry 与 Kafka Connect 的列表和详情统一复用共享面板，K
 [Desktop CI #48945667448](https://github.com/bruceblink/ramag-platform/actions/runs/48945667448) 源码与三平台门禁通过，
 Linux/macOS Kafka 工作台各 61 项测试通过，远端分支已清理。
 
-以 `0c666b26023d65a9b6647d518749e2cdffd6ddda` 为基线继续资源导航表面统一（待验收）：
+以 `0c666b26023d65a9b6647d518749e2cdffd6ddda` 为基线继续资源导航表面统一（代码已验收合并）：
 消费者组列表、集群信息的资源导航区域和资源卡片复用共享工作台面板，保留卡片弹性布局、最小宽度、内边距和滚动边界。
 更新提示文案以匹配可选资源仅在保存端点后显示的既有规则，不改变请求、刷新、导航和权限语义。
 将已配置双端点的资源卡片回归扩展至明暗主题和三个窗口尺寸；保留未配置资源隐藏和概览快捷入口测试。
@@ -2397,11 +2397,23 @@ Linux/macOS Kafka 工作台各 61 项测试通过，远端分支已清理。
 [Desktop CI #48949616256](https://github.com/bruceblink/ramag-platform/actions/runs/48949616256) 源码与三平台门禁通过，
 Linux/macOS Kafka 工作台各 61 项测试通过，远端分支已清理。
 
-以 `da53db87c9a8360fd38ed8306f4b2c73d3b9f186` 为基线继续连接配置表面统一（待验收）：
+以 `da53db87c9a8360fd38ed8306f4b2c73d3b9f186` 为基线继续连接配置表面统一（代码已验收合并）：
 Kafka Connect、SASL、TLS、Broker 指标认证和 Schema Registry 配置分组复用共享工作台面板。
 保留 Topic 管理模式的警示边框、原字段尺寸与顺序、条件显示、认证草稿及保存/测试连接行为。
 新增 SASL_SSL 配置下的明暗主题和三个窗口尺寸检查，并验证切换至 PLAINTEXT 时 SASL/TLS 分组隐藏，
 切回后恢复；不修改凭据存储和连接协议。
+
+[PR #40](https://github.com/bruceblink/ramag-platform/pull/40) 修复主线 macOS 系统采样测试的线程时序竞争，
+合并至 `0f9a725c1a0b4d921957c953d23d9c68ef584b37`；[Desktop CI #48969422040](https://github.com/bruceblink/ramag-platform/actions/runs/48969422040)
+及主线复验均通过。PR #39 对齐该基线后，Sprite Rustfmt 与严格 Clippy 通过，
+[Desktop CI #48978364017](https://github.com/bruceblink/ramag-platform/actions/runs/48978364017) 源码与三平台门禁通过，
+Linux/macOS Kafka 工作台各 61 项测试通过，[PR #39](https://github.com/bruceblink/ramag-platform/pull/39)
+已 Rebase 合并至 `962f420ff4c707e55d322ea82333860bd17241d7`，远端分支已清理。
+
+以 `962f420ff4c707e55d322ea82333860bd17241d7` 为基线继续概览加载与部分结果界面统一（待验收）：
+指标快照及对应加载骨架、Broker/Topic/集群摘要骨架复用共享面板；概览加载、部分元数据和完整元数据共用滚动视口与独立滚动条。
+保留原有部分结果资源导航、取消同步、诊断及指标刷新行为；不修改性能监控页面和采样逻辑。
+扩展取消同步后的部分结果滚动条检查、明暗主题和三个窗口尺寸的边界检查；真实窗口与辅助功能证据仍须另行验收。
 
 
 

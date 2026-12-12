@@ -126,6 +126,11 @@ fn kafka_loading_tables_keep_stable_geometry(cx: &mut TestAppContext) {
     }));
     assert!(runtime_cancelled_for_test.load(std::sync::atomic::Ordering::Acquire));
     assert!(visual_cx.debug_bounds("kafka-runtime-cancel").is_none());
+    let partial = visual_cx.debug_bounds("kafka-overview-partial");
+    let gutter = visual_cx.debug_bounds("kafka-overview-v-scrollbar");
+    assert!(partial.zip(gutter).is_some_and(|(partial, gutter)| {
+        partial.right() <= gutter.origin.x && gutter.size.width == px(16.0)
+    }));
     visual_cx.simulate_resize(size(px(1200.0), px(780.0)));
     visual_cx.run_until_parked();
 

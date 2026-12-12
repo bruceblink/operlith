@@ -182,17 +182,11 @@ impl KafkaView {
             render_broker_runtime_metrics(self, &theme, compact)
         };
 
-        v_flex()
+        ramag_ui::workbench_panel(cx)
             .id("kafka-overview-metrics-snapshot")
             .debug_selector(|| "kafka-overview-metrics-snapshot".into())
-            .w_full()
-            .min_w_0()
             .flex_none()
             .gap(px(10.0))
-            .p(px(14.0))
-            .border_1()
-            .border_color(theme.border)
-            .rounded(px(6.0))
             .child(
                 h_flex()
                     .w_full()
