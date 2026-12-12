@@ -196,7 +196,7 @@ mod tests {
     use super::*;
     use std::sync::{
         Arc,
-        atomic::{AtomicU64, AtomicUsize, Ordering},
+        atomic::{AtomicUsize, Ordering},
         mpsc,
     };
     #[test]
@@ -278,35 +278,42 @@ mod tests {
     -> Result<(), Box<dyn std::error::Error>> {
         let active = Arc::new(AtomicUsize::new(0));
         let max = Arc::new(AtomicUsize::new(0));
-        let (tx, rx) = mpsc::channel();
-        let count = Arc::new(AtomicU64::new(0));
+        let (entered_tx, entered_rx) = mpsc::channel();
+        let (release_tx, release_rx) = mpsc::channel::<()>();
         let a = active.clone();
         let m = max.clone();
-        let c = count.clone();
         let service = SamplingService::spawn(Duration::from_millis(1), move || {
+            let mut sequence = 0_u64;
             move || {
                 let concurrent = a.fetch_add(1, Ordering::SeqCst) + 1;
                 m.fetch_max(concurrent, Ordering::SeqCst);
+                sequence += 1;
+                if sequence == 5 {
+                    // Entering the next collection proves that the previous
+                    // snapshot has been published. Prevent another publication
+                    // while the caller inspects and drains the delivery slot.
+                    assert!(entered_tx.send(()).is_ok());
+                    let _ = release_rx.recv();
+                }
                 std::thread::sleep(Duration::from_millis(8));
-                let sequence = c.fetch_add(1, Ordering::SeqCst) + 1;
                 a.fetch_sub(1, Ordering::SeqCst);
-                assert!(tx.send(sequence).is_ok());
                 Snapshot {
                     sequence,
                     ..Snapshot::default()
                 }
             }
         })?;
-        for _ in 0..4 {
-            rx.recv_timeout(Duration::from_secs(1))?;
-        }
-        std::thread::sleep(Duration::from_millis(2));
+        // Drop this sender before the service on every exit path, including
+        // assertion failures, so joining a blocked collector cannot deadlock.
+        let release = release_tx;
+        entered_rx.recv_timeout(Duration::from_secs(5))?;
         let latest = service
             .take_latest()
             .ok_or("collector must publish a snapshot")?;
-        assert!(latest.sequence >= 4);
+        assert_eq!(latest.sequence, 4);
         assert!(service.take_latest().is_none());
         assert_eq!(max.load(Ordering::SeqCst), 1);
+        drop(release);
         drop(service);
         assert_eq!(active.load(Ordering::SeqCst), 0);
         Ok(())
