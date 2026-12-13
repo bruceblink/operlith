@@ -46,6 +46,8 @@ Ramag 保留数据库、Redis、MongoDB、API、Kafka、MQTT、Git、SSH/SFTP/PT
 
 ## 3. 已有基线
 
+2026-12-13：RAMAG-J0 设计与计划验收通过，双方关闭记录合并回读后正式关闭。固定基线及 #46 主线 CI 证据见[集成设计](09-pap-desktop-worker-integration.md#7-计划变更与冲突控制)。原 0.11.0 发布门禁和 J1 前置保留。
+
 以下内容用于防止重复安排已完成工作，不是待执行队列。
 
 | 领域 | 已有结果 | 证据边界 |
@@ -169,7 +171,6 @@ host 为 `x86_64-pc-windows-msvc`，得到以下本地结果。Cargo 使用离�
 | 条件等待 | `RAMAG-UI-001AC-2` 发布构建性能验收 | 保留现有 Windows `input/draw/present p95` 和空闲证据；点击到可见反馈仍需显示合成器时间或高帧率同步录像。动画保持重排 `180ms`、加载 `160ms` |
 | 条件等待 | `RAMAG-PLATFORM-001` 跨平台补验 | 先完成 `RAMAG-STORE-001`，再运行凭据测试。保留 WSL 编译和 CI 入口；Linux/macOS 退出重启回读、缺少密钥错误、独立测试账户和真实窗口证据仍未取得 |
 | 持续 | `RAMAG-RELEASE-001` 平台与发布维护 | 0.11.0 版本准备已合并；后续主线变更纳入待发布范围，冻结目标后须对同一 main SHA 完成完整打包 CI、签名状态及仓库保护核验、Tag 前置核查、正式 Release 资产验收；规范见第 4.7 节 |
-| 联合 J0 | `RAMAG-J0` 联合设计与计划同步 | 双方设计、权威计划及相关 README 均合并并回读一致、在途冲突消除后关闭；保留在途修复和现有发布门禁，未关闭不启动 J1 |
 | 联合 J1 | `RAMAG-J1` 无 GUI 只读原型 | J0 关闭且 0.11.0 发布维护收口后，先 J1-A 系统 CPU/内存摘要，再 J1-B 隔离 Git status；不读取正常用户 redb/凭据、不监听网络。验证独立构建、实际采集、请求级预算、取消/线程及子进程回收、拒绝、Git 文件/refs/index/工作树不变；PAP Phase 1 独立推进 |
 | 联合 J2 | `RAMAG-J2` 能力门面、CLI 与 MCP | J1 验收后，能力描述、结构化错误、只读 CLI JSON、MCP stdio、本地授权与审计；GUI/CLI/MCP 同语义。正常用户存储先证明唯一 Runtime 所有者、本地 IPC 身份/ACL、回读和恢复；对齐 PAP Phase 2 Provider 合同 |
 | 联合 J3 | `RAMAG-J3` 审批、持久化与协议合同 | J2 验收后，实现本地审批绑定、去重、租约/状态、outbox 和未知结果；与 PAP Phase 3 制定 Schema/规范化/摘要/状态/错误向量，J4 接入前冻结并通过双端合同测试；拒绝重复、过期、撤销、错资源与出站越权 |
@@ -178,7 +179,7 @@ host 为 `x86_64-pc-windows-msvc`，得到以下本地结果。Cargo 使用离�
 | 联合 J6 | `RAMAG-J6` 人机协作工作台 | J5 前置及实际可用能力满足后，专业 GUI、本地审批、执行历史与接管，不复制 PAP 全局管理 |
 | 联合 J7 | `RAMAG-J7` 产品化 | 对齐 PAP Phase 7，独立安装/发布/升级/回滚与兼容矩阵；联合验收以双方固定 SHA、协议版本、实际正负向证据、未验证项及回滚为准 |
 
-联合对齐依据：[PAP 已合并的权威开发计划](https://github.com/bruceblink/personal-agent-platform/blob/47730b435c5a64e55f335987a4e9851bd1b1e07a/docs/DEVELOPMENT_PLAN.md)。J0 关闭须以实际双方 main 回读为证据，不能由本段设计文字提前认定。J1–J3 独立准备不相互阻塞；J4 必须同时满足双方前置门禁。不扩大生产资源权限、设备访问或数据出站。
+联合对齐依据：[PAP 已合并的权威开发计划](https://github.com/bruceblink/personal-agent-platform/blob/47730b435c5a64e55f335987a4e9851bd1b1e07a/docs/DEVELOPMENT_PLAN.md)。RAMAG-J0 设计与计划验收通过，双方配对关闭记录合并回读后不再占用当前队列；证据见[集成设计第 7 节](09-pap-desktop-worker-integration.md#7-计划变更与冲突控制)。RAMAG-J1 仍等待 0.11.0 发布及在途维护收口，不开始实际原型。J1–J3 独立准备不相互阻塞；J4 必须同时满足双方前置门禁。不扩大生产资源权限、设备访问或数据出站。
 
 上表是唯一执行队列；第 4.8 节保留七个审查修复切片的范围和结果，第 4.44 和 4.47 节定义插件补验及接入范围，第 4.48 节定义功能验收后的 UI 统一阶段。
 已完成任务的历史结果继续保留在第 3 节和下文记录中，不再占用当前队列。
