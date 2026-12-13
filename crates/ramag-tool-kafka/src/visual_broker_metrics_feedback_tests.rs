@@ -284,7 +284,9 @@ fn periodic_broker_retry_marks_inflight_then_recovers_and_stops(cx: &mut TestApp
         !view.metrics_loading && view.broker_metrics_error.is_some()
     }));
 
-    let interval = std::time::Duration::from_secs(u64::from(DEFAULT_KAFKA_METRICS_REFRESH_SECONDS));
+    let interval = std::time::Duration::from_secs(u64::from(
+        ramag_domain::entities::DEFAULT_KAFKA_METRICS_REFRESH_SECONDS,
+    ));
     visual_cx.executor().advance_clock(interval);
     visual_cx.run_until_parked();
     assert_eq!(calls.load(Ordering::SeqCst), 2);
