@@ -18,6 +18,7 @@
 | 06 | [桌面端构建与发布](06-desktop-release.md) | 唯一发布规范：版本准备、打包 CI、Tag 前置门禁、发布资产、签名与验收 |
 | 07 | [Kafka 工作台说明](07-kafka-workbench.md) | 工作台、传输、指标和验收边界 |
 | 08 | [性能报告](08-performance.md) | 历史测量及环境限制，不作为当前性能保证 |
+| 09 | [PAP Desktop Worker 集成设计](09-pap-desktop-worker-integration.md) | J0 联合架构候选、本地执行边界与验收依据；不另建实施队列 |
 
 ## 历史证据与版本
 

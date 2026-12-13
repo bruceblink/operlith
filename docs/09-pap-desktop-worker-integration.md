@@ -1,8 +1,8 @@
 # Ramag Platform — PAP Desktop Worker 集成设计
 
 - 日期：2026-12-13
-- 联合设计：J0/0.1，设计候选；不代表真实 Agent 接入或远程执行已实现。
-- 权威联合决策：[PAP ADR 0009](https://github.com/bruceblink/personal-agent-platform/blob/main/docs/adr/0009-ramag-desktop-worker-integration.md)（配对设计 PR 合并后生效）。
+- 联合设计：J0/0.2，设计候选；不代表真实 Agent 接入或远程执行已实现。
+- 权威联合决策：[PAP ADR 0009](https://github.com/bruceblink/personal-agent-platform/blob/main/docs/adr/0009-ramag-desktop-worker-integration.md)（主线链接待配对 PR 合并；审查候选见 [PAP #63](https://github.com/bruceblink/personal-agent-platform/pull/63)）。
 - 本文仅描述 Ramag 实施设计与验收边界，不是第二份开发计划；执行顺序以 [01-development-plan.md](01-development-plan.md) 为准。当前 0.11.0 发布、在途维护及全部已有验收不回退。
 - 代码评估基线：[af3010af](https://github.com/bruceblink/ramag-platform/commit/af3010af233cd81c97680f8b1124a6dfaf25f59b)，PAP [aa445b80](https://github.com/bruceblink/personal-agent-platform/commit/aa445b80a7792ae2b3f8b1d0b5dd97a773546a95)。
 
@@ -37,6 +37,17 @@ J1-A：ramag.system.get_metrics，复用 ramag-infra-system 的 HostCollector/Sa
 J1-B：ramag.git.status，复用 ramag-domain GitDriver::status 与 ramag-infra-git；仅临时注册仓库和受信任 RepoId，限制输出、禁止网络和任意参数，审查系统 Git 配置、环境、外部 helper、worktree/symlink、index/refs/工作树意外写入及子进程清理。只读不等同无副作用；验证失败则禁用。默认候选预算单并发、5 秒、8 KiB 输入、64 KiB 输出；真实测量后确认，不作为现有 SLA。
 J2：按需增加 ramag.git.list_repositories（授权句柄）、ramag.git.diff（有界范围、数据脱敏/出站授权）、ramag.database.describe_table（隔离 PostgreSQL 测试库、专用低权限账号、无任意 SQL）。之后按具体用例逐项能力化。Redis、MongoDB、Kafka/MQTT、API、对象存储、容器等分别建模，不用单一模糊 driver 合并不同语义；API/消息系统的读取也可能产生副作用，需独立审查。
 
+### 3.1 源码审查补充：取消与输出的具体缺口
+
+以下是固定基线源码观察，不是实际原型或性能测试结果：
+
+- [git_cmd.rs](https://github.com/bruceblink/ramag-platform/blob/af3010af233cd81c97680f8b1124a6dfaf25f59b/crates/ramag-infra-git/src/git_cmd.rs#L23-L53) 的 GIT_OPTIONAL_LOCKS=0，以及 [machine_command](https://github.com/bruceblink/ramag-platform/blob/af3010af233cd81c97680f8b1124a6dfaf25f59b/crates/ramag-infra-git/src/git_cmd.rs#L120-L139) 的 core.fsmonitor=false 已减少某些副作用；仍须测试 Git 配置、替换路径、继承环境及外部 helper，不能从这两个参数推出完整隔离。
+- [status.rs](https://github.com/bruceblink/ramag-platform/blob/af3010af233cd81c97680f8b1124a6dfaf25f59b/crates/ramag-infra-git/src/status.rs#L50-L90) 使用 run_git_bytes 读取 porcelain v2；[git_cmd.rs](https://github.com/bruceblink/ramag-platform/blob/af3010af233cd81c97680f8b1124a6dfaf25f59b/crates/ramag-infra-git/src/git_cmd.rs#L142-L230) 的一次性输出路径使用固定 64 MiB stdout/1 MiB stderr 限额，读取并等待子进程，没有请求级取消参数。J1 的 64 KiB 输出预算必须在采集/转换期间落实，而非等待既有 64 MiB 缓冲后仅截断最终 JSON；超量及超时必须验证实际子进程和读线程清理。
+- [runtime.rs](https://github.com/bruceblink/ramag-platform/blob/af3010af233cd81c97680f8b1124a6dfaf25f59b/crates/ramag-infra-git/src/runtime.rs#L77-L94) 的同步任务入队后独立执行并以 oneshot 返回；丢弃 receiver 不停止任务。需在入队、取队、启动和执行中分别检查取消/截止时间；验证队列等待计入总预算、取消后不启动、子进程及其允许的后代均回收。保留原 GUI 行为；不能证明的取消能力保持禁用。
+- [SamplingService](https://github.com/bruceblink/ramag-platform/blob/af3010af233cd81c97680f8b1124a6dfaf25f59b/crates/ramag-infra-system/src/service.rs#L181-L192) 的 Drop 设置 stop 后 join 当前采集线程，没有硬截止证明。J1 先评估独立采集与有界缓存摘要两种路径；若选择已有快照，输出采集时间/最大陈旧期限，不把旧数据当当前实时指标。未实际回收不得报告 Cancelled，不阻塞 UI。
+
+原型必须同时记录正常、错误、超量、取消竞争、队列饱和与资源回收的实际证据。先处理系统摘要 J1-A，再在其验收后处理 Git J1-B；不扩大资源范围、不接触正常用户 redb。
+
 ## 4. 安全执行与数据边界
 
 PAP 的全局授权与本地授权相交；本地独立拒绝。默认关闭 Agent 接入及远程出站；设备配对不授权任意资源、工具或结果上传。资源由用户显式选取，句柄与本地资源身份/代次绑定，重新配置使旧授权失效；防止路径替换、竞态、软链接越界与权限扩大。凭据只交给本地执行器必要驱动，不返回到模型、MCP、PAP、日志或审计。首期生产环境不接入，后续生产写保护由实际 DB/远端账号最小权限与本地策略共同保证，不用 SQL 关键字匹配当安全边界；SQL UDF、EXPLAIN ANALYZE、SSH 终端、Docker socket、HTTP GET、消息消费均有潜在副作用。未授权的剪贴板历史、屏幕流、文件与原始结果默认不开放。数据出站独立审批、脱敏、有界；结果不可信内容不触发指令或自动扩大权限。
@@ -46,7 +57,7 @@ PAP 的全局授权与本地授权相交；本地独立拒绝。默认关闭 Age
 
 CLI 先支持明确资源句柄和 JSON 结果；MCP 采用本地 stdio 候选，只暴露授权且已验收能力，不默认监听公网。PAP Worker 复用 PAP 权威 Phase 4 协议；Ramag 负责节点端适配、身份/本地授权、能力快照、租约/fencing/去重、取消、结果 ACK/outbox、断线对账。未冻结版本、无配对、错身份、过期、旧租约、参数摘要不符、资源撤销或出站拒绝均失败关闭。不另建 Ramag 专用远程协议、不要求 PAP 安装或共享凭据。网络连接默认出站，仅经用户配对启用；mTLS 证书不复用业务凭据。MCP 与 PAP Adapter 是两个协议适配器，不能绕开统一执行门面。
 
-Computer Use 属 J5，依赖 PAP Phase 5 控制协议与本地安全原型验收。优先原生能力，其次标准结构化接口、Accessibility、最后视觉操作；失败不自动扩大权限。Ramag 负责本地允许列表、目标窗口身份、独占桌面租约、会话/焦点检查、输入队列、截图范围、暂停/接管/紧急停止与回收；PAP 负责全局任务编排和控制。用户接管、锁屏、权限撤销、窗口/会话变化后不得继续发送 Agent 输入。仅合成应用或隔离测试桌面验收，macOS 优先真实窗口；其他平台未完成则禁用并记录，不以编译代替验收。PAP 隔离浏览器路线保留。
+Computer Use 属 J5，依赖 PAP Phase 5 控制协议与本地安全原型验收。优先原生能力，其次标准结构化接口、Accessibility、最后视觉操作；失败不自动扩大权限。Ramag 负责本地允许列表、目标窗口身份、独占桌面租约、会话/焦点检查、输入队列、截图范围、暂停/接管/紧急停止与回收；PAP 负责全局任务编排和控制。用户接管、锁屏、权限撤销、窗口/会话变化后不得继续发送 Agent 输入。仅合成应用或隔离测试桌面验收，macOS 可优先进行独立真实窗口验证；PAP Phase 5 的隔离 Windows 合成 Office 闭环仍需单独验收，其他平台未完成则禁用并记录，不以编译代替验收。PAP 隔离浏览器路线保留。
 
 ## 6. 阶段对齐与验收
 
