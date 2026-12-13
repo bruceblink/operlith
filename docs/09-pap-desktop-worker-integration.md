@@ -172,6 +172,19 @@ Sprite Linux stable 1.100.1：新增 9 项定向测试，`cargo test --locked --
 
 Sprite Linux stable 1.100.1：新增 8 项定向测试，库全量 205 passed、0 failed、1 ignored（固定子进程 helper，由父测试显式运行）；既有 `system_summary_process_boundary` 3/3，fmt、全目标严格 Clippy、源码尺寸、日志规范及 diff 检查通过。实际子进程验证锁竞争与退出释放；在创建 pending、写完、文件同步、rename、目录同步五个阶段显式退出（不运行 Rust 析构），前 3 个阶段保留旧 committed 与 pending 并拒绝继续写，后 2 个阶段观察到新 committed 且恢复须新 epoch。另在 rename 后注入错误验证不确认提交、不重试、保留旧内存检查点；验证已锚定前缀回滚、分歧、实时文件变化、权限、链接、非规范编码及超量拒绝。进程退出不等于断电或真实文件系统崩溃；未验证存储介质故障、文件系统语义差异、外部可信锚点原子更新和 pending 的独立对账处理。未装配 LocalSummarySession 或真实 Agent，不访问正常用户存储，不执行生产作用域操作。J1-A 保持开放。
 
+
+#### J1-A 认证检查点与只读恢复对账候选（2026-12-13）
+
+[PR #59](https://github.com/bruceblink/ramag-platform/pull/59) 的 [CI 49118822008](https://github.com/bruceblink/ramag-platform/actions/runs/49118822008) 四门禁通过，Rebase 合并为 `952479cca1e5009d76b6aae4fb406b7229039a00`，合并文件树一致。原子持久化切片 [PR #60](https://github.com/bruceblink/ramag-platform/pull/60) 已对齐该主线，CI 待验收。新增 [checkpoint.rs](../crates/ramag-infra-system/src/summary/scope_recovery/store/checkpoint.rs)，为可信本地调用者提供独立认证检查点候选；不把该接口注册为 capability。
+
+固定信封为 8 字节魔数 RMGJCP01、4 字节大端历史长度、完整规范 JSON Lines 历史与 32 字节 HMAC-SHA-256；域分离字符串为 ramag.system.summary.checkpoint.v1 加 NUL，总上限 32812 字节。认证覆盖头部及历史，先有界检查再用库的恒定时间 MAC 验证，之后才解析历史及绑定调用者提供的完整 ScopeIdentity。使用已锁定的 hmac 0.12.1 与 sha2 0.10.9，不实现自制密码算法；仅新增 Linux 直接依赖边。密钥为外部借用 32 字节，拒绝全零，不生成、持久化或输出密钥。显式 seal_confirmed/advance_confirmed 是可信调用者对快照的确认决定，不从未锚定后缀自动签发；已认证字节本身不证明任何内核状态。
+
+CheckpointStore 使用与日志不同 inode 的 0700 私有目录，独立非阻塞目录 flock；固定 scope-checkpoint.auth 与 scope-checkpoint.next 名称，沿用有界、安全文件读取与原子写入、文件/目录同步。推进须精确扩展原有规范历史，等值不写；磁盘不一致或 I/O 失败阻断当前实例，不自动重试；pending 阻止打开。恢复必须传入独立可信最小认证信封并核验当前记录包含其精确历史前缀，拒绝低于该下限的有效旧信封或分歧记录。仅不同目录 inode 不构成独立故障域或抵抗同 UID 恶意修改；外部可信下限自身的防回滚存储及认证密钥生命周期不是本模块实现。
+
+JournalStore 增加 reopen_authenticated 与 assess_authenticated。后者在既有目录锁下对 committed 相对于认证历史分类（Missing、Invalid、BeforeCheckpoint、Diverged、MatchesCheckpoint、UnanchoredExtension），对 pending 分类（Absent、Invalid、NoComparableCommitted、NotSingleAppend、SingleUnconfirmedAppend）。仅当前 committed 已匹配或延伸锚点、pending 是精确单 revision 规范扩展时才报告未确认单追加；不据此承认实际事件，不自动提升、删除或恢复写入，不重启作用域。
+
+Sprite Linux stable 1.100.1：新增 7 项定向测试，库全量 212 passed、0 failed、1 ignored（固定 helper 已被父测试显式执行），既有进程边界 3/3；严格 Clippy、Rustfmt、源码尺寸、日志规范与 diff 检查通过。覆盖篡改、错误密钥、错误身份、格式边界、有效旧信封回滚/分歧、独立存储、锁竞争、注入 rename 后及文件同步后错误、磁盘替换、只读 pending 分类且证据不变。未执行断电/介质故障、可信下限自身独立持久化、双目录原子协调、密钥管理、同 UID 攻击隔离或真实 Guardian 重启；未实现 pending 自动处置或生产授权/内核证明。J1-A 保持开放。
+
 ## 7. 计划变更与冲突控制
 
 唯一实施队列仍为 01-development-plan.md；已同步 Capability First 主线及授权协议例外，保留历史、在途维护、0.11.0 发布门禁、独立进程/存储/凭据和发布。原候选先归档、不提前执行的历史决策见合并 PR #45。完成的 J0 移出当前队列，证据保留在本节和基线说明。
