@@ -153,7 +153,7 @@ impl KafkaView {
         {
             v_flex().into_any_element()
         } else if self.metrics_loading && self.metrics_snapshot.is_none() {
-            self.render_metrics_loading_body(&theme, compact)
+            self.render_metrics_loading_body(&theme, compact, cx)
         } else {
             match self.metrics_snapshot.as_ref() {
                 Some(snapshot) => self.render_metrics_snapshot_body(snapshot, &theme, compact, cx),
@@ -251,6 +251,7 @@ impl KafkaView {
         &self,
         theme: &gpui_kit::component::Theme,
         compact: bool,
+        cx: &App,
     ) -> gpui_kit::AnyElement {
         let topic_columns = if compact {
             vec![None, Some(60.0), Some(64.0), Some(70.0)]
@@ -279,29 +280,20 @@ impl KafkaView {
             .child(skeleton_metric_card(theme))
             .child(skeleton_metric_card(theme))
             .child(skeleton_metric_card(theme));
-        let topics = v_flex()
+        let topics = ramag_ui::workbench_panel(cx)
             .id("kafka-metrics-topics")
             .debug_selector(|| "kafka-metrics-topics".into())
-            .w_full()
-            .border_1()
-            .border_color(theme.border)
-            .rounded(px(6.0))
+            .p_0()
             .child(skeleton_table(theme, 4, &topic_columns));
-        let partitions = v_flex()
+        let partitions = ramag_ui::workbench_panel(cx)
             .id("kafka-metrics-partition-health")
             .debug_selector(|| "kafka-metrics-partition-health".into())
-            .w_full()
-            .border_1()
-            .border_color(theme.border)
-            .rounded(px(6.0))
+            .p_0()
             .child(skeleton_table(theme, 4, &partition_columns));
-        let groups = v_flex()
+        let groups = ramag_ui::workbench_panel(cx)
             .id("kafka-metrics-consumer-groups")
             .debug_selector(|| "kafka-metrics-consumer-groups".into())
-            .w_full()
-            .border_1()
-            .border_color(theme.border)
-            .rounded(px(6.0))
+            .p_0()
             .child(skeleton_table(theme, 3, &group_columns));
         let body = v_flex()
             .w_full()
@@ -369,19 +361,20 @@ impl KafkaView {
             return v_flex().w_full().child(summary).into_any_element();
         }
 
+        let topic_panel = ramag_ui::workbench_panel(cx)
+            .id("kafka-metrics-topics")
+            .debug_selector(|| "kafka-metrics-topics".into())
+            .p_0();
         let topic_rows = if snapshot.topics.is_empty() {
-            empty_metrics_row("当前快照没有 Topic 数据", theme)
+            topic_panel
+                .child(empty_metrics_row("当前快照没有 Topic 数据", theme))
+                .into_any_element()
         } else {
-            let mut rows = v_flex()
-                .id("kafka-metrics-topics")
-                .debug_selector(|| "kafka-metrics-topics".into())
-                .w_full()
-                .border_1()
-                .border_color(theme.border)
-                .rounded(px(6.0));
-            for topic in snapshot.topics.iter().take(50) {
+            let mut rows = topic_panel;
+            for (index, topic) in snapshot.topics.iter().take(50).enumerate() {
                 rows = rows.child(
                     h_flex()
+                        .debug_selector(move || format!("kafka-metrics-topic-row-{index}"))
                         .w_full()
                         .min_w_0()
                         .items_center()
@@ -393,8 +386,10 @@ impl KafkaView {
                         .border_color(theme.border)
                         .child(
                             div()
+                                .debug_selector(move || format!("kafka-metrics-topic-name-{index}"))
                                 .flex_1()
                                 .min_w_0()
+                                .when(compact, |name| name.flex_none().w_full())
                                 .text_xs()
                                 .truncate()
                                 .child(topic.name.clone()),
@@ -434,19 +429,20 @@ impl KafkaView {
             return v_flex().w_full().child(topic_rows).into_any_element();
         }
 
+        let group_panel = ramag_ui::workbench_panel(cx)
+            .id("kafka-metrics-consumer-groups")
+            .debug_selector(|| "kafka-metrics-consumer-groups".into())
+            .p_0();
         let group_rows = if snapshot.consumer_groups.is_empty() {
-            empty_metrics_row("当前快照没有消费者组数据", theme)
+            group_panel
+                .child(empty_metrics_row("当前快照没有消费者组数据", theme))
+                .into_any_element()
         } else {
-            let mut rows = v_flex()
-                .id("kafka-metrics-consumer-groups")
-                .debug_selector(|| "kafka-metrics-consumer-groups".into())
-                .w_full()
-                .border_1()
-                .border_color(theme.border)
-                .rounded(px(6.0));
-            for group in snapshot.consumer_groups.iter().take(50) {
+            let mut rows = group_panel;
+            for (index, group) in snapshot.consumer_groups.iter().take(50).enumerate() {
                 rows = rows.child(
                     h_flex()
+                        .debug_selector(move || format!("kafka-metrics-group-row-{index}"))
                         .w_full()
                         .min_w_0()
                         .items_center()
@@ -458,8 +454,10 @@ impl KafkaView {
                         .border_color(theme.border)
                         .child(
                             div()
+                                .debug_selector(move || format!("kafka-metrics-group-name-{index}"))
                                 .flex_1()
                                 .min_w_0()
+                                .when(compact, |name| name.flex_none().w_full())
                                 .text_xs()
                                 .truncate()
                                 .child(group.group_id.clone()),
@@ -570,7 +568,9 @@ fn empty_metrics_row(
 ) -> gpui_kit::AnyElement {
     v_flex()
         .id(SharedString::from(format!("kafka-metrics-empty-{message}")))
+        .debug_selector(move || format!("kafka-metrics-empty-{message}"))
         .w_full()
+        .min_w_0()
         .items_center()
         .py(px(14.0))
         .text_xs()

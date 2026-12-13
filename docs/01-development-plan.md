@@ -2472,6 +2472,23 @@ Sprite Linux Rustfmt、源码尺寸、日志规范、严格 Kafka Clippy 和 Kaf
 本切片的 GitHub 三平台 CI、真实窗口、DPI、系统辅助功能树及真实 exporter 故障复核仍待验收。
 回滚范围仅为本次 Broker 渲染、调用、对应测试和文档条目。
 
+[PR #44](https://github.com/bruceblink/ramag-platform/pull/44) 已合并；
+其遗留重试状态问题由 [PR #46](https://github.com/bruceblink/ramag-platform/pull/46) 补偿修复。
+受测主线 `6bee18590234b3c382d04c149f2c42c54611e0a1` 的
+[Desktop CI #49067652576](https://github.com/bruceblink/ramag-platform/actions/runs/49067652576)
+源码和三平台门禁均通过，各平台 Kafka 64 项测试通过，两项 P2 审查意见已关闭。
+真实 exporter 故障、原生窗口、DPI 与系统辅助功能树仍需独立验证。
+
+协议指标面板统一切片由本地候选 `04b9bcf253349a48acc6ac85632af6cb07809e84`
+移植至 J0 已关闭的主线 `f9012b3c9496542b202d63bf885da733a81a2333`，保留原分支。
+Topic、Partition、消费者组 Lag 的加载骨架和 Topic/消费者组数据、空态使用共享工作台面板；
+窄窗口为 Topic 与消费者组名称保留整行空间，不改变快照、采集请求和明细预算。
+新增 Headless GPUI 回归，覆盖明暗主题、360/900/1200px、加载/空态/有数据切换的横向边界、
+长名称可读宽度、Topic 与消费者组各 50 条展示上限和完整快照保留。
+原候选的本地测试为历史证据；最新组合候选已在独立 Sprite 工作树执行 cargo fmt-check、make size-check log-check、git diff --cached --check、cargo clippy --locked -p ramag-tool-kafka --all-targets -- -D warnings、cargo test --locked -p ramag-tool-kafka --lib -- --test-threads=1，全部通过，Kafka 65 项通过、0 失败、0 忽略；协议指标面板和周期 Broker 重试回归均通过。Release 门禁合成测试及 cargo metadata --locked --no-deps 的 37 个 workspace 包版本一致性检查通过（0.11.0）；不表示正式打包或发布验收。
+本切片尚未进入远端 CI；真实窗口、DPI、系统辅助功能树仍独立验收。
+回滚仅涉及本切片的指标面板、对应测试和文档记录。
+
 #### Kafka 工作台 UI 重新设计（2026-12-08，历史记录）
 
 本次用户要求在状态统一之外重新设计 Kafka 工具界面。按现有共享 Pulse/Workbench 视觉系统，
