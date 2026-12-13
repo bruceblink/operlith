@@ -124,7 +124,7 @@ Sprite Linux stable 1.100.1：Rustfmt、源码/日志规范、严格 Clippy、`c
 
 #### J1-A 保留 owner 晚到回收与流关闭边界（2026-12-13）
 
-[PR #54](https://github.com/bruceblink/ramag-platform/pull/54) 的 [PR CI](https://github.com/bruceblink/ramag-platform/actions/runs/49097706432) 四项成功，Linux 185 库测试与 3 集成测试通过；合并 `d1bc825cd92f3a84da329a28ab14165e903ac0f4` 文件树一致。[main CI](https://github.com/bruceblink/ramag-platform/actions/runs/49100591884) Source/Linux/macOS 成功，Windows API 取消重试回归失败；修复 [PR #55](https://github.com/bruceblink/ramag-platform/pull/55) 的 [CI 49112984198](https://github.com/bruceblink/ramag-platform/actions/runs/49112984198) 四门禁通过，Windows 原失败测试通过，Rebase 合并为 `dfa74f2e30794f71e98cd6d1640c2fed88be8e4b`。本清理边界候选已对齐该主线，[PR #56](https://github.com/bruceblink/ramag-platform/pull/56) 的 [CI 49114965005](https://github.com/bruceblink/ramag-platform/actions/runs/49114965005) 四门禁通过，合并为 `6485ac16e1f40e5fb9ae7991ba628963d3b5cad4`，合并文件树一致。PR #55 的后置 [CI 49114870512](https://github.com/bruceblink/ramag-platform/actions/runs/49114870512) 四门禁通过；PR #56 后置 [CI 49116664663](https://github.com/bruceblink/ramag-platform/actions/runs/49116664663) 尚待最终结果。
+[PR #54](https://github.com/bruceblink/ramag-platform/pull/54) 的 [PR CI](https://github.com/bruceblink/ramag-platform/actions/runs/49097706432) 四项成功，Linux 185 库测试与 3 集成测试通过；合并 `d1bc825cd92f3a84da329a28ab14165e903ac0f4` 文件树一致。[main CI](https://github.com/bruceblink/ramag-platform/actions/runs/49100591884) Source/Linux/macOS 成功，Windows API 取消重试回归失败；修复 [PR #55](https://github.com/bruceblink/ramag-platform/pull/55) 的 [CI 49112984198](https://github.com/bruceblink/ramag-platform/actions/runs/49112984198) 四门禁通过，Windows 原失败测试通过，Rebase 合并为 `dfa74f2e30794f71e98cd6d1640c2fed88be8e4b`。本清理边界候选已对齐该主线，[PR #56](https://github.com/bruceblink/ramag-platform/pull/56) 的 [CI 49114965005](https://github.com/bruceblink/ramag-platform/actions/runs/49114965005) 四门禁通过，合并为 `6485ac16e1f40e5fb9ae7991ba628963d3b5cad4`，合并文件树一致。PR #55 的后置 [CI 49114870512](https://github.com/bruceblink/ramag-platform/actions/runs/49114870512) 四门禁通过；PR #56 后置 [CI 49116664663](https://github.com/bruceblink/ramag-platform/actions/runs/49116664663) 四门禁全部通过。
 
 新候选在既有 Rustix 版本启用 event feature。初次停止设定唯一绝对 2 秒清理预算，最多一次使用原保留 pidfd 的固定 SIGKILL 请求；不把请求、ESRCH 或时间耗尽当作回收，不续期或重新绑定数字 PID。实际 direct child 回收前若观察失败或预算耗尽，关闭读端、保留 owner 并禁用会话。已回收后，必须对两个已知输出读端确认原 EOF 或非消费 poll HUP（拒绝 ERR/NVAL）；其他写端仍存在、读端之前已丢弃或无法确认时，返回 ChildScopeUnconfirmed 并禁用会话，拒绝发布/新授权。HUP 只证明当时该 pipe 无写者，不证明所有后代或其他资源不存在。
 
@@ -149,6 +149,17 @@ Sprite Linux 6.12.119-fly、UID 1001、Python 3.13.17：以 `python3 -I -S scrip
 在同一 [cgroup-scope-probe.py](../scripts/system-summary-test/cgroup-scope-probe.py) 中增加独立显式模式 `--run-supervisor-crash-fixture`。外层 guardian 独占新建组目录句柄、有限生命周期夹具的 pidfd 与控制/读取端，使用本进程 subreaper；内层 supervisor 保持在作用域外，仅启动固定 worker，随后关闭组和输出句柄。worker 加入新建组后再 fork 后代。有限握手确认预期成员、两级存活状态及 supervisor 不在组内；仅对已知、由 guardian 创建的内层 supervisor 保留 pidfd 发送 SIGKILL，并消费实际退出状态。再次以 WNOWAIT 核验活 worker 已由 guardian 收养且原作用域仍 populated，核验原成员后才终止新建组。验收要求三进程分别实际 wait 且不可重复 wait、组为空、stdout/stderr EOF，最终删除新建空组。原两个场景的命令与验收语义保留，不接受组合或任意模式参数。
 
 Sprite Linux 6.12.119-fly、UID 1001、Python 3.13.17：`python3 -I -S scripts/system-summary-test/cgroup-scope-probe.py --run-supervisor-crash-fixture` 与原 `--run-delegated-fixture` 各连续五轮；监督者异常退出与接管 5/5，15 次实际进程 wait，原两场景 10/10，20 次实际进程 wait。成员不符拒绝回归仍通过，缺少显式参数与同时传入两模式均拒绝，AST 和 diff 检查通过，无残留探针 cgroup。此记录只覆盖受信任固定夹具及存活 guardian，不证明所有监督者同时退出或 guardian 自身重启后的恢复，不证明生产组独占、同 UID 迁移竞态或任意程序隔离。后续应先冻结作用域身份和恢复状态机，验证外层故障、可持续所有权、异常重启对账和禁止未确认资源重用；不引入真实 Agent、不访问真实用户数据、不关闭 J1-A。
+
+
+#### J1-A 作用域身份及有界恢复日志模型（2026-12-13）
+
+[PR #58](https://github.com/bruceblink/ramag-platform/pull/58) 的存活 guardian 接管实验已完成专项验收，Rebase 合并为 `b45604b620a63e2df749c463eb29f15a2ff2ae1f`，不触发常规三平台 CI。
+
+新增 Linux-only [scope_recovery.rs](../crates/ramag-infra-system/src/summary/scope_recovery.rs)，版本 1 为内部候选记录格式，不是 PAP wire 协议。身份包含非全零 128 位 scope ID、boot ID、非零 cgroup namespace inode、mount ID、目录 inode、设备号及非零资源代次。字段由可信本地启动者提供，记录中的身份声明本身不是内核句柄，不实现 ID 生成或实际 boot/mount/目录核验。每条记录绑定相同身份、owner epoch 与连续 revision。单次 invocation 从 Prepared 开始；运行、停止、待回收、Unknown 与 ReclamationRecorded 为记录状态。不得从停止、未知或终态重新启动；恢复 claim 仅增加一次 epoch 并进入 Unknown，旧 epoch/revision 及不同身份拒绝。解码后必须先记录恢复 claim 才可追加非终态观察；终态也需要独立重新核验，不提供可重新使用或授权执行的结论。失败不改变模型，不触发任何进程操作。
+
+严格 JSON Lines 编码：最多 32 条、总量 32 KiB、单条 1024 字节，必须有结尾换行，拒绝缺失/重复/未知字段、嵌套数组替代对象、未知版本、非零约束失败、非法状态转移、计数溢出、身份及所有权不一致、缺失或重复 revision。编码不包含 PID、任意路径、命令、授权秘密或原始结果；已完整截断的旧前缀仍可能是有效数据，不能仅靠重放检测回滚。内存 compare-and-append 不是跨进程锁或内核 fencing；ReclamationRecorded 仅记录受信任观察者的声明，不是进程回收证明。
+
+Sprite Linux stable 1.100.1：新增 9 项定向测试，`cargo test --locked --offline -p ramag-infra-system --lib -- --test-threads=1` 197/197，原 `system_summary_process_boundary` 3/3，全目标严格 Clippy、Rustfmt、源码尺寸、日志规范及 diff 检查通过。本切片无文件系统、持久写入、网络、生产进程操作、LocalSummarySession 装配及真实用户数据访问。后续先建立隔离目录内原子写入与同步、唯一写入者锁及外部可信恢复核验，故障注入验证写入前后中断及完整旧前缀回滚，不恢复任何旧授权；不能以模型测试替代真实内核身份、持久恢复或审计验收，J1-A 保持开放。
 
 ## 7. 计划变更与冲突控制
 
