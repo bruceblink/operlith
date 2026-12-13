@@ -63,7 +63,27 @@ impl KafkaView {
         let service = self.service.clone();
         cx.spawn_in(window, async move |this, async_cx| {
             loop {
-                if cancelled.load(Ordering::Acquire) {
+                let start_cancelled = cancelled.clone();
+                let start_cluster_id = cluster_id.clone();
+                let start = this.update_in(async_cx, move |this, _window, cx| {
+                    if !metrics_result_matches(
+                        this.metrics_refresh_generation,
+                        generation,
+                        this.selected_cluster_id.as_ref(),
+                        Some(&start_cluster_id),
+                    ) || start_cancelled.load(Ordering::Acquire)
+                    {
+                        return false;
+                    }
+                    // Every attempt, including the periodic retry, is active
+                    // until both results have been applied.
+                    if !this.metrics_loading {
+                        this.metrics_loading = true;
+                        cx.notify();
+                    }
+                    true
+                });
+                if !matches!(start, Ok(true)) || cancelled.load(Ordering::Acquire) {
                     break;
                 }
                 let (result, broker_result) = futures::join!(
