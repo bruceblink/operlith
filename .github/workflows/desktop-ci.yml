@@ -76,6 +76,8 @@ jobs:
         run: |
           cargo fmt-check
           make size-check log-check
+          shellcheck scripts/find-desktop-ci-artifacts.sh scripts/generate-release-notes.sh \
+            scripts/verify-desktop-release-assets.sh scripts/test-desktop-release-gates.sh
           bash scripts/test-desktop-release-gates.sh
 
   platform-quality:

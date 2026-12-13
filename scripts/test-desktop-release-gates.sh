@@ -66,8 +66,10 @@ bash "$selector" v0.11.0 "$FIXTURE_REPO" "$tmp/post-tag"
 bash "$scripts_dir/generate-release-notes.sh" v0.11.0 "$FIXTURE_REPO" "$tmp/notes"
 grep -Fq 'Curated fixture notes.' "$tmp/notes"
 grep -Fq 'v0.10.0...v0.11.0' "$tmp/notes"
-! grep -Fq -- '- Old.' "$tmp/notes"
-! grep -Fq 'Preparation only.' "$tmp/notes"
+if grep -Fq -- '- Old.' "$tmp/notes" || grep -Fq 'Preparation only.' "$tmp/notes"; then
+    echo 'Release notes contain historical or preparation-only content.' >&2
+    exit 1
+fi
 git tag v0.11.1 "$sha"
 expect_failure bash "$selector" v0.11.1 "$FIXTURE_REPO" "$tmp/rejected"
 expect_failure bash "$scripts_dir/generate-release-notes.sh" v0.11.1 "$FIXTURE_REPO" "$tmp/notes-missing"
