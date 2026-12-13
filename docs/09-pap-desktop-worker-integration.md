@@ -85,6 +85,15 @@ PAP 的 `system.get_metrics` 使用 `synthetic:system`，只产生合成结果�
 - 本地验收：Sprite Linux stable 1.100.1，`cargo tree --locked -p ramag-infra-system -e normal` 无 GPUI；`cargo fmt-check`、`make size-check log-check`、`cargo clippy --locked -p ramag-infra-system --all-targets -- -D warnings`、`cargo test --locked -p ramag-infra-system --lib -- --test-threads=1` 均通过，172 项测试通过。新增四项覆盖读取边界、非法/缺失/超限源、预热/回退/失败恢复、输出字段。`cargo run --locked -p ramag-infra-system --example system_summary_probe` 实际返回两份摘要，首次 CPU WarmingUp、第二次 Available，输出含换行 367 字节。示例为显式本地探针，不是 Worker/CLI 能力入口。
 - 未验证：Windows/MSVC、macOS 实际采样、系统调用级别读取范围追踪、完整授权与资源代次、请求级期限与取消回收、输入/输出上限负向和并发拒绝；同步读取不证明硬截止或可抢占。不开始 J1-B，不将此候选计作 J1-A 完整验收。回滚只撤销摘要模块、测试/示例、共享 CPU 公式抽取及本记录，保留原完整采集路径和发布历史。
 
+#### J1-A 本地准入与结果预算候选（2026-12-13）
+
+PR #50 已合并，确切受测 main `f63b06cc5cbd10d41acb6bb81669327a60b5a497` 的 [Desktop CI](https://github.com/bruceblink/ramag-platform/actions/runs/49089338542) 四作业成功，Linux 172 项系统监控测试通过。此证据只关闭 Linux 同步采样源。
+
+- `ramag-infra-system::summary::invocation::LocalSummarySession` 是受信任本地 fixture 专用的 Linux 准入原型，不是生产 Policy、Agent/CLI/MCP/Worker 的入口或 wire v1。固定能力 `ramag.system.get_metrics`、能力版本 1、资源 `local:system-summary`、可信本地设定的非零资源代次。请求必须为 JSON 对象、包含空对象 params，拒绝未知/重复字段、数组表示、错能力/版本/资源/代次、缺项及超限。授权对象不可序列化，不能由请求提供或签发；默认无授权，实例绑定、到期和撤销均拒绝。可信持有者独占签发最长 60 秒的临时授权，并重置 CPU 基线。这是原型上限，不是最终协议。
+- 在解析前检查输入 8 KiB；在序列化时限制输出 64 KiB，不先生成无界结果。单调用占用采样互斥槽，不排队，繁忙立即拒绝。5 秒单调期限从入口计算；授权、取消和期限在读取前、读取返回后及发布前复核。并发撤销在短时策略锁内生效；已准入同步读取可能继续，撤销只阻断后续授权检查和结果发布，不能撤回此前已发布的结果。取消令牌只能单向设置，执行中取消返回 CancelledAfterReturn，表示同步读取已返回、结果被丢弃，不是具有硬截止的任务取消终态。未发布观测不用于下一次 CPU 差值。同步 I/O 的硬终止/抢占、完整资源回收证明与执行级审计仍待实现，不准 Agent 调用。
+- 实测 Sprite Linux stable 1.100.1：`cargo fmt-check`、`make size-check log-check`、`cargo clippy --locked -p ramag-infra-system --all-targets -- -D warnings`、`cargo test --locked -p ramag-infra-system --lib -- --test-threads=1`，181 项测试通过；九项新测试覆盖严格解析、输入/输出边界值和加一、默认拒绝、跨实例/替换/撤销/过期授权、启动前取消、恰好期限、读取返回后取消、丢弃基线、无队列和真实双线程占槽/撤销竞争。测试时钟及可控读取仅存在于私有测试入口。依赖树无 GPUI；`cargo run --locked -p ramag-infra-system --example system_summary_invocation_probe` 在显式临时授权下实际取得两份 CPU/内存摘要，WarmingUp 至 Available，输出含换行 382 字节，撤销后调用被拒绝。
+- 未验证：系统调用追踪、独立受限执行器的硬截止、阻塞读取的强制停止与实际回收、真实 Agent 主体/审计、正常用户存储、Windows/MSVC 与 macOS 实际采样。无后台工作线程、持久授权、IPC、网络监听或真实设备；J1-A 仍开放，J1-B 未开始。回滚仅撤销准入原型、测试/示例和本次记录，保留已验收摘要源和既有采集路径。
+
 ## 7. 计划变更与冲突控制
 
 唯一实施队列仍为 01-development-plan.md；已同步 Capability First 主线及授权协议例外，保留历史、在途维护、0.11.0 发布门禁、独立进程/存储/凭据和发布。原候选先归档、不提前执行的历史决策见合并 PR #45。完成的 J0 移出当前队列，证据保留在本节和基线说明。

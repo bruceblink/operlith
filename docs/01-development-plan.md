@@ -155,6 +155,11 @@ host 为 `x86_64-pc-windows-msvc`，得到以下本地结果。Cargo 使用离�
 
 ## 4. 当前执行队列
 
+2026-12-13 增量：PR #50 已合并，受测 main `f63b06cc5cbd10d41acb6bb81669327a60b5a497` 的 [Desktop CI 49089338542](https://github.com/bruceblink/ramag-platform/actions/runs/49089338542) 四作业全部通过，Linux 系统监控 172 项测试及新增四项摘要回归全部通过。关闭 Linux 同步采样源子切片，不关闭完整 J1-A。
+
+本轮 J1-A 受控本地准入候选：使用 Linux-only `LocalSummarySession` 组合已有摘要源。显式可信本地 fixture 签发不序列化的短期授权，默认拒绝；固定能力 ID、整数版本、资源和非零代次，严格 JSON 对象与空参数，输入 8 KiB、结果 64 KiB、单并发无队列、5 秒单调期限检查，授权最长 60 秒为本轮候选值。启动前拒绝、撤销和取消/过期后丢弃迟到结果；丢弃观测不作为下一次 CPU 基线。同步读不能抢占，执行中取消须等读返回后才拒绝结果；不承诺 5 秒硬终止，不注册 Agent/Worker、不启动 J1-B。Sprite Linux stable 1.100.1：格式、源码/日志规范、严格 Clippy、无 GPUI 依赖树、系统监控 181 项测试全部通过，新增九项准入/边界回归含实际双线程竞争；显式本地探针两份摘要（含换行 382 字节）与撤销拒绝成功。待适用 CI、系统调用追踪及真正有界执行和回收；Windows/macOS 实际采样、本地生产授权/审计仍未验收。技术边界见[集成设计](09-pap-desktop-worker-integration.md#61-j1-独立验收方法)。
+
+
 2026-12-13 J1-A 首个 Linux 采样源子切片：基于 0.11.0 发布后的 main `7539c2d924be6a9aea2ec3e0140122c7550e541e`，在 `ramag-infra-system` 内增加独立、有界 CPU/内存摘要采样器，复用 CPU 差值公式，不调用完整 HostCollector 或 SamplingService、不启动后台线程、不接触正常用户存储。Linux Sprite stable 1.100.1：Rustfmt、源码尺寸、日志规范、严格 Clippy 和 crate 全量测试（172 项通过、0 失败、0 忽略）已通过；独立依赖树无 GPUI，显式 Linux probe 实际采集两份摘要（CPU 首次 WarmingUp、后续 Available，内存用量与总量为有效字节数），最终序列化含换行 367 字节，低于候选 64 KiB 输出上限。该证据不代表 Windows/macOS 采集、真实系统调用追踪、能力授权、完整输入/输出预算、并发、截止时间或取消回收通过。J1-A 不关闭，不注册 Agent 能力，不开始 J1-B；后续先建立本地授权/执行预算与实际回收边界。见[集成设计第 6.1 节](09-pap-desktop-worker-integration.md#61-j1-独立验收方法)。
 
 

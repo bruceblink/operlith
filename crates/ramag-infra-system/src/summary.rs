@@ -12,6 +12,8 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+pub mod invocation;
+
 const MAX_CPU_LINE: usize = 512;
 const MAX_MEMORY_LINE: usize = 256;
 const MAX_MEMORY_PREFIX: usize = 4096;
