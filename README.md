@@ -39,9 +39,9 @@
 
 ## 项目状态 / Project status
 
-本仓库 `bruceblink/ramag-platform` 是基于 [`tools-rs/ramag`](https://github.com/tools-rs/ramag) 演进的独立下游项目。当前代码保留数据库、Git、SSH、对象存储、容器管理、剪贴板、系统监控和其他既有工具；2026-10-24 起仅移除本机协作和 JSON Path 提取器。现有原生开发与运维工作台继续维护。2026-12-13 所有者确认联合发展方向：面向人类与 AI Agent 提供本地专业能力与受控执行，并计划作为 [Personal Agent Platform（PAP）](https://github.com/bruceblink/personal-agent-platform) 的可选桌面执行节点。当前仅为设计候选，待 J0 主线计划同步；Headless Runtime、CLI/MCP、PAP Worker 与受控桌面操作尚未交付。详见[联合执行架构设计](docs/09-pap-desktop-worker-integration.md)。
+本仓库 `bruceblink/ramag-platform` 是基于 [`tools-rs/ramag`](https://github.com/tools-rs/ramag) 演进的独立下游项目。当前代码保留数据库、Git、SSH、对象存储、容器管理、剪贴板、系统监控和其他既有工具；2026-10-24 起仅移除本机协作和 JSON Path 提取器。现有原生开发与运维工作台继续维护。2026-12-13 所有者确认联合发展方向：面向人类与 AI Agent 提供本地专业能力与受控执行，并计划作为 [Personal Agent Platform（PAP）](https://github.com/bruceblink/personal-agent-platform) 的可选桌面执行节点。联合架构已归档，J0–J7 按[主线开发计划](docs/01-development-plan.md)与 PAP 现有 Phase 对齐；J0 关闭以双方主线回读和在途冲突核验为准。Headless Runtime、CLI/MCP、PAP Worker 与受控桌面操作尚未交付。详见[联合执行架构设计](docs/09-pap-desktop-worker-integration.md)。
 
-This repository, `bruceblink/ramag-platform`, is an independent downstream project based on [`tools-rs/ramag`](https://github.com/tools-rs/ramag). It retains the existing native workspaces and GPUI client and removes only local collaboration and the standalone JSON Path extractor. The owner has approved a direction toward shared capabilities for humans and AI agents, with optional PAP Desktop Worker integration. The integration is a design candidate pending J0 plan alignment; headless execution, CLI/MCP, Worker connectivity and controlled desktop automation are not shipped.
+This repository, `bruceblink/ramag-platform`, is an independent downstream project based on [`tools-rs/ramag`](https://github.com/tools-rs/ramag). It retains the existing native workspaces and GPUI client and removes only local collaboration and the standalone JSON Path extractor. The owner has approved a direction toward shared capabilities for humans and AI agents, with optional PAP Desktop Worker integration. The architecture is documented and J0–J7 are aligned with the development plan; J0 closes only after both authoritative main branches and outstanding conflicts are verified. Headless execution, CLI/MCP, Worker connectivity and controlled desktop automation are not shipped.
 
 | 可验证交付 | 当前状态 |
 |---|---|
