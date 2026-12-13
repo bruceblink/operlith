@@ -14,6 +14,8 @@ use rustix::fs;
 use sha2::Sha256;
 use std::{num::NonZeroU64, os::fd::OwnedFd, path::Path};
 
+pub mod coordination;
+
 const MAGIC: &[u8; 8] = b"RMGJCP01";
 const DOMAIN: &[u8] = b"ramag.system.summary.checkpoint.v1\0";
 const TAG_LEN: usize = 32;
