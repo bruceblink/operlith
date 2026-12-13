@@ -15,6 +15,7 @@ use sha2::Sha256;
 use std::{num::NonZeroU64, os::fd::OwnedFd, path::Path};
 
 pub mod coordination;
+pub mod evidence;
 pub mod recovery;
 
 const MAGIC: &[u8; 8] = b"RMGJCP01";
