@@ -2410,10 +2410,21 @@ Kafka Connect、SASL、TLS、Broker 指标认证和 Schema Registry 配置分组
 Linux/macOS Kafka 工作台各 61 项测试通过，[PR #39](https://github.com/bruceblink/ramag-platform/pull/39)
 已 Rebase 合并至 `962f420ff4c707e55d322ea82333860bd17241d7`，远端分支已清理。
 
-以 `962f420ff4c707e55d322ea82333860bd17241d7` 为基线继续概览加载与部分结果界面统一（待验收）：
+以 `962f420ff4c707e55d322ea82333860bd17241d7` 为基线继续概览加载与部分结果界面统一（代码已验收合并）：
 指标快照及对应加载骨架、Broker/Topic/集群摘要骨架复用共享面板；概览加载、部分元数据和完整元数据共用滚动视口与独立滚动条。
 保留原有部分结果资源导航、取消同步、诊断及指标刷新行为；不修改性能监控页面和采样逻辑。
 扩展取消同步后的部分结果滚动条检查、明暗主题和三个窗口尺寸的边界检查；真实窗口与辅助功能证据仍须另行验收。
+
+[PR #41](https://github.com/bruceblink/ramag-platform/pull/41) 已 Rebase 合并至 `1bce936b66d53bee15abcf406bdee20dd90a12ed`，
+[Desktop CI #49041684329](https://github.com/bruceblink/ramag-platform/actions/runs/49041684329) 源码与三平台门禁通过，
+Linux/macOS Kafka 工作台各 61 项测试通过；独立差异审查未发现阻塞问题，合并时自动代码审查仍运行中，
+不将其标记为通过。远端分支已清理。
+
+以 `1bce936b66d53bee15abcf406bdee20dd90a12ed` 为基线修复概览 Partition 健康列表覆盖式滚动条（待验收）：
+使用共享工作台面板和独立 16px 滚动轨道，窄窗口优先保留消息定位按钮空间，提供含 Topic 和 Partition 的按钮辅助名称。
+保留虚拟列表行高、展示上限、快照语义和消息上下文保护；不修改 Broker 请求及指标采集。
+扩展 1200、900、360px 窗口的行与滚动条边界断言，在 360px 窗口点击实际定位按钮，
+并验证未自动读取消息。真实窗口、跨 DPI 和系统辅助功能树仍独立验收。
 
 
 

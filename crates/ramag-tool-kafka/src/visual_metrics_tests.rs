@@ -445,7 +445,9 @@ fn kafka_metrics_partition_browse_preserves_message_context(cx: &mut TestAppCont
     });
     assert_eq!(read_calls.load(Ordering::Relaxed), 0);
 
-    for width in [360.0, 900.0, 1200.0] {
+    // Finish at the narrowest width so the following real click exercises
+    // the compact action rather than just measuring its outer bounds.
+    for width in [1200.0, 900.0, 360.0] {
         visual_cx.simulate_resize(size(px(width), px(900.0)));
         visual_cx.run_until_parked();
         assert!(
@@ -455,6 +457,23 @@ fn kafka_metrics_partition_browse_preserves_message_context(cx: &mut TestAppCont
             "Partition 健康行应提供消息定位入口: width={width}"
         );
         super::assert_within_width(visual_cx, "kafka-metrics-partition-browse-0", width);
+        let viewport = visual_cx.debug_bounds("kafka-metrics-partition-health-list-viewport");
+        let content = visual_cx.debug_bounds("kafka-metrics-partition-health-list-content");
+        let gutter = visual_cx.debug_bounds("kafka-metrics-partition-health-v-scrollbar");
+        let browse = visual_cx.debug_bounds("kafka-metrics-partition-browse-0");
+        assert!(
+            viewport.zip(content).zip(gutter).zip(browse).is_some_and(
+                |(((viewport, content), gutter), browse)| {
+                    content.origin.x >= viewport.origin.x
+                        && browse.origin.x >= content.origin.x
+                        && browse.right() <= content.right()
+                        && content.right() <= gutter.origin.x
+                        && gutter.right() <= viewport.right()
+                        && gutter.size.width == px(16.0)
+                }
+            ),
+            "partition action must remain in the list, outside the scrollbar gutter: width={width}"
+        );
     }
     // The resource navigation cards now precede metrics. Bring the actual
     // control into the outer scroll viewport before attempting a mouse click.

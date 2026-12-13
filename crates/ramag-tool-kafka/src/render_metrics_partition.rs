@@ -99,21 +99,31 @@ pub(super) fn render_partition_health(
         .h(px(PARTITION_HEALTH_LIST_HEIGHT))
         .min_h_0();
 
-        div()
+        h_flex()
             .id("kafka-metrics-partition-health-list-viewport")
-            .relative()
+            .debug_selector(|| "kafka-metrics-partition-health-list-viewport".into())
             .w_full()
+            .min_w_0()
             .h(px(PARTITION_HEALTH_LIST_HEIGHT))
             .min_h_0()
-            .child(rows)
+            .items_stretch()
+            .child(
+                div()
+                    .id("kafka-metrics-partition-health-list-content")
+                    .debug_selector(|| "kafka-metrics-partition-health-list-content".into())
+                    .flex_1()
+                    .min_w_0()
+                    .min_h_0()
+                    .h_full()
+                    .child(rows),
+            )
             .child(
                 div()
                     .id("kafka-metrics-partition-health-v-scrollbar")
-                    .absolute()
-                    .top_0()
-                    .bottom_0()
-                    .right_0()
+                    .debug_selector(|| "kafka-metrics-partition-health-v-scrollbar".into())
                     .w(px(16.0))
+                    .h_full()
+                    .flex_none()
                     .bg(theme.scrollbar)
                     .child(
                         Scrollbar::vertical(scroll)
@@ -123,14 +133,10 @@ pub(super) fn render_partition_health(
             )
             .into_any_element()
     };
-    let mut table = v_flex()
+    let mut table = ramag_ui::workbench_panel(cx)
         .id("kafka-metrics-partition-health")
         .debug_selector(|| "kafka-metrics-partition-health".into())
-        .w_full()
-        .min_w_0()
-        .border_1()
-        .border_color(theme.border)
-        .rounded(px(6.0))
+        .p_0()
         .child(list_body);
     if total_partitions > visible {
         table = table.child(
@@ -173,11 +179,27 @@ fn partition_health_row(
         .icon(IconName::Search)
         .when(!compact, |button| button.label("浏览消息"))
         .tooltip("浏览消息")
+        .accessibility_label(format!(
+            "浏览 {} Partition {} 的消息",
+            partition.topic, partition.partition
+        ))
+        .flex_none()
         .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
             this.open_partition_messages(topic_name.clone(), partition_id, window, cx);
         }));
 
     if compact {
+        // The dedicated scroll gutter reduces the usable row width. Let the
+        // metric cells shrink before the fixed message navigation control.
+        let compact_cell = |value: String| {
+            div()
+                .flex_1()
+                .min_w_0()
+                .text_xs()
+                .text_color(theme.muted_foreground)
+                .truncate()
+                .child(value)
+        };
         v_flex()
             .id(SharedString::from(format!(
                 "kafka-metrics-partition-row-{row_index}"
@@ -217,22 +239,19 @@ fn partition_health_row(
                     .min_w_0()
                     .items_center()
                     .gap(px(8.0))
-                    .child(metric_cell(
-                        format!("L {}", display_option_i32(partition.leader)),
-                        theme,
-                    ))
-                    .child(metric_cell(
-                        format!(
-                            "ISR {}/{}",
-                            format_count(partition.isr_count),
-                            format_count(partition.replica_count)
-                        ),
-                        theme,
-                    ))
-                    .child(metric_cell(
-                        format!("速率 {}", format_rate(partition.message_rate_per_second)),
-                        theme,
-                    ))
+                    .child(compact_cell(format!(
+                        "L {}",
+                        display_option_i32(partition.leader)
+                    )))
+                    .child(compact_cell(format!(
+                        "ISR {}/{}",
+                        format_count(partition.isr_count),
+                        format_count(partition.replica_count)
+                    )))
+                    .child(compact_cell(format!(
+                        "速率 {}",
+                        format_rate(partition.message_rate_per_second)
+                    )))
                     .child(browse),
             )
             .into_any_element()
