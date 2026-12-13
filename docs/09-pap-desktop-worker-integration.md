@@ -112,6 +112,16 @@ Sprite Linux stable 1.100.1：Rustfmt、源码/日志规范、严格 Clippy、�
 
 Sprite Linux stable 1.100.1：Rustfmt、源码尺寸/日志规范、严格 Clippy、`cargo test --locked -p ramag-infra-system --lib -- --test-threads=1`（184 项通过），`cargo test --locked -p ramag-infra-system --test system_summary_process_boundary -- --test-threads=1`（3 项通过）。固定独立 probe 在空环境和私有临时 HOME 中运行 8 个场景，真实授权摘要 181 字节、精确 65536 字节、加一拒绝、stderr/非零退出/截止/取消/在途授权撤销；观察到直接 child 回收，撤销后再准入拒绝。新增结果非法形状、数值、状态和字节边界；会话互斥、迟到结果拒绝、丢弃 permit 禁用及实际在途撤销的回归。未证明其他平台采样、真实 Worker/Agent、不可中断内核 I/O 的硬截止、整树回收、生产可信安装、后置 syscall 追踪或审计，J1-A 保持开放，不启动 J1-B。
 
+#### J1-A 内部直接子进程所有权与许可完成（2026-12-13）
+
+#53 的 [PR CI 49094921625](https://github.com/bruceblink/ramag-platform/actions/runs/49094921625) 四项通过，Linux 184 库测试及 3 集成测试通过；合并到 `1a1dc25cda0f584449355f7b575f7f8d6c465a3b` 且 tree 一致。其 [main CI 49096389589](https://github.com/bruceblink/ramag-platform/actions/runs/49096389589) Source/Linux 成功，Windows/macOS 待最终回读。
+
+本候选将原 example 私有 owner 移入 Linux invocation 内部，沿用已有 Rustix 版本，仅启用 process feature、无新增依赖版本。公开可信本地 permit 改为 `run_child(Child)` 消耗 fresh、独占直接 Child；不再公开 finish_reaped/discard_reaped。内部保留 Child/管道，初始 try_wait 的已消费终态可直接记录，否则获取 CLOEXEC pidfd，以 waitid(WNOWAIT) 核验可等待 direct child，后续只通过保留 pidfd 发固定 SIGKILL 与 waitid 实际回收，无数字 PID fallback。维持 64 KiB 非阻塞输出、stderr/非零退出拒绝、前后授权、取消/期限检查、双流 EOF 和严格结果重编码。失败仅在实际直接 child 回收后释放许可；Unreclaimed 将 owner 保留在会话内部并永久禁用该会话，不返回结果。初始 spawn 和 fresh Child 归属、无竞争等待者/auto-reap、可信 fixture 是前提；丢弃会话尽力清理但不是持久恢复。不能由此证明进程树或不可中断 I/O 硬截止。
+
+Linux 固定 self-exec probe 在可信不变 procfs 中打开 /proc/self/exe 的 O_PATH/CLOEXEC 句柄，核验普通可执行文件、inode 和非标准 FD，保留直到通过 /proc/self/fd/<内部 fd> 启动固定闭集模式；不接收请求路径。此为自有 fixture 对象绑定，不是生产签名/不可变安装身份。实际成功及拒绝场景均使用内部 permit 完成，测试另保留 pidfd 在返回后以 WNOWAIT 观察 ECHILD（父进程已不能再次 wait），不是竞争等待者。注入缺失 pidfd 测试验证 owner 被保留及禁用会话，恢复保存句柄仅为测试清理，不开放生产恢复或证明真实 D-state。
+
+Sprite Linux stable 1.100.1：Rustfmt、源码/日志规范、严格 Clippy、`cargo test --locked -p ramag-infra-system --lib -- --test-threads=1`（185 项通过）、`cargo test --locked -p ramag-infra-system --test system_summary_process_boundary -- --test-threads=1`（3 项通过）、实际固定 probe（8 场景成功）。末次真实摘要 196 字节；有效 JSON 原始 65536 字节经过规范化为 151 字节；超限、错误流、非零退出、固定 5 秒期限、取消和撤销均拒绝并实际回收 direct child。首次编译 Mode 命名冲突、首次探针 25/25.0 比较失败均已修复，未放宽校验。临时空 HOME 无写入；不记录原始摘要值。后置 CI、进程树/异常父退出、生产执行程序身份、完整安全审计及其他平台实际采样仍未验收。J1-A 保持开放，J1-B 未开始。
+
 ## 7. 计划变更与冲突控制
 
 唯一实施队列仍为 01-development-plan.md；已同步 Capability First 主线及授权协议例外，保留历史、在途维护、0.11.0 发布门禁、独立进程/存储/凭据和发布。原候选先归档、不提前执行的历史决策见合并 PR #45。完成的 J0 移出当前队列，证据保留在本节和基线说明。
