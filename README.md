@@ -47,7 +47,7 @@ This repository, `bruceblink/ramag-platform`, is an independent downstream proje
 |---|---|
 | 项目身份 | `bruceblink/ramag-platform`，独立下游项目；不代表 `tools-rs/ramag` 官方主线 |
 | 代码基线 | 沿用 Ramag `0.0.5` workspace 基线，并包含本仓库后续的 UI 修复与平台设计记录 |
-| 独立发布 | 本项目提供三平台安装包、更新清单和 SHA-256 清单；最新版本见本项目 Releases |
+| 独立发布 | 本项目提供三平台安装包、更新清单和 SHA-256 清单；正式版本以 [GitHub Releases](https://github.com/bruceblink/ramag-platform/releases/latest) 为准，源码版本不代表已经发布 |
 | 插件平台 | 系统监控试点和九批保留工具已完成编译期静态插件装配；接口见[静态插件接口与开发手册](docs/05-plugin-development-guide.md)，当前任务统一见[主线开发计划](docs/01-development-plan.md)；动态加载和插件市场未进入实现范围 |
 | 上游协作 | 通用修复可整理后向 `tools-rs/ramag` 提交独立 PR；平台化架构和专属功能在本仓库继续演进 |
 | 支持平台 | Linux x86_64、macOS 12+（Apple Silicon）、Windows 10/11 x64；三平台安装包见本项目 Releases |
@@ -103,14 +103,14 @@ Ramag 的价值来自 Rust/GPUI 原生工作区、远程连接、本地安全边
 | Windows x64 | `Ramag-*-windows-x64-setup.exe` | Windows 10 |
 | Linux x86_64 | `Ramag-*-linux-amd64.deb` / `Ramag-*-linux-x86_64.AppImage` | Ubuntu 24.04 或兼容发行版 |
 
-> 当前 workspace 版本为 `0.10.0`。Windows 安装包尚未做 Authenticode 签名，macOS 安装包尚未做 Developer ID 签名与 Apple 公证；完整状态见[桌面端构建与发布](docs/06-desktop-release.md#签名与公证状态)。
+> 源码 workspace 版本为 `0.11.0`（版本准备提交，非已发布声明）。最近一次核查的正式版本为 [`v0.10.0`](https://github.com/bruceblink/ramag-platform/releases/tag/v0.10.0)，最新正式版本以 Releases 为准。Windows Authenticode、macOS Developer ID 签名与公证及 Linux 独立签名状态必须按具体发布证据核验；现有签名限制见[桌面端构建与发布](docs/06-desktop-release.md#签名与公证状态)。
 
 Git 功能需要系统已安装 `git`；SSH 管理、内嵌终端和数据库 SSH 隧道需要系统 OpenSSH。数据库、Git 仓库、SSH 凭据和剪贴板内容不会上传到 Ramag 服务。
 
 当前源码的正式构建会自动检测本项目的最新稳定 Release。可在“设置 → 关于”关闭自动检测，
 或手动检查、下载和取消。没有新版本时显示“当前已是最新版本”。
 下载完成并通过 SHA-256 校验后，可点击“安装安装包”继续安装；安装步骤由用户确认。
-`v0.10.0` 已包含原型驱动的工作台界面统一、跨平台 CI 修复和 macOS ARM64 发布收口；`v0.9.2` 包含数据库选择复制、MongoDB 工具栏和 SQLite 稳定性修复。
+`v0.10.0` 已包含原型驱动的工作台界面统一、跨平台 CI 修复和 macOS ARM64 发布收口。`0.11.0` 的待发布变更包括 Kafka 资源导航、消息与消费组上下文、指标和跨工具共享面板改进；详见 [CHANGELOG.md](CHANGELOG.md)。只有版本准备提交通过完整打包 CI 并核验正式 Release 后，才视为交付。
 当同平台旧安装包已缓存且 Release 提供更小的差分包时，客户端优先下载差分包并重建安装器；
 缺少旧包、补丁不可用或校验失败时改为完整包。具体条件见[更新检测与下载](docs/06-desktop-release.md#更新检测与下载)。
 
@@ -433,7 +433,7 @@ Ramag 支持 Linux x86_64、macOS 12+（Apple Silicon）和 Windows 10/11 x64。
 - [UI 验收标准](docs/04-ui-acceptance-standard.md)
 - [静态插件接口与开发手册](docs/05-plugin-development-guide.md)
 - [架构说明](docs/02-architecture.md)
-- [桌面端构建与发布](docs/06-desktop-release.md)
+- [桌面端构建、发布与验收规范](docs/06-desktop-release.md#正式发布)
 - [版本变更记录](CHANGELOG.md)
 - [贡献指南](CONTRIBUTING.md)
 - [安全策略](SECURITY.md)

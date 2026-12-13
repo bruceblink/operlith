@@ -15,7 +15,7 @@
 | 03 | [开发入门指南](03-development-guide.md) | 环境、代码阅读、命令、本地服务与文档维护 |
 | 04 | [UI 验收标准](04-ui-acceptance-standard.md) | UI 条件、数据库矩阵、性能与证据要求 |
 | 05 | [静态插件接口与开发手册](05-plugin-development-guide.md) | 接口、生命周期、权限、设置、任务与测试 |
-| 06 | [桌面端构建与发布](06-desktop-release.md) | 三平台包、校验清单、更新和签名状态 |
+| 06 | [桌面端构建与发布](06-desktop-release.md) | 唯一发布规范：版本准备、打包 CI、Tag 前置门禁、发布资产、签名与验收 |
 | 07 | [Kafka 工作台说明](07-kafka-workbench.md) | 工作台、传输、指标和验收边界 |
 | 08 | [性能报告](08-performance.md) | 历史测量及环境限制，不作为当前性能保证 |
 
