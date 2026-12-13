@@ -76,6 +76,7 @@ jobs:
         run: |
           cargo fmt-check
           make size-check log-check
+          bash scripts/test-desktop-release-gates.sh
 
   platform-quality:
     name: ${{ matrix.name }}

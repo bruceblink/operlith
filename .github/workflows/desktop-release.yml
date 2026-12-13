@@ -256,20 +256,27 @@ jobs:
             is_draft=""
           fi
 
-          if [[ -z "$is_draft" ]]; then
-            # gh release create stages the assets as a draft and publishes the
-            # release after the upload succeeds.
-            release_flags=(--verify-tag --notes-file release-notes.md --title "$title")
-            if [[ "$tag" == *-* ]]; then
-              release_flags+=(--prerelease)
-            fi
-            run_release_command "Create GitHub release" \
-              gh release create "$tag" --repo "$GH_REPO" "${release_flags[@]}" "${assets[@]}"
-          else
-            run_release_command "Upload GitHub release assets" \
-              gh release upload "$tag" "${assets[@]}" --repo "$GH_REPO" --clobber
-            run_release_command "Update GitHub release metadata" \
-              gh release edit "$tag" --repo "$GH_REPO" --title "$title" --notes-file release-notes.md
-            run_release_command "Publish GitHub release draft" \
-              gh release edit "$tag" --repo "$GH_REPO" --draft=false
+          # Explicit draft staging keeps unverified remote assets private.
+          release_flags=(--draft --verify-tag --notes-file release-notes.md --title "$title")
+          if [[ "$tag" == *-* ]]; then
+            release_flags+=(--prerelease)
           fi
+          run_release_command "Create GitHub release draft" \
+            gh release create "$tag" --repo "$GH_REPO" "${release_flags[@]}" "${assets[@]}"
+
+          # Use the authenticated releases collection, which includes drafts.
+          release_id=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" |
+            jq -r --arg tag "$tag" '.[] | select(.tag_name == $tag) | .id')
+          [[ "$release_id" =~ ^[0-9]+$ ]]
+          metadata_file="$GITHUB_WORKSPACE/release-input/release-metadata.json"
+          gh api "repos/$GH_REPO/releases/$release_id" >"$metadata_file"
+          bash "$GITHUB_WORKSPACE/scripts/verify-desktop-release-assets.sh" \
+            "$metadata_file" "$tag" true "${assets[@]}"
+
+          # Recheck the exact remote annotated tag immediately before publication.
+          [[ "$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq '.object.type + " " + .object.sha')" == "$tag_object_type $tag_object_sha" ]]
+          run_release_command "Publish verified GitHub release draft" \
+            gh release edit "$tag" --repo "$GH_REPO" --draft=false
+          gh api "repos/$GH_REPO/releases/$release_id" >"$metadata_file"
+          bash "$GITHUB_WORKSPACE/scripts/verify-desktop-release-assets.sh" \
+            "$metadata_file" "$tag" false "${assets[@]}"

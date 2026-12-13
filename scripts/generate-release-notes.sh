@@ -16,7 +16,24 @@ if [[ "$release_tag" != v* ]]; then
   release_tag="$(git describe --exact-match --tags "$release_ref" 2>/dev/null || printf '%s' "$release_ref")"
 fi
 version="${release_tag#v}"
-release_date="$(git show -s --format='%cs' "${release_ref}^{commit}")"
+# The curated candidate section is the release-note source. Do not label the
+# preparation commit date as the actual publication date or publish its preface.
+changelog_section=$(git show "${release_ref}^{commit}:CHANGELOG.md" | awk -v header="## [$version]" '
+  /^## / {
+    notes=0
+    if (index($0, header) == 1 &&
+        (length($0) == length(header) || substr($0, length(header)+1, 3) == " - ")) {
+      found++; active=1; next
+    }
+    active=0
+  }
+  active && /^### / { notes=1 }
+  active && notes { print }
+  END { if (found != 1) exit 1 }')
+if [[ -z "${changelog_section//[[:space:]]/}" ]]; then
+  echo "Missing or empty CHANGELOG section for $version." >&2
+  exit 1
+fi
 
 previous_tag=""
 while IFS= read -r candidate; do
@@ -75,12 +92,14 @@ done < <(git log --no-merges --format='%H%x09%s' --reverse "$release_range")
 
 notes_file="$temp_dir/release-notes.md"
 {
-  printf '## [%s] - %s\n\n' "$version" "$release_date"
+  printf '## [%s]\n\n' "$version"
+  printf '%s\n\n' "$changelog_section"
   if [[ -n "$previous_tag" ]]; then
     printf 'Full Changelog: https://github.com/%s/compare/%s...%s\n\n' \
       "$repository" "$previous_tag" "$release_tag"
   fi
 
+  printf '## 提交明细 / Commit details\n\n'
   if [[ -s "${section_files[features]}" ]]; then
     printf '### 🚀 新功能 / Features\n\n'
     cat "${section_files[features]}"

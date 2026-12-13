@@ -2,7 +2,7 @@
 
 > 状态：Linux x86_64、Windows x64、macOS ARM64 安装包已通过 GitHub Actions 发布；后续版本继续由同一工作流构建和校验。
 >
-> 更新日期：2026-12-08。
+> 更新日期：2026-12-13。
 >
 > 版本记录：[CHANGELOG.md](../CHANGELOG.md)；开发与验收缺口统一见[主线开发计划](01-development-plan.md)。
 >
@@ -107,13 +107,13 @@ Linux CI 另执行 `bash scripts/test-update-deltas.sh`，使用真实 `bsdiff` 
 
 ```toml
 [workspace.package]
-version = "0.10.0"
+version = "0.11.0"
 ```
 
 发布标签必须完全一致：
 
 ```text
-Cargo version 0.10.0  →  tag v0.10.0
+Cargo version 0.11.0  →  tag v0.11.0（仅在验收通过后创建）
 ```
 
 三个平台的脚本都通过 `cargo metadata --locked --no-deps` 读取唯一的 `ramag-bin` 版本。标签、应用版本或产物版本不一致时，发布会在上传前失败。
@@ -182,8 +182,9 @@ Desktop CI（main 手动运行，build_packages=true）
 
 Desktop Release 收到 v* 标签或手动输入的标签
   → 查找同一提交的成功 CI 并下载三平台产物
-  → 核对版本和 SHA-256，生成变更说明及更新清单
-  → 发布四个完整安装包及可用的差分包
+  → 核对版本和 SHA-256，从 CHANGELOG 生成变更说明及更新清单
+  → 创建草稿，核对 GitHub 返回的资产名称、大小和 SHA-256 摘要
+  → 发布并再次核对公开 Release
 ```
 
 Desktop CI 对拉取请求及 main 的代码变更执行统一的质量门禁。共享源码检查只运行一次格式、源码尺寸与日志规范检查；随后同一 matrix 任务在 Linux、macOS 和 Windows 上使用相同的严格 Clippy 全目标命令与完整 workspace 测试命令（含默认文档测试），不再按平台选择不同测试范围。三个平台保留各自的原生工具链准备与隔离系统凭据存储测试。Clippy 已包含同一工作区和目标的类型检查，不重复运行 `cargo check-all`。原 Windows 专项测试已纳入完整工作区，不再单独编译。Windows 源码尺寸检查与共享检查重复，不再运行第二次。
@@ -218,10 +219,48 @@ Actions → Desktop CI → Run workflow → main
 
 ### 正式发布
 
-1. 修改根 `Cargo.toml` 的 workspace 版本，并通过 Cargo 检查同步 `Cargo.lock`；同步更新 `CHANGELOG.md` 和面向用户的版本说明。
-2. 完成本地检查和真实桌面验收，在目标提交仍为 main HEAD 时手动运行 Desktop CI，启用 `build_packages`，确认成功且已上传三个平台的产物。
-3. 创建与 Cargo 版本一致的附注标签，例如 `v0.10.0`，并指向该 CI 的提交。
-4. 推送标签，等待 Desktop Release 复核产物并发布。核对公开 Release、校验文件和更新清单。
+本节是唯一正式发布规范。版本号遵循 SemVer；新增兼容功能或较大用户可见改进使用 minor，兼容修复使用 patch，不兼容变更按版本兼容策略单独评估。稳定版标签为 `vX.Y.Z`，预发布标签与稳定版分开，预发布不得作为稳定更新。
+
+#### 阶段 R0：版本准备
+
+- 冻结拟发布范围，以当前 main 和上一正式稳定 Tag 的差异为依据。
+- 通过独立 PR 同步 `Cargo.toml`、`Cargo.lock`、`README.md`、`CHANGELOG.md`、主线开发计划与本手册。README 区分源码版本和正式版本；CHANGELOG 使用精确版本标题和“待发布”，不预填发布日期。
+- 运行 `cargo metadata --locked --no-deps`、适用的本地检查和真实桌面验收；记录缺失环境，不把 Headless 或启动冒烟当成完整原生交互验收。
+- PR 通过源码及三平台质量门禁后合并；记录合并后完整 SHA。不得使用 PR head、旧 main 或其他版本的 CI 替代。
+
+#### 阶段 R1：正式打包 CI
+
+在目标提交仍为 `main` HEAD 时运行 Desktop CI，明确启用 `build_packages=true`。等待该 SHA 的完整 CI 成功，确认同一次运行包含 Windows、macOS、Linux 三份未过期产物；保留四个完整安装包、平台摘要和专项验收记录。普通 CI 通过不满足发布门禁。检查三平台签名、公证与真实性证据；未签名、临时签名、凭据缺失或未核验均不是通过。若继续沿用未签名的历史分发方式，必须有针对本版本的明确授权及风险披露，不能默认继承。无授权时停止。
+
+#### 阶段 R2：Tag 前置核查
+
+确认没有并行发布者，已配置并核验下文的 Environment 与 Tag Ruleset 保护。使用带仓库读取权限的 GitHub CLI，在最新源码仓库中执行（示例为候选 0.11.0；此命令不会创建 Tag）：
+
+```bash
+git fetch origin main --tags
+commit="$(git rev-parse origin/main)"
+bash scripts/find-desktop-ci-artifacts.sh --pre-tag v0.11.0 "$commit" \
+  bruceblink/ramag-platform release-ci-evidence.txt
+```
+
+脚本检查远端 main SHA、Cargo 版本、远端同名 Tag/Release 不存在，以及目标提交的成功打包 CI 与三平台产物，输出 run_id 和 commit。任何失败停止发布。人工核验签名、保护规则和发布审批仍是必需条件，不由此脚本代替。
+
+只有 R0、R1、R2 通过后，在确保 main 未移动的情况下创建附注标签并推送精确引用：
+
+```bash
+git tag -a v0.11.0 "$commit" -m "Ramag 0.11.0"
+git push origin refs/tags/v0.11.0
+```
+
+若版本要求加密签名 Tag，使用受控签名密钥创建 `git tag -s` 并执行 `git verify-tag`；附注 Tag 本身不等于签名 Tag。不得先推 Tag 再补 CI，不得移动或覆盖已推送的 Tag。
+
+#### 阶段 R3：发布与独立验收
+
+Desktop Release 复用同一 CI 的安装包，读取标签提交中的 CHANGELOG 版本条目生成变更说明，生成 SHA-256 和更新清单。上传到草稿后核验所有资产的名称、大小和 GitHub SHA-256 摘要，验证成功才公开；公开后再次核验元数据。发布验收还须独立下载四个完整安装包、可用差分包和两个清单，执行 `sha256sum --check SHA256SUMS.txt`（macOS 可用 `shasum -a 256 -c SHA256SUMS.txt`），核对更新清单版本、标签、资产名称、大小、摘要及差分来源，核验签名与目标平台安装/启动证据。仅 API 摘要存在不代表独立下载复算或签名通过。
+
+本产品当前为原生桌面应用，不发布 OCI 产品镜像；数据库、Kafka、MQTT 等测试容器镜像不属于 Release，镜像检查记为“不适用”。若未来发布产品镜像，则发布前按不可变 digest 核验候选镜像、运行冒烟、签名与来源证明，正式发布后确认镜像版本标签仍指向该 digest。
+
+记录完整准备提交 SHA、PR/CI/Release URL、CI run ID、Tag 对象及解析提交、每个安装包与差分包 SHA-256、更新清单、签名/公证结果、实际平台验收及所有例外。确认 GitHub Release 非草稿、稳定版非预发布、Tag 对应正确提交、资产完整后才标记正式交付。根据实际 published_at 在后续文档提交中补写 CHANGELOG 日期及 README/计划状态，不回写或移动已发布 Tag。
 
 已推送的标签保留原提交。如果发布失败，在 `main` 手动运行 Desktop Release，填写原 `release_tag`。若 CI 产物过期或缺失，先重跑该提交原有的打包 CI（保留原参数）。如果该提交仍是 `main` 的最新提交，也可手动触发 Desktop CI 并启用 `build_packages`。普通质量运行不能替代打包运行；不能使用其他提交的产物。恢复产物后再重试发布。
 
@@ -230,7 +269,7 @@ Actions → Desktop CI → Run workflow → main
 - 创建名为 `desktop-release` 的 Environment，建议配置 Required reviewers，并禁止管理员绕过。
 - 为 `v*` 建立 Tag Ruleset，限制谁可以创建、更新和删除发布标签。
 
-这些保护属于 GitHub 仓库配置，不能只靠工作流 YAML 完成。
+这些保护属于 GitHub 仓库配置，不能只靠工作流 YAML 完成。2026-12-13 核查 Ruleset 列表为空，Environment 的实际审批设置未取得可验证结果；在完成配置与核验前保持正式发布阻塞。
 
 ## 本地 Windows 构建
 
@@ -406,7 +445,7 @@ target/macos-dist/
 
 ## 签名与公证状态
 
-当前对外产物尚未达到无警告分发状态：
+历史对外产物尚未达到无警告分发状态。下列是仓库记录的签名边界，不是对 0.11.0 候选安装包的实测结果：
 
 - Windows EXE 和安装器未做 Authenticode 签名，可能显示未知发布者或 SmartScreen 警告。
 - macOS APP 只有 adhoc 签名，DMG 未做 Developer ID 签名和 Apple 公证，下载后可能被 Gatekeeper 阻止。
@@ -422,6 +461,15 @@ macOS 正式签名与公证应按以下顺序接入：
 6. 最后生成 SHA-256，再交给无签名凭据的发布任务。
 
 Windows 应在受保护任务中签名应用、Inno Setup 安装器和卸载器，并添加 RFC 3161 时间戳。各平台的证书、口令、Apple ID、API Key 或 OIDC 参数都不得写入仓库。
+
+签名验收记录按实际平台和包分别保存：
+
+- macOS：核对 `codesign --verify --deep --strict --verbose=2`、签名身份、`spctl --assess` 及 `xcrun stapler validate`；adhoc 不等于 Developer ID 或公证通过。
+- Windows：在真实 Windows 使用 `Get-AuthenticodeSignature` 或 `signtool verify /pa /v` 验证安装器和安装后的应用、发布者身份及时间戳。
+- Linux：若提供独立签名，按声明的公钥和签名机制验证 deb/AppImage；只有 SHA-256 时记录为无独立签名，不能称为发布者身份认证。
+- Git Tag：分别记录附注类型与加密签名验证；没有可信签名密钥时不能声称已签名。
+
+签名后的最终字节必须参与 CI 产物摘要与 Release 摘要校验。正式签名状态或明确批准的例外在推 Tag 前记录。
 
 ## Inno Setup 许可边界
 
