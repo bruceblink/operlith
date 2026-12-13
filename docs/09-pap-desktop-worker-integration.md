@@ -124,13 +124,22 @@ Sprite Linux stable 1.100.1：Rustfmt、源码/日志规范、严格 Clippy、`c
 
 #### J1-A 保留 owner 晚到回收与流关闭边界（2026-12-13）
 
-[PR #54](https://github.com/bruceblink/ramag-platform/pull/54) 的 [PR CI](https://github.com/bruceblink/ramag-platform/actions/runs/49097706432) 四项成功，Linux 185 库测试与 3 集成测试通过；合并 `d1bc825cd92f3a84da329a28ab14165e903ac0f4` 文件树一致。[main CI](https://github.com/bruceblink/ramag-platform/actions/runs/49100591884) Source/Linux/macOS 成功，Windows API 取消重试回归失败；修复候选见 [PR #55](https://github.com/bruceblink/ramag-platform/pull/55)，待实际 CI 验证。
+[PR #54](https://github.com/bruceblink/ramag-platform/pull/54) 的 [PR CI](https://github.com/bruceblink/ramag-platform/actions/runs/49097706432) 四项成功，Linux 185 库测试与 3 集成测试通过；合并 `d1bc825cd92f3a84da329a28ab14165e903ac0f4` 文件树一致。[main CI](https://github.com/bruceblink/ramag-platform/actions/runs/49100591884) Source/Linux/macOS 成功，Windows API 取消重试回归失败；修复 [PR #55](https://github.com/bruceblink/ramag-platform/pull/55) 的 [CI 49112984198](https://github.com/bruceblink/ramag-platform/actions/runs/49112984198) 四门禁通过，Windows 原失败测试通过，Rebase 合并为 `dfa74f2e30794f71e98cd6d1640c2fed88be8e4b`。本清理边界候选已对齐该主线，形成 [PR #56](https://github.com/bruceblink/ramag-platform/pull/56)，文件树不变，CI 待验收。
 
 新候选在既有 Rustix 版本启用 event feature。初次停止设定唯一绝对 2 秒清理预算，最多一次使用原保留 pidfd 的固定 SIGKILL 请求；不把请求、ESRCH 或时间耗尽当作回收，不续期或重新绑定数字 PID。实际 direct child 回收前若观察失败或预算耗尽，关闭读端、保留 owner 并禁用会话。已回收后，必须对两个已知输出读端确认原 EOF 或非消费 poll HUP（拒绝 ERR/NVAL）；其他写端仍存在、读端之前已丢弃或无法确认时，返回 ChildScopeUnconfirmed 并禁用会话，拒绝发布/新授权。HUP 只证明当时该 pipe 无写者，不证明所有后代或其他资源不存在。
 
 受信任本地 `poll_retained_child_reap` 只对会话内部保留 owner 非阻塞执行原 pidfd wait；Reaped 表示已观察实际 direct child 回收、移除本地 owner，不解除会话禁用、不证明完整作用域；Pending 包含句柄缺失及无法确认的状态，NoRetainedOwner 不代表资源已清理。不提供新信号、数字 PID fallback 或恢复授权。会话/父进程异常退出仍须另行证明持久回收。
 
 本轮独立 Worktree 基于 PR #55 候选树复验：Sprite Linux stable 1.100.1，fmt-check、make size-check log-check、ramag-infra-system 全目标严格 Clippy、`cargo test --locked --offline -p ramag-infra-system --lib -- --test-threads=1`（188/188）、`cargo test --locked --offline -p ramag-infra-system --test system_summary_process_boundary -- --test-threads=1`（3/3）均通过；固定 probe 在空继承环境和私有 HOME 中 8/8 场景成功，末次真实摘要 196 字节，私有 HOME 无文件。新增 stdout/stderr 分别缺失的负向回归，未持有的管道不得被误认为已观察 EOF，实际 direct child 回收后仍禁用会话。新增实际自然回收 child 外部写端保留测试（测试父进程持有额外写端模拟转移，无遗留孤儿）、清理预算过期后两次 stop 不续期/不重发及测试注入句柄丢失、保留 owner 和显式晚到 reap，晚到回收后仍拒绝签发。真实整树、异常父退出、不可中断内核 I/O、生产可信安装和安全审计、macOS/Windows 实际采样仍未验收；不关闭 J1-A，不启动 J1-B。
+
+
+#### J1-A Linux cgroup v2 固定作用域实验（2026-12-13）
+
+新增显式本地探针 [cgroup-scope-probe.py](../scripts/system-summary-test/cgroup-scope-probe.py)。仅在隔离、非 root、已委派的 cgroup v2 命名空间内手动运行，不在常规三平台 CI 执行，不装配 Worker，不接受外部进程 ID 或任意 cgroup 路径。不修改父 cgroup 控制项；每个场景创建随机命名的新作用域，固定测试父进程先进入作用域、再 fork 后代；独立监督者留在作用域外并作为本进程的 subreaper，保留 pidfd。终止前核对成员允许集合、拒绝意外嵌套组；只写新建组的 cgroup.kill。成员不符时不终止，握手未完成时不授权组终止。结果要求实际 pidfd wait、不可再次 wait、cgroup.events populated=0 与 cgroup.procs 空，最后移除新建空组。
+
+Sprite Linux 6.12.119-fly、UID 1001、Python 3.13.17：以 `python3 -I -S scripts/system-summary-test/cgroup-scope-probe.py --run-delegated-fixture` 连续五轮，每轮取消与模拟直接父进程提前退出各一例，共十例实际回收、二十个子进程实际 wait；五次成员允许集合不匹配均拒绝且两进程仍活着，随后仅清理已核验组；五次观察直接父进程已经 wait 且 stdout/stderr 均 EOF，后代仍然活着，再由独立监督者清理。未传显式运行参数时拒绝；AST 检查通过；没有残留本探针 cgroup。仅输出场景和状态，不记录 PID、原始指标或用户数据。
+
+这证明直接子进程回收和双流 EOF 不是进程树回收证明；也验证当前 Sprite 中受信任固定 fork 夹具可由存活的独立监督者清理。Linux 后续可评估委派 cgroup v2 与独立监督者作为生产候选，不以此认定已实现生产隔离：同 UID 恶意迁移及核对与终止间的竞态、任意后代树、不可中断内核 I/O、真实执行程序的原子加入/身份、监督者自身异常退出与重启对账、持久审计、macOS/Windows 对应机制均未验收。不扩大权限，不启动 Agent；J1-A 保持开放，J1-B 未开始。
 
 ## 7. 计划变更与冲突控制
 
