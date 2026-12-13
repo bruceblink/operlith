@@ -9,7 +9,7 @@
 
 ## 面向人类与 AI Agent 的架构演进（J0 已验收设计）
 
-2026-12-13 所有者确认 Ramag 将在保留专业 GPUI 工作台基础上，演进为可独立使用的本地能力及执行平台，并作为 PAP 的可选 Desktop Worker。当前代码分层仍以下文为准。详细实现设计见 [PAP Desktop Worker 集成设计](09-pap-desktop-worker-integration.md)，实施队列仍由 [主线开发计划](01-development-plan.md) 唯一维护。双方计划已经同步，J0 验收与关闭条件见集成设计第 7 节；以下不表示已实现。
+2026-12-13 所有者确认 Ramag 将在保留专业 GPUI 工作台基础上，演进为可独立使用的本地能力及执行平台，并作为 PAP 的可选 Desktop Worker。当前代码分层仍以下文为准。详细实现设计见 [PAP Desktop Worker 集成设计](09-pap-desktop-worker-integration.md)，实施队列仍由 [主线开发计划](01-development-plan.md) 唯一维护。双方已核对主线记录并关闭 J0，验收证据见集成设计第 7 节。下文描述目标架构。
 
 目标是由 GUI、CLI、MCP、PAP Worker Adapter 通过统一能力调用门面进入本地策略与执行控制，再复用现有 ramag-app、领域接口和基础设施。现有 ToolRegistry 管理 UI 工具及可见性，不能充当 Agent 权限目录。先做最小无 GUI 组合根、系统摘要和隔离 Git 状态；后续实测单一 Runtime 所有者与 IPC 才迁移正常用户存储。PAP 管理全局 Agent/任务/协议，Ramag 管理本地授权、专业工具和实际执行。实际权限与数据出站分别受控；独立仓库、依赖、凭据、数据库和发布不变。
 

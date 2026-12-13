@@ -46,7 +46,7 @@ Ramag 保留数据库、Redis、MongoDB、API、Kafka、MQTT、Git、SSH/SFTP/PT
 
 ## 3. 已有基线
 
-2026-12-13：RAMAG-J0 设计与计划验收通过，双方关闭记录合并回读后正式关闭。固定基线及 #46 主线 CI 证据见[集成设计](09-pap-desktop-worker-integration.md#7-计划变更与冲突控制)。原 0.11.0 发布门禁和 J1 前置保留。
+2026-12-13 双方已回读主线关闭记录，RAMAG-J0 设计与计划验收已关闭。证据见[集成设计第 7 节](09-pap-desktop-worker-integration.md#7-计划变更与冲突控制)。
 
 以下内容用于防止重复安排已完成工作，不是待执行队列。
 
@@ -157,12 +157,12 @@ host 为 `x86_64-pc-windows-msvc`，得到以下本地结果。Cargo 使用离�
 
 2026-12-13 本轮协同分工：所有者要求两个项目由子代理并行开发。每个仓库只安排一个实现者，主会话负责依赖核对与结果审查，不同时修改实现者负责的文件。
 
-- Ramag：先审查在途 PR #49 的协议指标面板与 0.11.0 维护差异，处理已确认缺陷并补齐适用验收；不重复移植在途改动。J1 仍等待 0.11.0 发布及在途维护收口。
+- Ramag 本轮只核对 J0 关闭记录并明确 J1-A、J1-B 的输入、输出和验收方法。启动原型前须同时取得 0.11.0 正式发布验收记录和在途维护收口记录，含 PR #49 的最终处置。
 - PAP：独立推进 S4-B 可信 Linux Launcher 的清洁启动、固定进程归属和继承文件描述符构造；按 PAP 现行计划验收，不等待 Ramag 发版。后续联合执行仍按 J4 前置条件开展。
 - 两边均在 Windows 工作区编辑和执行常规开发检查，使用 PowerShell 与 stable MSVC；在执行 Cargo 前初始化 MSVC/CMake 环境并核验 `rustup run stable rustc -Vv`。WSL 仅用于 Docker 或 Linux namespace 等特定测试环境，不作为常规开发环境。真实窗口、Windows 构建、WSL 专项测试分别记录。
 - 每个实现切片先确定范围、验收命令和回滚边界，再实现；验收通过后独立提交并推送。常规开发不监测 GitHub CI，不因本次协同任务创建 Tag、Release 或自动合并。
 
-本次分工登记仅修改计划。验收为双方职责、依赖和环境要求一致，链接有效，UTF-8/LF 与 `git diff --check` 通过；运行时测试不适用。回滚仅撤销本段，不改变 J0 设计或既有实现。分工登记不表示子代理已完成实现或功能已验收。
+本轮通过 `git merge-base --is-ancestor` 和 `git show` 核对双方主线中的 J0 记录，检查 J1 依赖、能力名称、文档链接和 `git diff --check`。回滚时仅撤销本轮对齐内容。
 
 `RAMAG-UPDATE-001` 的更新实现已随 `v0.9.0` 发布；页面反馈修复已随 `v0.9.1` 正式发布。
 本轮开发以提交 `543fe13d` 为起点；`v0.9.2` 标签已推送，发布包从标签提交 `37ae32b5` 构建，
@@ -188,7 +188,7 @@ host 为 `x86_64-pc-windows-msvc`，得到以下本地结果。Cargo 使用离�
 | 联合 J6 | `RAMAG-J6` 人机协作工作台 | J5 前置及实际可用能力满足后，专业 GUI、本地审批、执行历史与接管，不复制 PAP 全局管理 |
 | 联合 J7 | `RAMAG-J7` 产品化 | 对齐 PAP Phase 7，独立安装/发布/升级/回滚与兼容矩阵；联合验收以双方固定 SHA、协议版本、实际正负向证据、未验证项及回滚为准 |
 
-联合对齐依据：[PAP 已合并的权威开发计划](https://github.com/bruceblink/personal-agent-platform/blob/47730b435c5a64e55f335987a4e9851bd1b1e07a/docs/DEVELOPMENT_PLAN.md)。RAMAG-J0 设计与计划验收通过，双方配对关闭记录合并回读后不再占用当前队列；证据见[集成设计第 7 节](09-pap-desktop-worker-integration.md#7-计划变更与冲突控制)。RAMAG-J1 仍等待 0.11.0 发布及在途维护收口，不开始实际原型。J1–J3 独立准备不相互阻塞；J4 必须同时满足双方前置门禁。不扩大生产资源权限、设备访问或数据出站。
+联合顺序见 [PAP ADR 0009](https://github.com/bruceblink/personal-agent-platform/blob/main/docs/adr/0009-ramag-desktop-worker-integration.md)。J1 的验收方法见[集成设计第 6 节](09-pap-desktop-worker-integration.md#6-阶段对齐与验收)。PAP 可独立推进 Phase 1，J4 联调须满足双方前置条件。
 
 上表是唯一执行队列；第 4.8 节保留七个审查修复切片的范围和结果，第 4.44 和 4.47 节定义插件补验及接入范围，第 4.48 节定义功能验收后的 UI 统一阶段。
 已完成任务的历史结果继续保留在第 3 节和下文记录中，不再占用当前队列。
