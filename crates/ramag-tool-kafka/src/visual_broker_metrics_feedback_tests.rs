@@ -218,7 +218,18 @@ impl KafkaBrokerMetricsDriver for PeriodicRetryBrokerDriver {
                 "synthetic first refresh failure".into(),
             )),
             1 => {
-                let gate = self.retry_gate.lock().unwrap().take().unwrap();
+                let gate = self
+                    .retry_gate
+                    .lock()
+                    .map_err(|_| {
+                        ramag_domain::error::DomainError::Other(
+                            "retry fixture lock poisoned".into(),
+                        )
+                    })?
+                    .take()
+                    .ok_or_else(|| {
+                        ramag_domain::error::DomainError::Other("retry fixture gate missing".into())
+                    })?;
                 gate.await.map_err(|_| {
                     ramag_domain::error::DomainError::Other("retry fixture dropped".into())
                 })?;
@@ -259,7 +270,8 @@ fn periodic_broker_retry_marks_inflight_then_recovers_and_stops(cx: &mut TestApp
         let host = cx.new(|_| KafkaMetricsTestHost { view });
         gpui_kit::component::Root::new(host, window, cx)
     });
-    let view = entity.expect("Kafka view");
+    assert!(entity.is_some(), "Kafka view must exist");
+    let Some(view) = entity else { return };
     visual_cx.run_until_parked();
     visual_cx.update(|window, app| {
         view.update(app, |view, cx| {
@@ -306,7 +318,7 @@ fn periodic_broker_retry_marks_inflight_then_recovers_and_stops(cx: &mut TestApp
             .is_none()
     );
 
-    release_retry.send(()).unwrap();
+    assert!(release_retry.send(()).is_ok(), "retry gate must be open");
     visual_cx.run_until_parked();
     assert!(view.read_with(visual_cx, |view, _| {
         !view.metrics_loading
