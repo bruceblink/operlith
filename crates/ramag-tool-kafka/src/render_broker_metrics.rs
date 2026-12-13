@@ -1,10 +1,11 @@
 use super::*;
 
-/// 独立的采集状态。一次失败不能被保留快照的旧状态覆盖。
+/// 独立的采集状态。活动刷新优先，结束后失败不能被保留快照的旧状态覆盖。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum BrokerMetricsStatus {
     NotCollected,
     Loading,
+    Refreshing,
     Snapshot(KafkaMetricsSnapshotState),
     Failed,
     Stale,
@@ -17,10 +18,11 @@ impl BrokerMetricsStatus {
         loading: bool,
     ) -> Self {
         match (snapshot, refresh_failed, loading) {
-            (Some(_), true, _) => Self::Stale,
-            (None, true, _) => Self::Failed,
-            (Some(snapshot), false, _) => Self::Snapshot(snapshot.state),
-            (None, false, true) => Self::Loading,
+            (Some(_), _, true) => Self::Refreshing,
+            (None, _, true) => Self::Loading,
+            (Some(_), true, false) => Self::Stale,
+            (None, true, false) => Self::Failed,
+            (Some(snapshot), false, false) => Self::Snapshot(snapshot.state),
             (None, false, false) => Self::NotCollected,
         }
     }
@@ -29,6 +31,7 @@ impl BrokerMetricsStatus {
         match self {
             Self::NotCollected => "尚未采集",
             Self::Loading => "正在采集 Broker 运行指标",
+            Self::Refreshing => "正在采集，保留已有快照",
             Self::Snapshot(state) => state.label(),
             Self::Failed => "采集失败",
             Self::Stale => "采集失败，保留已有快照",
@@ -40,6 +43,7 @@ impl BrokerMetricsStatus {
             Self::NotCollected => theme.muted_foreground,
             Self::Snapshot(KafkaMetricsSnapshotState::Ready) => theme.success,
             Self::Loading
+            | Self::Refreshing
             | Self::Snapshot(
                 KafkaMetricsSnapshotState::Partial
                 | KafkaMetricsSnapshotState::NoData
@@ -81,11 +85,19 @@ pub(super) fn render_broker_runtime_metrics(
         view.broker_metrics_error.is_some(),
         view.metrics_loading,
     );
-    let diagnostic = view
-        .broker_metrics_error
-        .as_ref()
-        .or_else(|| snapshot.and_then(|snapshot| snapshot.error.as_ref()));
-    let sample_time_label = if status == BrokerMetricsStatus::Stale {
+    // A previous failure remains in the view state until refresh completion,
+    // but it must not be presented as the result of the active attempt.
+    let diagnostic = if view.metrics_loading {
+        None
+    } else {
+        view.broker_metrics_error
+            .as_ref()
+            .or_else(|| snapshot.and_then(|snapshot| snapshot.error.as_ref()))
+    };
+    let sample_time_label = if matches!(
+        status,
+        BrokerMetricsStatus::Stale | BrokerMetricsStatus::Refreshing
+    ) {
         "保留快照时间"
     } else {
         "采集时间"
@@ -313,7 +325,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn broker_metrics_status_prioritizes_refresh_failure_and_recovers() {
+    fn broker_metrics_status_prioritizes_active_refresh_then_failure() {
         use BrokerMetricsStatus::*;
         use KafkaMetricsSnapshotState as State;
         let mut snapshot =
@@ -324,6 +336,7 @@ mod tests {
         );
         assert_eq!(BrokerMetricsStatus::from_result(None, false, true), Loading);
         assert_eq!(BrokerMetricsStatus::from_result(None, true, false), Failed);
+        assert_eq!(BrokerMetricsStatus::from_result(None, true, true), Loading);
         for state in [
             State::Ready,
             State::Partial,
@@ -337,10 +350,14 @@ mod tests {
                 BrokerMetricsStatus::from_result(Some(&snapshot), false, false),
                 Snapshot(state)
             );
-            for loading in [false, true] {
+            assert_eq!(
+                BrokerMetricsStatus::from_result(Some(&snapshot), true, false),
+                Stale
+            );
+            for refresh_failed in [false, true] {
                 assert_eq!(
-                    BrokerMetricsStatus::from_result(Some(&snapshot), true, loading),
-                    Stale
+                    BrokerMetricsStatus::from_result(Some(&snapshot), refresh_failed, true),
+                    Refreshing
                 );
             }
         }
@@ -350,5 +367,6 @@ mod tests {
             "已更新"
         );
         assert_eq!(Stale.label(), "采集失败，保留已有快照");
+        assert_eq!(Refreshing.label(), "正在采集，保留已有快照");
     }
 }
