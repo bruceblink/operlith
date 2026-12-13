@@ -94,6 +94,14 @@ PR #50 已合并，确切受测 main `f63b06cc5cbd10d41acb6bb81669327a60b5a497` 
 - 实测 Sprite Linux stable 1.100.1：`cargo fmt-check`、`make size-check log-check`、`cargo clippy --locked -p ramag-infra-system --all-targets -- -D warnings`、`cargo test --locked -p ramag-infra-system --lib -- --test-threads=1`，181 项测试通过；九项新测试覆盖严格解析、输入/输出边界值和加一、默认拒绝、跨实例/替换/撤销/过期授权、启动前取消、恰好期限、读取返回后取消、丢弃基线、无队列和真实双线程占槽/撤销竞争。测试时钟及可控读取仅存在于私有测试入口。依赖树无 GPUI；`cargo run --locked -p ramag-infra-system --example system_summary_invocation_probe` 在显式临时授权下实际取得两份 CPU/内存摘要，WarmingUp 至 Available，输出含换行 382 字节，撤销后调用被拒绝。
 - 未验证：系统调用追踪、独立受限执行器的硬截止、阻塞读取的强制停止与实际回收、真实 Agent 主体/审计、正常用户存储、Windows/MSVC 与 macOS 实际采样。无后台工作线程、持久授权、IPC、网络监听或真实设备；J1-A 仍开放，J1-B 未开始。回滚仅撤销准入原型、测试/示例和本次记录，保留已验收摘要源和既有采集路径。
 
+#### J1-A 固定独立子进程执行探针（2026-12-13）
+
+PR #51 已合并，四项 PR CI 成功，受测候选与 main `74489218dcef5b4fc15c976b038f3195f13226f0` tree 相同，main 后置 CI 待回读。已记录 strace 6.19 空 Rust 对照：探针相对控制仅打开 /proc/stat 两次（108 字节）及 /proc/meminfo 两次（168 字节），两者均有运行时 /proc/self/maps 一次；本次未观察到其他打开路径、网络、新进程/线程或临时 HOME 访问。仅为单次同步探针观察，不是强制隔离证明。
+
+新增 `examples/system_summary_process_probe.rs` 与私有 owner 模块，仅 Linux 固定 self-exec 模式，不接收任意路径或命令、不继承环境、stdin 为 null、stdout/stderr 独立管道。父端独占 Child，非阻塞读取、64 KiB 输出预算、stderr 首字节即拒绝、无读线程；成功终态须同时观察直接子进程成功退出和两流 EOF，再检查期限/取消。超限/异常/取消/截止关闭管道并尝试 kill，随后有界 2 秒回收检查；无法确认时返回 Unreclaimed，不发布部分结果。仅适用于无竞争 waiters/auto-reap 的固定直接子进程；spawn 及不可中断 I/O 的硬上界、后代树回收和异常父退出仍未证明。该原型不复用同步 CPU 跨调用基线：每个固定采样 child 内部预热后采样一次，不是生产执行合同。
+
+Sprite Linux stable 1.100.1：Rustfmt、源码/日志规范、严格 Clippy、原 crate 181 项测试通过；新增 `cargo test --locked -p ramag-infra-system --test system_summary_process_boundary -- --test-threads=1` 两项集成测试通过（固定 /usr/bin/python3 合成夹具）。实际 `cargo build --locked -p ramag-infra-system --example system_summary_process_probe` 后在空环境和私有 HOME 中执行七场景，真实采样结果 181 字节；精确 65536 字节成功、加一拒绝、stderr/非零退出/超时/取消均确认直接 child 回收。新增集成测试进入既有 Linux Workspace CI，无工作流变更；临时 HOME 无文件，临时目录清理。未将独立探针注册到 LocalSummarySession 或 Agent；下一步固定安装身份、授权/资源预算贯穿执行和发布、终止与未回收状态管理及整树/系统调用回归。不关闭 J1-A；回滚限新增示例、测试和记录。
+
 ## 7. 计划变更与冲突控制
 
 唯一实施队列仍为 01-development-plan.md；已同步 Capability First 主线及授权协议例外，保留历史、在途维护、0.11.0 发布门禁、独立进程/存储/凭据和发布。原候选先归档、不提前执行的历史决策见合并 PR #45。完成的 J0 移出当前队列，证据保留在本节和基线说明。

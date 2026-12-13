@@ -155,6 +155,11 @@ host 为 `x86_64-pc-windows-msvc`，得到以下本地结果。Cargo 使用离�
 
 ## 4. 当前执行队列
 
+2026-12-13 增量：PR #51 已验收合并，候选 `e3fb113849da3b3a380702bc7f27f19ae20b4421` 的 [CI 49091790822](https://github.com/bruceblink/ramag-platform/actions/runs/49091790822) 四作业通过，Linux 181 项测试通过；合并 main `74489218dcef5b4fc15c976b038f3195f13226f0` 文件树与候选完全相同，[主线 CI](https://github.com/bruceblink/ramag-platform/actions/runs/49092946898) 尚待最终回读。系统调用对照、合成回收证据见 PR #51 [范围核查](https://github.com/bruceblink/ramag-platform/pull/51#issuecomment-7669664292) 与[回收实验](https://github.com/bruceblink/ramag-platform/pull/51#issuecomment-7669681302)。不把同步准入认作硬取消。
+
+本轮 J1-A 独立子进程探针候选：仅固定 self-exec 模式，父进程独占 Child、非阻塞有界 stdout、拒绝 stderr，须成功退出和两流 EOF 才发布，取消/截止/超量/失败关闭管道、尝试终止并实际 wait；未回收显式失败，不声称完成。实际 Linux probe 七场景通过，新增两项 Linux 集成测试与原 181 项系统监控测试通过；fmt、源码/日志规范、严格 Clippy 通过。生产 worker 的可信身份/装配、授权到子进程的绑定、整树回收、不可中断 I/O 及其他平台未验收。不开放真实 Agent，不关闭 J1-A 或启动 J1-B。见[集成设计](09-pap-desktop-worker-integration.md#61-j1-独立验收方法)。
+
+
 2026-12-13 增量：PR #50 已合并，受测 main `f63b06cc5cbd10d41acb6bb81669327a60b5a497` 的 [Desktop CI 49089338542](https://github.com/bruceblink/ramag-platform/actions/runs/49089338542) 四作业全部通过，Linux 系统监控 172 项测试及新增四项摘要回归全部通过。关闭 Linux 同步采样源子切片，不关闭完整 J1-A。
 
 本轮 J1-A 受控本地准入候选：使用 Linux-only `LocalSummarySession` 组合已有摘要源。显式可信本地 fixture 签发不序列化的短期授权，默认拒绝；固定能力 ID、整数版本、资源和非零代次，严格 JSON 对象与空参数，输入 8 KiB、结果 64 KiB、单并发无队列、5 秒单调期限检查，授权最长 60 秒为本轮候选值。启动前拒绝、撤销和取消/过期后丢弃迟到结果；丢弃观测不作为下一次 CPU 基线。同步读不能抢占，执行中取消须等读返回后才拒绝结果；不承诺 5 秒硬终止，不注册 Agent/Worker、不启动 J1-B。Sprite Linux stable 1.100.1：格式、源码/日志规范、严格 Clippy、无 GPUI 依赖树、系统监控 181 项测试全部通过，新增九项准入/边界回归含实际双线程竞争；显式本地探针两份摘要（含换行 382 字节）与撤销拒绝成功。待适用 CI、系统调用追踪及真正有界执行和回收；Windows/macOS 实际采样、本地生产授权/审计仍未验收。技术边界见[集成设计](09-pap-desktop-worker-integration.md#61-j1-独立验收方法)。
