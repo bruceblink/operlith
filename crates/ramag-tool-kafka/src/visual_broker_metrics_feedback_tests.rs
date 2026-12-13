@@ -79,6 +79,44 @@ fn broker_metrics_failure_keeps_previous_snapshot_and_shows_bounded_diagnostic(
         }
     }
 
+    // An active retry with an old snapshot keeps rows, not the old failure notice.
+    view.update(visual_cx, |view, cx| {
+        view.metrics_loading = true;
+        cx.notify();
+    });
+    visual_cx.run_until_parked();
+    assert!(view.read_with(visual_cx, |view, _| {
+        view.broker_metrics_snapshot.as_ref() == Some(&previous)
+            && view.broker_metrics_error.as_ref() == Some(&long_error)
+    }));
+    assert!(
+        visual_cx
+            .debug_bounds("kafka-broker-metrics-brokers")
+            .is_some()
+    );
+    assert!(
+        visual_cx
+            .debug_bounds("kafka-broker-metrics-diagnostic-scroll")
+            .is_none()
+    );
+    assert!(
+        visual_cx
+            .debug_bounds("kafka-broker-metrics-loading")
+            .is_none()
+    );
+
+    // If the retry fails, the failure and preserved snapshot become visible again.
+    view.update(visual_cx, |view, cx| {
+        view.metrics_loading = false;
+        cx.notify();
+    });
+    visual_cx.run_until_parked();
+    assert!(
+        visual_cx
+            .debug_bounds("kafka-broker-metrics-diagnostic-scroll")
+            .is_some()
+    );
+
     // Recovery removes only the error notice and preserves the newly read rows.
     view.update(visual_cx, |view, cx| {
         view.broker_metrics_error = None;
@@ -118,5 +156,48 @@ fn broker_metrics_failure_keeps_previous_snapshot_and_shows_bounded_diagnostic(
         visual_cx
             .debug_bounds("kafka-broker-metrics-empty")
             .is_some()
+    );
+
+    // A retry before the first successful snapshot shows loading, not failure.
+    view.update(visual_cx, |view, cx| {
+        view.metrics_loading = true;
+        cx.notify();
+    });
+    visual_cx.run_until_parked();
+    assert!(
+        visual_cx
+            .debug_bounds("kafka-broker-metrics-loading")
+            .is_some()
+    );
+    assert!(
+        visual_cx
+            .debug_bounds("kafka-broker-metrics-empty")
+            .is_none()
+    );
+    assert!(
+        visual_cx
+            .debug_bounds("kafka-broker-metrics-diagnostic-scroll")
+            .is_none()
+    );
+    assert!(view.read_with(visual_cx, |view, _| {
+        view.broker_metrics_snapshot.is_none() && view.broker_metrics_error.is_some()
+    }));
+
+    view.update(visual_cx, |view, cx| {
+        view.metrics_loading = false;
+        view.broker_metrics_error = None;
+        view.broker_metrics_snapshot = Some(previous.clone());
+        cx.notify();
+    });
+    visual_cx.run_until_parked();
+    assert!(
+        visual_cx
+            .debug_bounds("kafka-broker-metrics-brokers")
+            .is_some()
+    );
+    assert!(
+        visual_cx
+            .debug_bounds("kafka-broker-metrics-diagnostic-scroll")
+            .is_none()
     );
 }
