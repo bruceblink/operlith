@@ -108,3 +108,42 @@ fn deadline_and_cancel_require_observed_reap() -> Result<(), Box<dyn std::error:
     assert!(cancelled.reaped());
     Ok(())
 }
+
+#[test]
+fn authorized_isolated_child_rechecks_revocation_and_confirms_reap()
+-> Result<(), Box<dyn std::error::Error>> {
+    use ramag_infra_system::summary::invocation::{
+        Cancellation, InvocationError, LocalSummarySession,
+    };
+    let mut session = LocalSummarySession::new(std::num::NonZeroU64::MIN);
+    let grant = session
+        .issue_local_grant(Duration::from_secs(10))
+        .map_err(|e| format!("grant: {e:?}"))?;
+    let cancellation = Cancellation::default();
+    let request = br#"{"capability":"ramag.system.get_metrics","version":1,"resource":"local:system-summary","resource_generation":1,"params":{}}"#;
+    let permit = session
+        .admit_isolated_fixture(&grant, request, &cancellation)
+        .map_err(|e| format!("admission: {e:?}"))?;
+    permit
+        .checkpoint()
+        .map_err(|e| format!("before spawn: {e:?}"))?;
+    let mut owner = spawn(Fixture::Stall)?;
+    let outcome = std::thread::scope(|scope| {
+        scope.spawn(|| {
+            std::thread::sleep(Duration::from_millis(60));
+            assert!(session.revoke().is_ok());
+        });
+        owner.run_guarded(|| permit.checkpoint().err().map(|_| StopReason::Authorization))
+    });
+    assert!(matches!(
+        outcome,
+        Outcome::Stopped(StopReason::Authorization)
+    ));
+    assert!(owner.reaped());
+    permit.discard_reaped();
+    assert!(matches!(
+        session.admit_isolated_fixture(&grant, request, &cancellation),
+        Err(InvocationError::Denied)
+    ));
+    Ok(())
+}
