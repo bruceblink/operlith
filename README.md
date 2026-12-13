@@ -5,11 +5,11 @@
 <h1 align="center">Ramag Platform</h1>
 
 <p align="center">
-  <strong>基于 Ramag 演进的可扩展、本地优先开发者桌面平台。</strong>
+  <strong>基于 Rust 与 GPUI Kit 的本地优先开发者工作台，向面向人类与 AI Agent 的统一能力和执行平台演进。</strong>
 </p>
 
 <p align="center">
-  An independent Ramag-based extensible desktop platform for local-first developer workflows.
+  An independent, local-first developer workbench evolving into a capability and execution platform for humans and AI agents.
 </p>
 
 <p align="center">
@@ -39,9 +39,9 @@
 
 ## 项目状态 / Project status
 
-本仓库 `bruceblink/ramag-platform` 是基于 [`tools-rs/ramag`](https://github.com/tools-rs/ramag) 演进的独立下游项目。当前代码保留数据库、Git、SSH、对象存储、容器管理、剪贴板、系统监控和其他既有工具；2026-10-24 起仅移除本机协作和 JSON Path 提取器，后续只做现有功能维护和打磨。Ramag 是唯一的原生桌面开发与运维工作台。
+本仓库 `bruceblink/ramag-platform` 是基于 [`tools-rs/ramag`](https://github.com/tools-rs/ramag) 演进的独立下游项目。当前代码保留数据库、Git、SSH、对象存储、容器管理、剪贴板、系统监控和其他既有工具；2026-10-24 起仅移除本机协作和 JSON Path 提取器。现有原生开发与运维工作台继续维护。2026-12-13 所有者确认联合发展方向：面向人类与 AI Agent 提供本地专业能力与受控执行，并计划作为 [Personal Agent Platform（PAP）](https://github.com/bruceblink/personal-agent-platform) 的可选桌面执行节点。当前仅为设计候选，待 J0 主线计划同步；Headless Runtime、CLI/MCP、PAP Worker 与受控桌面操作尚未交付。详见[联合执行架构设计](docs/09-pap-desktop-worker-integration.md)。
 
-This repository, `bruceblink/ramag-platform`, is an independent downstream project based on [`tools-rs/ramag`](https://github.com/tools-rs/ramag). It keeps the existing native workspaces and GPUI client, removes only local collaboration and the JSON Path extractor, and now focuses on maintenance. Ramag is the only native desktop developer and operations platform.
+This repository, `bruceblink/ramag-platform`, is an independent downstream project based on [`tools-rs/ramag`](https://github.com/tools-rs/ramag). It retains the existing native workspaces and GPUI client and removes only local collaboration and the standalone JSON Path extractor. The owner has approved a direction toward shared capabilities for humans and AI agents, with optional PAP Desktop Worker integration. The integration is a design candidate pending J0 plan alignment; headless execution, CLI/MCP, Worker connectivity and controlled desktop automation are not shipped.
 
 | 可验证交付 | 当前状态 |
 |---|---|
@@ -69,7 +69,7 @@ This is not a mirror of the upstream repository. General fixes may be prepared a
 
 ## 为什么选择 Ramag
 
-Ramag 的价值来自 Rust/GPUI 原生工作区、远程连接、本地安全边界和已有工具的稳定维护。数据库、Git、对象存储和其他工作台由 Ramag 统一提供。其他工具产品与本仓库不共享进程、代码包、接口协议、凭据、存储或发布物。
+Ramag 的价值来自 Rust/GPUI 原生工作区、远程连接、本地安全边界和已有工具的稳定维护。数据库、Git、对象存储和其他工作台由 Ramag 统一提供。其他工具产品与本仓库保持独立进程、代码包、凭据、存储和发布物。联合设计仅允许 PAP 与 Ramag 通过经授权的版本化公开执行合同通信；不要求安装另一产品，不直接共享内部 Rust 类型或运行时，不默认向模型或远程设备输出本地数据。
 
 | 一个工作台 | 本地优先 | 面向真实数据量 | 原生交互 |
 |---|---|---|---|
