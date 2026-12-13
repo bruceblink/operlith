@@ -8,27 +8,75 @@ on:
         type: boolean
         default: false
   pull_request:
+    branches:
+      - main
+    # Keep non-Rust build inputs (assets, proto, fixtures and native sources).
+    # Standalone local integration fixtures and developer helpers do not run in CI.
     paths:
       - ".cargo/**"
-      - ".github/workflows/**"
-      - "**/*.rs"
-      - "**/Cargo.toml"
+      - ".gitattributes"
+      - ".github/workflows/desktop-ci.yml"
+      - ".github/workflows/desktop-release.yml"
+      - "Cargo.toml"
       - "Cargo.lock"
+      - "crates/**"
+      - "!crates/**/*.md"
       - "Makefile"
       - "rust-toolchain.toml"
-      - "scripts/**"
+      - "LICENSE"
+      - "scripts/check-source-size.sh"
+      - "scripts/check-log-convention.sh"
+      - "scripts/source-size-baseline.txt"
+      - "scripts/icons/**"
+      - "scripts/build-*.sh"
+      - "scripts/build-*.ps1"
+      - "scripts/package-*"
+      - "scripts/linux/**"
+      - "scripts/macos/**"
+      - "scripts/windows/**"
+      - "!scripts/windows/docker-test-lifecycle.ps1"
+      - "!scripts/windows/invoke-wsl-docker.ps1"
+      - "scripts/find-desktop-ci-artifacts.sh"
+      - "scripts/generate-release-notes.sh"
+      - "scripts/verify-desktop-release-assets.sh"
+      - "scripts/test-desktop-release-gates.sh"
+      - "scripts/generate-update-deltas.sh"
+      - "scripts/test-update-deltas.sh"
   push:
     branches:
       - main
+    # Keep non-Rust build inputs (assets, proto, fixtures and native sources).
+    # Standalone local integration fixtures and developer helpers do not run in CI.
     paths:
       - ".cargo/**"
-      - ".github/workflows/**"
-      - "**/*.rs"
-      - "**/Cargo.toml"
+      - ".gitattributes"
+      - ".github/workflows/desktop-ci.yml"
+      - ".github/workflows/desktop-release.yml"
+      - "Cargo.toml"
       - "Cargo.lock"
+      - "crates/**"
+      - "!crates/**/*.md"
       - "Makefile"
       - "rust-toolchain.toml"
-      - "scripts/**"
+      - "LICENSE"
+      - "scripts/check-source-size.sh"
+      - "scripts/check-log-convention.sh"
+      - "scripts/source-size-baseline.txt"
+      - "scripts/icons/**"
+      - "scripts/build-*.sh"
+      - "scripts/build-*.ps1"
+      - "scripts/package-*"
+      - "scripts/linux/**"
+      - "scripts/macos/**"
+      - "scripts/windows/**"
+      - "!scripts/windows/docker-test-lifecycle.ps1"
+      - "!scripts/windows/invoke-wsl-docker.ps1"
+      - "scripts/find-desktop-ci-artifacts.sh"
+      - "scripts/generate-release-notes.sh"
+      - "scripts/verify-desktop-release-assets.sh"
+      - "scripts/test-desktop-release-gates.sh"
+      - "scripts/generate-update-deltas.sh"
+      - "scripts/test-update-deltas.sh"
 
 permissions:
   contents: read
@@ -125,36 +173,33 @@ jobs:
             -o Acquire::Languages=none
           )
           sudo apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
-          sudo apt-get "${apt_options[@]}" install --yes --no-install-recommends \
-            build-essential \
-            bsdiff \
-            clang \
-            cmake \
-            dbus-x11 \
-            desktop-file-utils \
-            dpkg-dev \
-            file \
-            gnome-keyring \
-            jq \
-            libasound2-dev \
-            libdbus-1-dev \
-            libfontconfig-dev \
-            libglib2.0-dev \
-            libcurl4-openssl-dev \
-            libssl-dev \
-            libvulkan1 \
-            libwayland-dev \
-            libx11-xcb-dev \
-            libxkbcommon-x11-dev \
-            libzstd-dev \
-            mesa-vulkan-drivers \
-            patchelf \
-            pkg-config \
-            shellcheck \
-            squashfs-tools \
-            xauth \
-            xvfb \
-            xz-utils
+          # Install native build and credential-store dependencies for every run.
+          # Packaging tools and Xvfb are only used by the manual acceptance steps.
+          packages=(
+            build-essential
+            clang
+            cmake
+            dbus-x11
+            desktop-file-utils
+            gnome-keyring
+            libasound2-dev
+            libdbus-1-dev
+            libfontconfig-dev
+            libglib2.0-dev
+            libcurl4-openssl-dev
+            libssl-dev
+            libvulkan1
+            libwayland-dev
+            libx11-xcb-dev
+            libxkbcommon-x11-dev
+            libzstd-dev
+            mesa-vulkan-drivers
+            pkg-config
+          )
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            packages+=(bsdiff dpkg-dev file jq patchelf shellcheck squashfs-tools xauth xvfb xz-utils)
+          fi
+          sudo apt-get "${apt_options[@]}" install --yes --no-install-recommends "${packages[@]}"
           desktop-file-validate scripts/linux/com.ramag.Ramag.desktop
 
       - name: Install Rust stable toolchain
@@ -248,6 +293,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # Variables are intentionally expanded by the inner Bash session.
+          # shellcheck disable=SC2016
           dbus-run-session -- bash -euo pipefail -c '
             keyring_password="$(head -c 32 /dev/urandom | base64 -w0)"
             printf "%s\n" "$keyring_password" |
@@ -258,16 +305,8 @@ jobs:
               -- --ignored --exact --test-threads=1
           '
 
-      - name: Test macOS system credential store
-        if: runner.os == 'macOS'
-        run: >-
-          cargo test --locked -p ramag-infra-storage --lib
-          keyring::tests::system_credential_store_round_trips_isolated_master_key
-          -- --ignored --exact --test-threads=1
-
-      - name: Test Windows isolated system credential store
-        if: runner.os == 'Windows'
-        shell: pwsh
+      - name: Test isolated system credential store
+        if: runner.os != 'Linux'
         run: >-
           cargo test --locked -p ramag-infra-storage --lib
           keyring::tests::system_credential_store_round_trips_isolated_master_key

@@ -309,14 +309,22 @@ pub(super) fn wait_for_response(
     cx: &mut VisualTestContext,
     view: &Entity<ApiView>,
 ) -> ApiResponseSnapshot {
-    for _ in 0..200 {
+    // Use elapsed time instead of a platform-dependent number of sleeps.
+    // Keep the deadline finite even if the UI or the persistence task stalls.
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
         cx.run_until_parked();
-        if let Some(response) = cx.update(|_, app| view.read(app).response.clone()) {
+        let (response, loading, notice) = cx.update(|_, app| {
+            let state = view.read(app);
+            (state.response.clone(), state.loading, state.notice.clone())
+        });
+        if let Some(response) = response {
             return response;
         }
+        assert!(loading, "API 测试请求未产生响应: {notice:?}");
+        assert!(Instant::now() < deadline, "API 测试响应未完成: {notice:?}");
         std::thread::sleep(Duration::from_millis(5));
     }
-    panic!("API 测试响应未完成");
 }
 
 pub(super) fn wait_for_driver_event(

@@ -355,7 +355,25 @@ fn cancel_then_retry_ignores_the_first_late_response(cx: &mut TestAppContext) {
         .expect("首次请求应持有取消句柄");
     click(visual_cx, "api-cancel");
     assert!(old_cancelled.load(Ordering::Relaxed));
+    // Process the cancellation notification before hit-testing the toolbar.
+    // Its send button changes from disabled to enabled and cancel disappears.
+    visual_cx.run_until_parked();
+    let cancelled_generation = visual_cx.update(|_, app| {
+        let state = view.read(app);
+        assert!(!state.request_execution_disabled());
+        assert!(state.cancelled.is_none());
+        state.request_generation
+    });
+    assert_ne!(cancelled_generation, old_generation);
     click(visual_cx, "api-send");
+    visual_cx.run_until_parked();
+    visual_cx.update(|_, app| {
+        assert_eq!(
+            view.read(app).request_generation,
+            cancelled_generation.wrapping_add(1),
+            "重试点击必须启动新的请求代次"
+        );
+    });
     let current = wait_for_response(visual_cx, &view);
     assert_eq!(marker(&current), "slow-http-1");
     let current_notice = visual_cx.update(|_, app| view.read(app).notice.clone());
