@@ -166,12 +166,31 @@ def cleanup_children(group, worker_fd, allowed):
         raise scope_error
 
 
-def run_case(base, abrupt_parent):
+def worker_entry(base, group, control_read, control_write,
+                 ready_read, ready_write, error_read, error_write):
+    try:
+        os.close(base)
+        os.close(control_write)
+        os.close(ready_read)
+        os.close(error_read)
+        os.close(0)
+        os.dup2(ready_write, 1)
+        os.dup2(error_write, 2)
+        os.close(ready_write)
+        os.close(error_write)
+        worker(group, control_read)
+    finally:
+        # Never enter guardian cleanup from a forked fixture process.
+        os._exit(70)
+
+
+def run_case(base, abrupt_parent=False, crash_supervisor=False):
     name = "ramag-j1-fixture-" + uuid.uuid4().hex
     os.mkdir(name, mode=0o700, dir_fd=base)
     group = None
     fds = []
     worker_fd = None
+    supervisor_fd = None
     allowed = None
     started = False
     try:
@@ -183,23 +202,43 @@ def run_case(base, abrupt_parent):
         fds.extend([ready_read, ready_write])
         error_read, error_write = os.pipe2(os.O_CLOEXEC)
         fds.extend([error_read, error_write])
-        parent = os.fork()
-        if parent == 0:
-            try:
-                os.close(base)
-                os.close(control_write)
-                os.close(ready_read)
-                os.close(error_read)
-                os.close(0)
-                os.dup2(ready_write, 1)
-                os.dup2(error_write, 2)
-                os.close(ready_write)
-                os.close(error_write)
-                worker(group, control_read)
-            finally:
-                # Never enter supervisor cleanup from a forked child.
-                os._exit(70)
-        started = True
+        if crash_supervisor:
+            launch_read, launch_write = os.pipe2(os.O_CLOEXEC)
+            fds.extend([launch_read, launch_write])
+            supervisor = os.fork()
+            if supervisor == 0:
+                try:
+                    os.close(launch_read)
+                    parent = os.fork()
+                    if parent == 0:
+                        os.close(launch_write)
+                        worker_entry(base, group, control_read, control_write,
+                                     ready_read, ready_write, error_read, error_write)
+                    # The inner supervisor retains neither group nor worker
+                    # output descriptors. It cannot perform a cleanup on SIGKILL.
+                    os.close(base)
+                    os.close(group)
+                    for fd in (control_read, control_write, ready_read, ready_write,
+                               error_read, error_write):
+                        os.close(fd)
+                    os.write(launch_write, f"{parent}\n".encode("ascii"))
+                    os.close(launch_write)
+                    time.sleep(FIXTURE_LIFETIME)
+                finally:
+                    os._exit(71)
+            started = True
+            supervisor_fd = os.pidfd_open(supervisor)
+            fds.append(supervisor_fd)
+            os.close(launch_write)
+            fds.remove(launch_write)
+            parent = read_pid(launch_read)
+            require(parent > 1 and parent != supervisor, "invalid worker identity")
+        else:
+            parent = os.fork()
+            if parent == 0:
+                worker_entry(base, group, control_read, control_write,
+                             ready_read, ready_write, error_read, error_write)
+            started = True
         for fd in (control_read, ready_write, error_write):
             os.close(fd)
             fds.remove(fd)
@@ -213,7 +252,22 @@ def run_case(base, abrupt_parent):
         allowed = {parent, descendant}
         require(populated(group) and not readable(worker_fd, 0) and not readable(descendant_fd, 0),
                 "fixture did not reach live two-process boundary")
-        if abrupt_parent:
+        if crash_supervisor:
+            require(supervisor not in members(group) and not readable(supervisor_fd, 0),
+                    "inner supervisor must be alive and outside fixture scope")
+            # Deliberately crash only the fresh direct-child supervisor
+            # using its retained descriptor. The outer guardian stays alive.
+            signal.pidfd_send_signal(supervisor_fd, signal.SIGKILL)
+            reap(supervisor_fd, os.CLD_KILLED, signal.SIGKILL)
+            require(os.waitid(os.P_PIDFD, worker_fd,
+                              os.WEXITED | os.WNOHANG | os.WNOWAIT) is None,
+                    "worker was not adopted alive by the fixture guardian")
+            require(populated(group) and members(group) == {parent, descendant}
+                    and not readable(worker_fd, 0) and not readable(descendant_fd, 0),
+                    "fixture tree did not survive inner supervisor crash")
+            print("INNER_SUPERVISOR_CRASH_OBSERVED worker_adopted=true "
+                  "scope_populated=true", flush=True)
+        elif abrupt_parent:
             os.write(control_write, b"X")
             reap(worker_fd, os.CLD_EXITED, 17)
             require(readable(ready_read, TIMEOUT) and os.read(ready_read, 1) == b"",
@@ -243,12 +297,22 @@ def run_case(base, abrupt_parent):
             reap(worker_fd, os.CLD_KILLED, signal.SIGKILL)
         reap(descendant_fd, os.CLD_KILLED, signal.SIGKILL)
         wait_empty(group)
-        case = "abrupt_parent" if abrupt_parent else "cancel"
-        print(f"SCOPE_RECLAIMED case={case} populated=0 members=0 reaped=2", flush=True)
+        if crash_supervisor:
+            require(readable(ready_read, TIMEOUT) and os.read(ready_read, 1) == b"",
+                    "worker stdout did not close")
+            require(readable(error_read, TIMEOUT) and os.read(error_read, 1) == b"",
+                    "worker stderr did not close")
+            print("SCOPE_RECLAIMED case=supervisor_crash populated=0 members=0 "
+                  "reaped=3 stdout_eof=true stderr_eof=true", flush=True)
+        else:
+            case = "abrupt_parent" if abrupt_parent else "cancel"
+            print(f"SCOPE_RECLAIMED case={case} populated=0 members=0 reaped=2",
+                  flush=True)
     finally:
         try:
             if group is not None and started:
-                cleanup_children(group, worker_fd, allowed)
+                cleanup_children(group, supervisor_fd if crash_supervisor else worker_fd,
+                                 allowed)
         finally:
             for fd in fds:
                 os.close(fd)
@@ -259,7 +323,9 @@ def run_case(base, abrupt_parent):
 
 
 def main():
-    require(sys.argv[1:] == ["--run-delegated-fixture"], "explicit fixture flag required")
+    modes = (["--run-delegated-fixture"], ["--run-supervisor-crash-fixture"])
+    require(sys.argv[1:] in modes, "explicit fixture flag required")
+    crash_supervisor = sys.argv[1:] == ["--run-supervisor-crash-fixture"]
     require(sys.platform == "linux" and os.geteuid() != 0, "non-root Linux required")
     with open("/proc/self/cgroup", encoding="ascii") as source:
         require(source.read().strip() == "0::/", "isolated cgroup namespace required")
@@ -273,11 +339,18 @@ def main():
     set_subreaper()
     base = os.open(CGROUP, DIR_FLAGS)
     try:
-        run_case(base, abrupt_parent=False)
-        run_case(base, abrupt_parent=True)
+        if crash_supervisor:
+            run_case(base, crash_supervisor=True)
+        else:
+            run_case(base, abrupt_parent=False)
+            run_case(base, abrupt_parent=True)
     finally:
         os.close(base)
-    print("CGROUP_SCOPE_PROBE_PASS cases=2 fixture_only=true", flush=True)
+    if crash_supervisor:
+        print("SUPERVISOR_CRASH_PROBE_PASS guardian_survived=true fixture_only=true",
+              flush=True)
+    else:
+        print("CGROUP_SCOPE_PROBE_PASS cases=2 fixture_only=true", flush=True)
 
 
 if __name__ == "__main__":
