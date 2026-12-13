@@ -19,6 +19,8 @@ use std::{
     path::Path,
 };
 
+pub mod checkpoint;
+
 const COMMITTED: &str = "scope-journal.jsonl";
 const PENDING: &str = "scope-journal.next";
 
@@ -263,6 +265,14 @@ fn check_file(dir: &impl AsFd, file: &impl AsFd) -> Result<(), StoreError> {
 }
 
 fn read_slot(dir: &impl AsFd, name: &str) -> Result<Option<Vec<u8>>, StoreError> {
+    read_bounded_slot(dir, name, MAX_JOURNAL_BYTES)
+}
+
+fn read_bounded_slot(
+    dir: &impl AsFd,
+    name: &str,
+    limit: usize,
+) -> Result<Option<Vec<u8>>, StoreError> {
     let fd = match fs::openat(
         dir,
         name,
@@ -277,9 +287,9 @@ fn read_slot(dir: &impl AsFd, name: &str) -> Result<Option<Vec<u8>>, StoreError>
     check_file(dir, &fd)?;
     let mut bytes = Vec::new();
     File::from(fd)
-        .take((MAX_JOURNAL_BYTES + 1) as u64)
+        .take((limit + 1) as u64)
         .read_to_end(&mut bytes)?;
-    if bytes.len() > MAX_JOURNAL_BYTES {
+    if bytes.len() > limit {
         return Err(JournalError::LimitExceeded.into());
     }
     Ok(Some(bytes))
@@ -298,11 +308,22 @@ fn persist(
     dir: &impl AsFd,
     bytes: &[u8],
     initial: bool,
+    phase: impl FnMut(PersistPhase) -> Result<(), StoreError>,
+) -> Result<(), StoreError> {
+    persist_slots(dir, COMMITTED, PENDING, bytes, initial, phase)
+}
+
+fn persist_slots(
+    dir: &impl AsFd,
+    committed: &'static str,
+    pending: &'static str,
+    bytes: &[u8],
+    initial: bool,
     mut phase: impl FnMut(PersistPhase) -> Result<(), StoreError>,
 ) -> Result<(), StoreError> {
     let fd = fs::openat(
         dir,
-        PENDING,
+        pending,
         OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC,
         Mode::RUSR | Mode::WUSR,
     )
@@ -321,9 +342,9 @@ fn persist(
     file.sync_all()?;
     phase(PersistPhase::FileSynced)?;
     if initial {
-        fs::renameat_with(dir, PENDING, dir, COMMITTED, RenameFlags::NOREPLACE)?;
+        fs::renameat_with(dir, pending, dir, committed, RenameFlags::NOREPLACE)?;
     } else {
-        fs::renameat(dir, PENDING, dir, COMMITTED)?;
+        fs::renameat(dir, pending, dir, committed)?;
     }
     phase(PersistPhase::Renamed)?;
     fs::fsync(dir)?;
