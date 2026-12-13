@@ -78,6 +78,13 @@ J1-A 只授权整机 CPU 使用率、内存用量和总量。独立采样路径�
 
 PAP 的 `system.get_metrics` 使用 `synthetic:system`，只产生合成结果。PAP Phase 1 应拒绝将任一 Ramag 能力名称路由到该入口。真实设备配对和跨项目调用留到 J4。
 
+#### J1-A Linux 采样源实现候选（2026-12-13）
+
+- `ramag-infra-system::summary::LinuxSummarySampler` 是 Linux 专用同步采样原语，不是已注册的 `ramag.system.get_metrics` 能力。固定打开 `/proc/stat` 与 `/proc/meminfo`，拒绝最终路径符号链接、非 procfs 与非普通文件。逐字节读取整机 CPU 首行（512 字节行上限），内存只解析 MemTotal 和 MemAvailable（单行 256 字节、总前缀 4096 字节），到达目标记录即停止。内存前缀中的其他必要经过记录不解析、不返回；不采集完整快照。CPU 复用前八项计数差值算法，不重复计入 guest；首次、计数回退或未推进返回 WarmingUp，失败后丢弃基线。内存单位为字节，缺失字段或失败不伪造零。
+- 返回值只含采集时间、CPU 百分比及内存 used/total、可用性；不返回原始操作数或读错误细节。仅由调用者持有一份 CPU 计数基线，不提供缓存结果、不启动工作线程、不建立 IPC 或监听。
+- 本地验收：Sprite Linux stable 1.100.1，`cargo tree --locked -p ramag-infra-system -e normal` 无 GPUI；`cargo fmt-check`、`make size-check log-check`、`cargo clippy --locked -p ramag-infra-system --all-targets -- -D warnings`、`cargo test --locked -p ramag-infra-system --lib -- --test-threads=1` 均通过，172 项测试通过。新增四项覆盖读取边界、非法/缺失/超限源、预热/回退/失败恢复、输出字段。`cargo run --locked -p ramag-infra-system --example system_summary_probe` 实际返回两份摘要，首次 CPU WarmingUp、第二次 Available，输出含换行 367 字节。示例为显式本地探针，不是 Worker/CLI 能力入口。
+- 未验证：Windows/MSVC、macOS 实际采样、系统调用级别读取范围追踪、完整授权与资源代次、请求级期限与取消回收、输入/输出上限负向和并发拒绝；同步读取不证明硬截止或可抢占。不开始 J1-B，不将此候选计作 J1-A 完整验收。回滚只撤销摘要模块、测试/示例、共享 CPU 公式抽取及本记录，保留原完整采集路径和发布历史。
+
 ## 7. 计划变更与冲突控制
 
 唯一实施队列仍为 01-development-plan.md；已同步 Capability First 主线及授权协议例外，保留历史、在途维护、0.11.0 发布门禁、独立进程/存储/凭据和发布。原候选先归档、不提前执行的历史决策见合并 PR #45。完成的 J0 移出当前队列，证据保留在本节和基线说明。

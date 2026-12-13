@@ -1,4 +1,6 @@
 pub mod counters;
+#[cfg(target_os = "linux")]
+pub mod summary;
 mod types;
 pub use types::*;
 mod host;
