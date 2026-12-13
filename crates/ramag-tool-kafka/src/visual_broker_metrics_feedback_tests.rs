@@ -201,3 +201,123 @@ fn broker_metrics_failure_keeps_previous_snapshot_and_shows_bounded_diagnostic(
             .is_none()
     );
 }
+
+struct PeriodicRetryBrokerDriver {
+    calls: Arc<AtomicUsize>,
+    retry_gate: std::sync::Mutex<Option<futures::channel::oneshot::Receiver<()>>>,
+}
+
+#[async_trait]
+impl KafkaBrokerMetricsDriver for PeriodicRetryBrokerDriver {
+    async fn broker_metrics_snapshot(
+        &self,
+        _config: &KafkaClusterConfig,
+    ) -> Result<KafkaBrokerMetricsSnapshot> {
+        match self.calls.fetch_add(1, Ordering::SeqCst) {
+            0 => Err(ramag_domain::error::DomainError::Other(
+                "synthetic first refresh failure".into(),
+            )),
+            1 => {
+                let gate = self.retry_gate.lock().unwrap().take().unwrap();
+                gate.await.map_err(|_| {
+                    ramag_domain::error::DomainError::Other("retry fixture dropped".into())
+                })?;
+                Ok(broker_metrics_snapshot())
+            }
+            _ => Err(ramag_domain::error::DomainError::Other(
+                "unexpected retry after invalidation".into(),
+            )),
+        }
+    }
+}
+
+#[gpui_kit::test]
+fn periodic_broker_retry_marks_inflight_then_recovers_and_stops(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::component::init);
+    let cluster = KafkaClusterConfig::new("Periodic broker retry", vec!["127.0.0.1:19092".into()]);
+    let calls = Arc::new(AtomicUsize::new(0));
+    let (release_retry, retry_gate) = futures::channel::oneshot::channel();
+    let service = Arc::new(
+        KafkaService::new(
+            Arc::new(MetricsKafkaDriver),
+            Arc::new(FakeStorage {
+                cluster: cluster.clone(),
+            }),
+        )
+        .with_monitoring_driver(Arc::new(MetricsMonitoringDriver {
+            snapshot: snapshot(),
+        }))
+        .with_broker_metrics_driver(Arc::new(PeriodicRetryBrokerDriver {
+            calls: calls.clone(),
+            retry_gate: std::sync::Mutex::new(Some(retry_gate)),
+        })),
+    );
+    let mut entity = None;
+    let (_, visual_cx) = cx.add_window_view(|window, cx| {
+        let view = cx.new(|cx| KafkaView::new(service, window, cx));
+        entity = Some(view.clone());
+        let host = cx.new(|_| KafkaMetricsTestHost { view });
+        gpui_kit::component::Root::new(host, window, cx)
+    });
+    let view = entity.expect("Kafka view");
+    visual_cx.run_until_parked();
+    visual_cx.update(|window, app| {
+        view.update(app, |view, cx| {
+            view.clusters = vec![cluster.clone()];
+            view.selected_cluster_id = Some(cluster.id.clone());
+            view.metadata = Some(KafkaClusterMetadata {
+                cluster_id: Some("metrics-cluster".into()),
+                controller_id: Some(1),
+                brokers: vec![],
+                kafka_version: None,
+            });
+            view.loading_clusters = false;
+            view.loading_runtime = false;
+            view.section = KafkaSection::Overview;
+            view.start_metrics_refresh(cluster.clone(), window, cx);
+            cx.notify();
+        });
+    });
+    visual_cx.run_until_parked();
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    assert!(view.read_with(visual_cx, |view, _| {
+        !view.metrics_loading && view.broker_metrics_error.is_some()
+    }));
+
+    let interval = std::time::Duration::from_secs(u64::from(DEFAULT_KAFKA_METRICS_REFRESH_SECONDS));
+    visual_cx.executor().advance_clock(interval);
+    visual_cx.run_until_parked();
+    assert_eq!(calls.load(Ordering::SeqCst), 2);
+    assert!(view.read_with(visual_cx, |view, _| {
+        view.metrics_loading
+            && view.broker_metrics_error.is_some()
+            && view.broker_metrics_snapshot.is_none()
+    }));
+    assert!(
+        visual_cx
+            .debug_bounds("kafka-broker-metrics-loading")
+            .is_some()
+    );
+    assert!(
+        visual_cx
+            .debug_bounds("kafka-broker-metrics-diagnostic-scroll")
+            .is_none()
+    );
+
+    release_retry.send(()).unwrap();
+    visual_cx.run_until_parked();
+    assert!(view.read_with(visual_cx, |view, _| {
+        !view.metrics_loading
+            && view.broker_metrics_error.is_none()
+            && view.broker_metrics_snapshot.is_some()
+    }));
+
+    view.update(visual_cx, |view, cx| {
+        view.invalidate_metrics_refresh();
+        cx.notify();
+    });
+    visual_cx.executor().advance_clock(interval);
+    visual_cx.run_until_parked();
+    assert_eq!(calls.load(Ordering::SeqCst), 2);
+    assert!(view.read_with(visual_cx, |view, _| !view.metrics_loading));
+}
