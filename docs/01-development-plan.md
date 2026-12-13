@@ -155,6 +155,11 @@ host 为 `x86_64-pc-windows-msvc`，得到以下本地结果。Cargo 使用离�
 
 ## 4. 当前执行队列
 
+2026-12-13 增量：[PR #54](https://github.com/bruceblink/ramag-platform/pull/54) 的 [PR CI 49097706432](https://github.com/bruceblink/ramag-platform/actions/runs/49097706432) 四项全部成功，Linux 185 项库及 3 项集成测试通过，Rebase 合并 main `d1bc825cd92f3a84da329a28ab14165e903ac0f4`，tree 完全一致。[主线 CI 49100591884](https://github.com/bruceblink/ramag-platform/actions/runs/49100591884) Source/Linux/macOS 通过，Windows API 取消重试回归失败；[PR #55](https://github.com/bruceblink/ramag-platform/pull/55) 收窄 CI 触发范围并修复测试候选，待实际 CI 验证。
+
+本轮 J1-A 清理边界候选：固定一次绝对 stop/reap 预算，重复 stop/Drop 不续期、不重复发终止信号；实际直接 child 已回收后，仍须观察已保留的两个输出读端 EOF/HUP，存在其他写端或无法确认时拒绝结果、禁用会话并保留 owner。增加 `poll_retained_child_reap` 受信任本地非阻塞观察，只在实际 wait 成功后移除保留的 owner，不重建 PID 身份、不发信号、不续期、不恢复会话。本轮独立 Worktree 基于 PR #55 候选树复验：Sprite Linux 188 项库测试、3 项集成测试、8 个实际探针全部通过；ramag-infra-system 全目标严格 Clippy、格式、源码/日志规范通过。新增 stdout/stderr 分别缺失的回归，拒绝将未持有的管道视为已观察 EOF；含已回收 child 之外的额外管道写端、重复 stop 不续期/不重发、句柄缺失后的保留及晚到 reap。此为 direct child 及管道写端边界证据，不证明整树、异常父退出、生产安装/隔离或硬截止。保留原授权及预算，不关闭 J1-A，不启动 J1-B。
+
+
 2026-12-13 增量：[PR #53](https://github.com/bruceblink/ramag-platform/pull/53) 四项 PR CI（49094921625）全部通过、Linux 184 项库测试和 3 项集成测试通过，已 Rebase 合并至 `1a1dc25cda0f584449355f7b575f7f8d6c465a3b`，合并树一致。[主线 CI 49096389589](https://github.com/bruceblink/ramag-platform/actions/runs/49096389589) Source、Linux 已成功，Windows/macOS 最终门禁仍待回读。
 
 本轮 J1-A 直接子进程所有权闭环候选：`IsolatedFixturePermit::run_child` 消耗可信本地夹具提供的 fresh Child，内部拥有管道及验证后的 Linux pidfd，只依据实际 wait/EOF 完成许可并发布严格校验后的摘要；移除公开的 finish_reaped/discard_reaped 自声明完成接口。未确认回收时保留 owner 并禁用当前会话，无数字 PID 信号回退；会话 drop 仅尽力清理、不是持久回收。固定探针从自有 O_PATH/CLOEXEC executable FD 进行 self-exec，依赖可信不变 procfs 与镜像内容，不证明生产安装身份。Sprite Linux 185 项库测试、3 项集成测试与 8 场景实际 probe 全部通过；含 pidfd 缺失的测试注入、所有者保留/禁止新授权和实际 wait 后独立 ECHILD 观察。格式/源码/日志/严格 Clippy 通过。尚无生产启动、真实审计、完整后代树/异常父退出回收、不可中断 I/O 强制截止或 macOS/Windows 采样验收；不关闭 J1-A，不启动 J1-B。

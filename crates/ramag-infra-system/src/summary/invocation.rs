@@ -48,9 +48,19 @@ pub enum InvocationError {
     WorkerStderr,
     WorkerIo,
     ChildUnreclaimed,
+    ChildScopeUnconfirmed,
     OutputLimit,
     SerializationFailed,
     StateUnavailable,
+}
+
+/// Local cleanup observation, never a capability result or tree-reclaimed
+/// proof. None does not prove there was no child or outstanding resource.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum RetainedChildReap {
+    NoRetainedOwner,
+    Pending,
+    Reaped,
 }
 
 /// A trusted local caller's one-way cancellation request. It is not proof
@@ -259,6 +269,24 @@ impl LocalSummarySession {
         })
     }
 
+    /// A trusted local owner may make a nonblocking late-reap observation
+    /// after a failed invocation. It never grants, signals, reopens a PID,
+    /// or enables the session again. Even Reaped is direct-child only.
+    pub fn poll_retained_child_reap(&self) -> Result<RetainedChildReap, InvocationError> {
+        let mut retained = lock_available(&self.unreclaimed)?;
+        let Some(owner) = retained.as_mut() else {
+            return Ok(RetainedChildReap::NoRetainedOwner);
+        };
+        if owner.poll_retained_reap() {
+            // The owner has an actual consumed status; its Drop cannot
+            // initiate another stop. Discard only this local ownership.
+            *retained = None;
+            Ok(RetainedChildReap::Reaped)
+        } else {
+            Ok(RetainedChildReap::Pending)
+        }
+    }
+
     fn retain_unreclaimed(&self, owner: Owner) {
         self.disabled.store(true, Ordering::Release);
         // Only the active exclusive permit may enter this path. Retain
@@ -392,6 +420,10 @@ impl IsolatedFixturePermit<'_> {
             Outcome::Unreclaimed(_reason) => {
                 self.session.retain_unreclaimed(owner);
                 Err(InvocationError::ChildUnreclaimed)
+            }
+            Outcome::ScopeUnconfirmed(_reason) => {
+                self.session.retain_unreclaimed(owner);
+                Err(InvocationError::ChildScopeUnconfirmed)
             }
             // Defensive fail closed if the internal contract is violated.
             _ => {

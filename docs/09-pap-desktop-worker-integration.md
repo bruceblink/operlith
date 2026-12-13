@@ -122,6 +122,16 @@ Linux 固定 self-exec probe 在可信不变 procfs 中打开 /proc/self/exe 的
 
 Sprite Linux stable 1.100.1：Rustfmt、源码/日志规范、严格 Clippy、`cargo test --locked -p ramag-infra-system --lib -- --test-threads=1`（185 项通过）、`cargo test --locked -p ramag-infra-system --test system_summary_process_boundary -- --test-threads=1`（3 项通过）、实际固定 probe（8 场景成功）。末次真实摘要 196 字节；有效 JSON 原始 65536 字节经过规范化为 151 字节；超限、错误流、非零退出、固定 5 秒期限、取消和撤销均拒绝并实际回收 direct child。首次编译 Mode 命名冲突、首次探针 25/25.0 比较失败均已修复，未放宽校验。临时空 HOME 无写入；不记录原始摘要值。后置 CI、进程树/异常父退出、生产执行程序身份、完整安全审计及其他平台实际采样仍未验收。J1-A 保持开放，J1-B 未开始。
 
+#### J1-A 保留 owner 晚到回收与流关闭边界（2026-12-13）
+
+[PR #54](https://github.com/bruceblink/ramag-platform/pull/54) 的 [PR CI](https://github.com/bruceblink/ramag-platform/actions/runs/49097706432) 四项成功，Linux 185 库测试与 3 集成测试通过；合并 `d1bc825cd92f3a84da329a28ab14165e903ac0f4` 文件树一致。[main CI](https://github.com/bruceblink/ramag-platform/actions/runs/49100591884) Source/Linux/macOS 成功，Windows API 取消重试回归失败；修复候选见 [PR #55](https://github.com/bruceblink/ramag-platform/pull/55)，待实际 CI 验证。
+
+新候选在既有 Rustix 版本启用 event feature。初次停止设定唯一绝对 2 秒清理预算，最多一次使用原保留 pidfd 的固定 SIGKILL 请求；不把请求、ESRCH 或时间耗尽当作回收，不续期或重新绑定数字 PID。实际 direct child 回收前若观察失败或预算耗尽，关闭读端、保留 owner 并禁用会话。已回收后，必须对两个已知输出读端确认原 EOF 或非消费 poll HUP（拒绝 ERR/NVAL）；其他写端仍存在、读端之前已丢弃或无法确认时，返回 ChildScopeUnconfirmed 并禁用会话，拒绝发布/新授权。HUP 只证明当时该 pipe 无写者，不证明所有后代或其他资源不存在。
+
+受信任本地 `poll_retained_child_reap` 只对会话内部保留 owner 非阻塞执行原 pidfd wait；Reaped 表示已观察实际 direct child 回收、移除本地 owner，不解除会话禁用、不证明完整作用域；Pending 包含句柄缺失及无法确认的状态，NoRetainedOwner 不代表资源已清理。不提供新信号、数字 PID fallback 或恢复授权。会话/父进程异常退出仍须另行证明持久回收。
+
+本轮独立 Worktree 基于 PR #55 候选树复验：Sprite Linux stable 1.100.1，fmt-check、make size-check log-check、ramag-infra-system 全目标严格 Clippy、`cargo test --locked --offline -p ramag-infra-system --lib -- --test-threads=1`（188/188）、`cargo test --locked --offline -p ramag-infra-system --test system_summary_process_boundary -- --test-threads=1`（3/3）均通过；固定 probe 在空继承环境和私有 HOME 中 8/8 场景成功，末次真实摘要 196 字节，私有 HOME 无文件。新增 stdout/stderr 分别缺失的负向回归，未持有的管道不得被误认为已观察 EOF，实际 direct child 回收后仍禁用会话。新增实际自然回收 child 外部写端保留测试（测试父进程持有额外写端模拟转移，无遗留孤儿）、清理预算过期后两次 stop 不续期/不重发及测试注入句柄丢失、保留 owner 和显式晚到 reap，晚到回收后仍拒绝签发。真实整树、异常父退出、不可中断内核 I/O、生产可信安装和安全审计、macOS/Windows 实际采样仍未验收；不关闭 J1-A，不启动 J1-B。
+
 ## 7. 计划变更与冲突控制
 
 唯一实施队列仍为 01-development-plan.md；已同步 Capability First 主线及授权协议例外，保留历史、在途维护、0.11.0 发布门禁、独立进程/存储/凭据和发布。原候选先归档、不提前执行的历史决策见合并 PR #45。完成的 J0 移出当前队列，证据保留在本节和基线说明。
