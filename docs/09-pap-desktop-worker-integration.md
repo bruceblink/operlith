@@ -175,7 +175,7 @@ Sprite Linux stable 1.100.1：新增 8 项定向测试，库全量 205 passed、
 
 #### J1-A 认证检查点与只读恢复对账候选（2026-12-13）
 
-[PR #59](https://github.com/bruceblink/ramag-platform/pull/59) 的 [CI 49118822008](https://github.com/bruceblink/ramag-platform/actions/runs/49118822008) 四门禁通过，Rebase 合并为 `952479cca1e5009d76b6aae4fb406b7229039a00`，合并文件树一致。原子持久化切片 [PR #60](https://github.com/bruceblink/ramag-platform/pull/60) 已对齐该主线，CI 待验收。新增 [checkpoint.rs](../crates/ramag-infra-system/src/summary/scope_recovery/store/checkpoint.rs)，为可信本地调用者提供独立认证检查点候选；不把该接口注册为 capability。
+[PR #59](https://github.com/bruceblink/ramag-platform/pull/59) 的 [CI 49118822008](https://github.com/bruceblink/ramag-platform/actions/runs/49118822008) 四门禁通过，Rebase 合并为 `952479cca1e5009d76b6aae4fb406b7229039a00`，合并文件树一致。原子持久化切片 [PR #60](https://github.com/bruceblink/ramag-platform/pull/60) 的 [CI 49120817599](https://github.com/bruceblink/ramag-platform/actions/runs/49120817599) 四门禁通过，Rebase 合并为 `4fec1242ae4a53cd21606cadff28246da2edf209`，合并树一致。新增 [checkpoint.rs](../crates/ramag-infra-system/src/summary/scope_recovery/store/checkpoint.rs)，为可信本地调用者提供独立认证检查点候选；不把该接口注册为 capability。
 
 固定信封为 8 字节魔数 RMGJCP01、4 字节大端历史长度、完整规范 JSON Lines 历史与 32 字节 HMAC-SHA-256；域分离字符串为 ramag.system.summary.checkpoint.v1 加 NUL，总上限 32812 字节。认证覆盖头部及历史，先有界检查再用库的恒定时间 MAC 验证，之后才解析历史及绑定调用者提供的完整 ScopeIdentity。使用已锁定的 hmac 0.12.1 与 sha2 0.10.9，不实现自制密码算法；仅新增 Linux 直接依赖边。密钥为外部借用 32 字节，拒绝全零，不生成、持久化或输出密钥。显式 seal_confirmed/advance_confirmed 是可信调用者对快照的确认决定，不从未锚定后缀自动签发；已认证字节本身不证明任何内核状态。
 
@@ -184,6 +184,15 @@ CheckpointStore 使用与日志不同 inode 的 0700 私有目录，独立非阻
 JournalStore 增加 reopen_authenticated 与 assess_authenticated。后者在既有目录锁下对 committed 相对于认证历史分类（Missing、Invalid、BeforeCheckpoint、Diverged、MatchesCheckpoint、UnanchoredExtension），对 pending 分类（Absent、Invalid、NoComparableCommitted、NotSingleAppend、SingleUnconfirmedAppend）。仅当前 committed 已匹配或延伸锚点、pending 是精确单 revision 规范扩展时才报告未确认单追加；不据此承认实际事件，不自动提升、删除或恢复写入，不重启作用域。
 
 Sprite Linux stable 1.100.1：新增 7 项定向测试，库全量 212 passed、0 failed、1 ignored（固定 helper 已被父测试显式执行），既有进程边界 3/3；严格 Clippy、Rustfmt、源码尺寸、日志规范与 diff 检查通过。覆盖篡改、错误密钥、错误身份、格式边界、有效旧信封回滚/分歧、独立存储、锁竞争、注入 rename 后及文件同步后错误、磁盘替换、只读 pending 分类且证据不变。未执行断电/介质故障、可信下限自身独立持久化、双目录原子协调、密钥管理、同 UID 攻击隔离或真实 Guardian 重启；未实现 pending 自动处置或生产授权/内核证明。J1-A 保持开放。
+
+
+#### J1-A 日志与认证检查点顺序提交协调候选（2026-12-13）
+
+认证检查点与只读对账候选 [PR #61](https://github.com/bruceblink/ramag-platform/pull/61) 已对齐 #60 合并主线，CI 待验收。新增 [CoordinatedJournal](../crates/ramag-infra-system/src/summary/scope_recovery/store/checkpoint/coordination.rs)，消费并持有两个存储对象及原目录协作锁，不提供可绕过协调的可变存储引用。绑定前及每次提交前核对两个保留目录 fd 的设备号/inode 不同、作用域身份一致、已确认历史逐字节相等、正式文件与内存一致且无 pending；拒绝缺口、分歧及已阻断实例，不从不确定后缀自动签发认证。调用者负责独立确认事件、真实内核身份及外部可信历史下限。
+
+显式 commit_confirmed 先在模型副本校验身份、owner epoch、revision 与状态转换；模型拒绝不改写文件。随后依次完成 JournalStore 原子持久化、对同一规范历史的 HMAC 认证及 CheckpointStore 原子持久化。仅两阶段成功才报告本次提交确认。任何观察到的存储失败永久阻断本协调器，不重试、不回滚磁盘、不删除 pending；last_confirmed 仅表示本实例最后共同确认的历史，不代表当前磁盘或内核状态。重新绑定要求当前两个正式文件精确一致，无未决文件；重放仍须新的 recovery claim，不能恢复旧执行权。此协议不提供两个独立文件间的原子事务、外部可信锚点同步或活内核回收证明。
+
+Sprite Linux stable 1.100.1：新增 6 项定向测试，库全量 218 passed、0 failed、2 ignored（固定子进程夹具均由父测试显式执行），既有进程边界集成 3/3；全目标严格 Clippy、Rustfmt、源码尺寸、日志规范和 diff 检查通过。真实子进程分别在日志写完、日志目录同步、检查点文件同步、检查点重命名、检查点目录同步时退出（不执行 Rust 析构）；验证旧正式记录及 pending 保留、日志未锚定扩展拒绝绑定、检查点 pending 阻止恢复、正式历史一致时仍需新代次。另验证双锁持有、旧 epoch/revision 拒绝、检查点预检失败不写日志、日志同步失败不推进检查点、日志已同步但检查点失败不确认及不重试。仅覆盖测试文件系统上的进程中断，不代表断电或介质故障。可信最小历史独立防回滚保存、密钥获取与轮换、pending 明确处置、内核核验、真实 Guardian 重启与生产会话装配仍待实现。J1-A 保持开放。
 
 ## 7. 计划变更与冲突控制
 
