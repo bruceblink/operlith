@@ -161,6 +161,17 @@ Sprite Linux 6.12.119-fly、UID 1001、Python 3.13.17：`python3 -I -S scripts/s
 
 Sprite Linux stable 1.100.1：新增 9 项定向测试，`cargo test --locked --offline -p ramag-infra-system --lib -- --test-threads=1` 197/197，原 `system_summary_process_boundary` 3/3，全目标严格 Clippy、Rustfmt、源码尺寸、日志规范及 diff 检查通过。本切片无文件系统、持久写入、网络、生产进程操作、LocalSummarySession 装配及真实用户数据访问。后续先建立隔离目录内原子写入与同步、唯一写入者锁及外部可信恢复核验，故障注入验证写入前后中断及完整旧前缀回滚，不恢复任何旧授权；不能以模型测试替代真实内核身份、持久恢复或审计验收，J1-A 保持开放。
 
+
+#### J1-A 私有目录恢复日志原子持久化候选（2026-12-13）
+
+恢复日志内存模型为 [PR #59](https://github.com/bruceblink/ramag-platform/pull/59) 的候选切片，后续在其固定树上实现独立 [JournalStore](../crates/ramag-infra-system/src/summary/scope_recovery/store.rs)。仅接受可信祖先下既有、有效 UID 所有、权限 0700 的目录，拒绝最终符号链接并保留原目录 fd；以目录 inode 上非阻塞排他 flock 排除同一目录上的协作写入者。所有文件操作使用固定相对名称 `scope-journal.jsonl`、`scope-journal.next`，不接受请求指定的文件名。读取拒绝最终符号链接、非普通文件、非本 UID、非 0600、非单链接和不同设备文件；读入总量有界，正式记录要求规范编码。该约束不是抵御同 UID 恶意写入、祖先或目录替换的操作系统沙箱；调用者仍须验证目录身份。
+
+初始化以排他创建 pending、完整快照写入、文件 sync_all、同目录 no-replace rename、目录 fsync 完成；追加使用模型副本，先核对当前已提交文件与上次快照字节一致、无 pending，再执行同样的原子替换。成功同步后才推进内存 revision/epoch；I/O 或磁盘状态异常阻断当前 writer，保留先前确认记录，不重试不确定的提交。检查接口同样受目录锁约束，只读取有界 committed/pending 字节，不自动修复、删除或提升 pending。存在 pending 时拒绝重新打开写入。进程退出释放协作锁不证明作用域回收。
+
+恢复必须提供独立可信的完整规范历史前缀检查点，拒绝低于该锚点的完整前缀回滚及任何已锚定历史分歧；允许合法未锚定后缀作为待对账证据，不能发现该后缀自身的回滚或伪造。外部可信检查点的来源、身份、持久性和认证尚非本实现。重放后仍需新 recovery claim 才能记录非终态观察，进入 Unknown；不能恢复执行或以终态证明内核回收。
+
+Sprite Linux stable 1.100.1：新增 8 项定向测试，库全量 205 passed、0 failed、1 ignored（固定子进程 helper，由父测试显式运行）；既有 `system_summary_process_boundary` 3/3，fmt、全目标严格 Clippy、源码尺寸、日志规范及 diff 检查通过。实际子进程验证锁竞争与退出释放；在创建 pending、写完、文件同步、rename、目录同步五个阶段显式退出（不运行 Rust 析构），前 3 个阶段保留旧 committed 与 pending 并拒绝继续写，后 2 个阶段观察到新 committed 且恢复须新 epoch。另在 rename 后注入错误验证不确认提交、不重试、保留旧内存检查点；验证已锚定前缀回滚、分歧、实时文件变化、权限、链接、非规范编码及超量拒绝。进程退出不等于断电或真实文件系统崩溃；未验证存储介质故障、文件系统语义差异、外部可信锚点原子更新和 pending 的独立对账处理。未装配 LocalSummarySession 或真实 Agent，不访问正常用户存储，不执行生产作用域操作。J1-A 保持开放。
+
 ## 7. 计划变更与冲突控制
 
 唯一实施队列仍为 01-development-plan.md；已同步 Capability First 主线及授权协议例外，保留历史、在途维护、0.11.0 发布门禁、独立进程/存储/凭据和发布。原候选先归档、不提前执行的历史决策见合并 PR #45。完成的 J0 移出当前队列，证据保留在本节和基线说明。

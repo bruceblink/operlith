@@ -8,6 +8,8 @@ use serde::{
 };
 use std::{fmt, marker::PhantomData, num::NonZeroU64};
 
+pub mod store;
+
 pub const MAX_JOURNAL_BYTES: usize = 32 * 1024;
 pub const MAX_ENTRIES: usize = 32;
 const MAX_ENTRY_BYTES: usize = 1024;
@@ -141,7 +143,7 @@ fn transition(state: RecordedState, event: ScopeEvent) -> Result<RecordedState, 
 /// Single invocation, bounded append-only record model. Does not allocate
 /// a kernel scope, generate IDs, hold an exclusive OS lock or persist bytes.
 /// Never use a record (including a successful replay) as execution authority.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct ScopeJournal {
     entries: Vec<Entry>,
     identity: ScopeIdentity,
