@@ -3,9 +3,9 @@
 > 状态：唯一现行开发计划
 > 更新日期：2026-12-13
 > 代码核对基线：2026-11-07 审查使用提交 `b41cf9eb`；本轮开发以同步后的 `543fe13d` 为起点，历史记录不能替代本轮验收
-> 当前主线代码基线：以 `main` 当前提交为准；workspace 版本为 `0.11.0`，版本准备已合并，尚未正式发布
-> 后续开发基线：当前 `main` 分支；最近正式版本 `v0.10.0` 的标签提交为 `d86081d2ed845eb41d4af3008127c52567fdfd7e`
-> 计划状态：保留原生开发与运维工作台，并向面向人类与 AI Agent 的本地能力和执行平台演进，作为 PAP 的可选 Desktop Worker。现有维护、静态插件、可安装插件基础和 0.11.0 发布门禁保留；新增联合执行路线见第 4 节 J0–J7。浏览器工具产品和宿主渲染插件平台仍属外部独立范围。
+> 当前主线代码基线：`main` 当前提交，workspace 版本为 `0.11.0`。
+> 最近正式版本：`v0.11.0`，标签提交为 `9894d57924a95b735b07feb703089df00e9d3c74`。
+> 计划状态：保留原生开发与运维工作台，并向面向人类与 AI Agent 的本地能力和执行平台演进，作为 PAP 的可选 Desktop Worker。现有维护、静态插件、可安装插件基础和发布要求保留；新增联合执行路线见第 4 节 J0–J7。浏览器工具产品和宿主渲染插件平台仍属外部独立范围。
 
 本文件统一维护范围、执行顺序、验收条件和未关闭事项。架构、接口设计、开发指南和
 测试报告只提供技术依据，不单独安排开发任务。
@@ -63,7 +63,7 @@ Ramag 保留数据库、Redis、MongoDB、API、Kafka、MQTT、Git、SSH/SFTP/PT
 | 更新页面反馈 | 已校验下载切换“安装安装包”；手动检查无更新时显示明确结果；整理版本信息与操作区，复用 Ramag 品牌标识并修正产品说明 | 2026-11-01 Windows 明暗主题真实窗口已核对标识、说明、布局和无更新提示；Headless GPUI 验证下载到安装按钮的切换及回调。未执行正式安装器，不能据此认定覆盖安装已验收；这些修复尚未包含在 `v0.9.0` 安装包中 |
 | 发布（历史记录） | `v0.9.2` 已正式发布 | 2026-11-07 核对 [v0.9.2 Release](https://github.com/bruceblink/ramag-platform/releases/tag/v0.9.2) 及 [发布任务 `42289929133`](https://github.com/bruceblink/ramag-platform/actions/runs/42289929133)：Linux、macOS、Windows 打包和发布任务均成功；Release 为正式版本，包含 5 个安装包、4 个差分包、`SHA256SUMS.txt` 和 `update-manifest.json`。9 个资产的 SHA-256 均重算匹配，更新清单的 5 个安装包名称、大小和标签均与 Release 一致。标签 `v0.9.2` 是附注标签，解析到提交 `37ae32b5` |
 
-2026-12-13 核对最新正式 [v0.10.0 Release](https://github.com/bruceblink/ramag-platform/releases/tag/v0.10.0)，发布于 2026-11-28，附注标签解析为 `d86081d2ed845eb41d4af3008127c52567fdfd7e`。GitHub API 返回 4 个完整安装包、3 个差分包、SHA256SUMS.txt 和 update-manifest.json 的资产与摘要元数据；本轮未重新下载这些历史资产或复验平台签名，不扩大为独立验收。PR #42 已 Rebase 合并至 `a297c96ed82b0243b3c5c9b42df73ff80477af1e`，PR 源码与三平台 CI 均通过。
+2026-12-13 核对历史版本 [v0.10.0 Release](https://github.com/bruceblink/ramag-platform/releases/tag/v0.10.0)，发布于 2026-11-28，附注标签解析为 `d86081d2ed845eb41d4af3008127c52567fdfd7e`。GitHub API 返回 4 个完整安装包、3 个差分包、SHA256SUMS.txt 和 update-manifest.json 的资产与摘要元数据；本轮未重新下载这些历史资产或复验平台签名，不扩大为独立验收。PR #42 已 Rebase 合并至 `a297c96ed82b0243b3c5c9b42df73ff80477af1e`，PR 源码与三平台 CI 均通过。
 
 ### 3.1 2026-11-06 代码审查结论
 
@@ -157,16 +157,16 @@ host 为 `x86_64-pc-windows-msvc`，得到以下本地结果。Cargo 使用离�
 
 2026-12-13 本轮协同分工：所有者要求两个项目由子代理并行开发。每个仓库只安排一个实现者，主会话负责依赖核对与结果审查，不同时修改实现者负责的文件。
 
-- Ramag 本轮只核对 J0 关闭记录并明确 J1-A、J1-B 的输入、输出和验收方法。启动原型前须同时取得 0.11.0 正式发布验收记录和在途维护收口记录，含 PR #49 的最终处置。对 J1-A 分别核对采集权限与返回字段。通过源码复核和 `git diff --check` 验证本轮设计补充，运行证据在原型阶段提供。回滚仅撤销本轮 J1-A 设计补充。
+- Ramag 已核对 J0 关闭记录并明确 J1-A、J1-B 的验收方法。0.11.0 正式发布、PR #49 合并后，按[原型验收要求](09-pap-desktop-worker-integration.md#61-j1-独立验收方法)先实施 J1-A。分别核对实际采集权限和返回字段。
 - PAP：独立推进 S4-B 可信 Linux Launcher 的清洁启动、固定进程归属和继承文件描述符构造；按 PAP 现行计划验收，不等待 Ramag 发版。后续联合执行仍按 J4 前置条件开展。
 - 两边均在 Windows 工作区编辑和执行常规开发检查，使用 PowerShell 与 stable MSVC；在执行 Cargo 前初始化 MSVC/CMake 环境并核验 `rustup run stable rustc -Vv`。WSL 仅用于 Docker 或 Linux namespace 等特定测试环境，不作为常规开发环境。真实窗口、Windows 构建、WSL 专项测试分别记录。
-- 每个实现切片先确定范围、验收命令和回滚边界，再实现；验收通过后独立提交并推送。常规开发不监测 GitHub CI，不因本次协同任务创建 Tag、Release 或自动合并。
+- 每个实现切片先确定范围、验收命令和回滚边界，再实现；验收通过后独立提交并推送。常规开发不监测 GitHub CI。Tag、Release 和合并需有单独授权。
 
 本轮通过 `git merge-base --is-ancestor` 和 `git show` 核对双方主线中的 J0 记录，检查 J1 依赖、能力名称、文档链接和 `git diff --check`。回滚时仅撤销本轮对齐内容。
 
 `RAMAG-UPDATE-001` 的更新实现已随 `v0.9.0` 发布；页面反馈修复已随 `v0.9.1` 正式发布。
 本轮开发以提交 `543fe13d` 为起点；`v0.9.2` 标签已推送，发布包从标签提交 `37ae32b5` 构建，
-`RAMAG-RELEASE-001` 的 v0.9.2 历史发布维护已完成；最新正式版本为 v0.10.0。0.11.0 进入版本准备，尚无 Tag 或 Release 验收证据。不移动或覆盖已公开标签。
+最新正式版本为 `v0.11.0`。发布工作流结果和核验范围见[第 4.7 节](#47-发布维护)。
 更新条件和缓存限制见[更新检测与下载](06-desktop-release.md#更新检测与下载)。
 
 按下表顺序选择独立切片。顺序表示优先级，不表示所有任务必须串行。
@@ -179,8 +179,8 @@ host 为 `x86_64-pc-windows-msvc`，得到以下本地结果。Cargo 使用离�
 | 10 | `RAMAG-UI-CONSISTENCY-001` 全工具布局与视觉统一 | 进行中；已按最新交互原型迁移共享外壳、主题、首页和 API 代表页，继续完成各工具和原生窗口验收，范围见第 4.48 节 |
 | 条件等待 | `RAMAG-UI-001AC-2` 发布构建性能验收 | 保留现有 Windows `input/draw/present p95` 和空闲证据；点击到可见反馈仍需显示合成器时间或高帧率同步录像。动画保持重排 `180ms`、加载 `160ms` |
 | 条件等待 | `RAMAG-PLATFORM-001` 跨平台补验 | 先完成 `RAMAG-STORE-001`，再运行凭据测试。保留 WSL 编译和 CI 入口；Linux/macOS 退出重启回读、缺少密钥错误、独立测试账户和真实窗口证据仍未取得 |
-| 持续 | `RAMAG-RELEASE-001` 平台与发布维护 | 0.11.0 版本准备已合并；后续主线变更纳入待发布范围，冻结目标后须对同一 main SHA 完成完整打包 CI、签名状态及仓库保护核验、Tag 前置核查、正式 Release 资产验收；规范见第 4.7 节 |
-| 联合 J1 | `RAMAG-J1` 无 GUI 只读原型 | J0 关闭且 0.11.0 发布维护收口后，先 J1-A 系统 CPU/内存摘要，再 J1-B 隔离 Git status；不读取正常用户 redb/凭据、不监听网络。验证独立构建、实际采集、请求级预算、取消/线程及子进程回收、拒绝、Git 文件/refs/index/工作树不变；PAP Phase 1 独立推进 |
+| 持续 | `RAMAG-RELEASE-001` 平台与发布维护 | `v0.11.0` 已正式发布。后续发布按第 4.7 节核对目标提交、三平台打包、标签保护和公开 Release |
+| 联合 J1 | `RAMAG-J1` 无 GUI 只读原型 | J0 与 0.11.0 发布维护均已收口。先 J1-A 系统 CPU/内存摘要，再 J1-B 隔离 Git status；不读取正常用户 redb/凭据、不监听网络。验证独立构建、实际采集、请求级预算、取消/线程及子进程回收、拒绝、Git 文件/refs/index/工作树不变；PAP Phase 1 独立推进 |
 | 联合 J2 | `RAMAG-J2` 能力门面、CLI 与 MCP | J1 验收后，能力描述、结构化错误、只读 CLI JSON、MCP stdio、本地授权与审计；GUI/CLI/MCP 同语义。正常用户存储先证明唯一 Runtime 所有者、本地 IPC 身份/ACL、回读和恢复；对齐 PAP Phase 2 Provider 合同 |
 | 联合 J3 | `RAMAG-J3` 审批、持久化与协议合同 | J2 验收后，实现本地审批绑定、去重、租约/状态、outbox 和未知结果；与 PAP Phase 3 制定 Schema/规范化/摘要/状态/错误向量，J4 接入前冻结并通过双端合同测试；拒绝重复、过期、撤销、错资源与出站越权 |
 | 联合 J4 | `RAMAG-J4` PAP Desktop Worker | J3 与 PAP Phase 1–3/Phase 4 Worker 安全前置及双端合同测试通过后，隔离节点 mTLS 配对、ramag.system.get_metrics 与 ramag.git.status 端到端、租约、ACK、断线、重启、取消及实际回收、出站拒绝；不连接真实用户设备或开放写入 |
@@ -791,8 +791,19 @@ Desktop CI 在 `main` 构建、验证并保存三平台安装包。Desktop Relea
 发布执行顺序与签名、镜像不适用判定、故障恢复和证据要求以[桌面端构建与发布](06-desktop-release.md#正式发布)为唯一规范。
 版本准备 PR 的 CI、main 普通 CI 和 main 完整打包 CI 分别记录；只有后者成功且目标 SHA、
 版本、产物和签名状态符合规范后，才创建正式 Tag。任何阻塞保持待验收。
-2026-12-13 核查未发现已配置的 Tag Ruleset；Environment 保护设置和正式签名凭据未核验，
-不得把历史未签名安装包当作本次签名通过。当前桌面应用未定义产品 OCI 镜像，测试服务镜像不作为发布物。
+
+2026-12-13，[PR #49](https://github.com/bruceblink/ramag-platform/pull/49) 已合并到
+`9894d57924a95b735b07feb703089df00e9d3c74`。同一提交的
+[Desktop CI 49077769168](https://github.com/bruceblink/ramag-platform/actions/runs/49077769168)
+通过源码检查和三平台打包。附注标签对象 `1746f474a6309af17143827d7a7bb603c1f76547` 指向该提交。
+[Desktop Release 49081397919](https://github.com/bruceblink/ramag-platform/actions/runs/49081397919)
+成功，[v0.11.0](https://github.com/bruceblink/ramag-platform/releases/tag/v0.11.0)
+于香港时间 15:28 发布为公开稳定版。
+
+GitHub 列出 4 个完整安装包、3 个差分包、`SHA256SUMS.txt` 和 `update-manifest.json`。
+本次按所有者要求以发布工作流成功和公开稳定版为准。独立下载、差分包复核与本机替换已豁免。
+Windows 和 Linux 安装包无代码签名，macOS 仅使用 adhoc 签名且未公证。Git 标签使用未签名的附注标签。
+本次发布没有产品 OCI 镜像，镜像检查不适用。
 
 2026-11-07 按用户决定将仓库根许可证恢复为 `GPL-3.0-only`。根 `LICENSE`、Cargo SPDX 元数据、README
 和架构说明已同步；`ramag-infra-system` 继续保留其上游 `GPL-3.0-or-later` 文本和来源记录。

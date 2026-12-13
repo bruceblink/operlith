@@ -3,7 +3,7 @@
 - 日期：2026-12-13
 - 联合设计 J0/0.2 已于 2026-12-13 关闭，双方主线记录见第 7 节。J1 独立原型待验收。
 - 权威联合决策：[PAP ADR 0009](https://github.com/bruceblink/personal-agent-platform/blob/main/docs/adr/0009-ramag-desktop-worker-integration.md)（[PAP #63](https://github.com/bruceblink/personal-agent-platform/pull/63) 已合并）。
-- 本文仅描述 Ramag 实施设计与验收边界，不是第二份开发计划；执行顺序以 [01-development-plan.md](01-development-plan.md) 为准。当前 0.11.0 发布、在途维护及全部已有验收不回退。
+- 本文仅描述 Ramag 实施设计与验收边界，不是第二份开发计划；执行顺序以 [01-development-plan.md](01-development-plan.md) 为准。0.11.0 发布与维护证据见主线开发计划第 4.7 节。
 - 代码评估基线：[af3010af](https://github.com/bruceblink/ramag-platform/commit/af3010af233cd81c97680f8b1124a6dfaf25f59b)，PAP [aa445b80](https://github.com/bruceblink/personal-agent-platform/commit/aa445b80a7792ae2b3f8b1d0b5dd97a773546a95)。
 
 ## 1. 产品及组件
@@ -91,4 +91,4 @@ PAP 的 `system.get_metrics` 使用 `synthetic:system`，只产生合成结果�
 - PAP [0485e6d](https://github.com/bruceblink/personal-agent-platform/commit/0485e6da3830409a7a0e79baa58f78b4417c425f)，核对时主线为 `2c5542e4bb801e5769cc8ff6898a3e1f905ed742`。
 - Ramag [f9012b3c](https://github.com/bruceblink/ramag-platform/commit/f9012b3c9496542b202d63bf885da733a81a2333)，核对时主线为 `0f292dbfea7d5154c83b2d2010428b48b24b376f`。
 
-J1 两边独立验收。PAP 继续 S4-B，Ramag 等待 0.11.0 正式发布验收和在途维护收口。各自记录受测提交、平台、命令、实际输入与结果、失败路径、回收证据及未验证项。联合状态以两边实际结果为准，任一侧缺少证据时 J1 保持未完成。
+J1 两边独立验收。PAP 继续 S4-B，Ramag 已完成 0.11.0 发布及在途维护收口，证据见[主线开发计划](01-development-plan.md#47-发布维护)。各自记录受测提交、平台、命令、实际输入与结果、失败路径、回收证据及未验证项。联合状态以两边实际结果为准，任一侧缺少证据时 J1 保持未完成。

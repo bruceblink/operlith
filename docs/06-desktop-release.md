@@ -269,7 +269,9 @@ Desktop Release 复用同一 CI 的安装包，读取标签提交中的 CHANGELO
 - 创建名为 `desktop-release` 的 Environment，建议配置 Required reviewers，并禁止管理员绕过。
 - 为 `v*` 建立 Tag Ruleset，限制谁可以创建、更新和删除发布标签。
 
-这些保护属于 GitHub 仓库配置，不能只靠工作流 YAML 完成。2026-12-13 核查 Ruleset 列表为空，Environment 的实际审批设置未取得可验证结果；在完成配置与核验前保持正式发布阻塞。
+这些保护由 GitHub 仓库设置生效。2026-12-13 已启用两条 `v*` 标签规则。
+规则 `29400031` 仅允许仓库管理员创建标签，规则 `29400026` 禁止更新和删除标签。
+本次发布经所有者同意沿用 `desktop-release` 环境的设置，该环境未配置审批人。
 
 ## 本地 Windows 构建
 

@@ -39,9 +39,9 @@
 
 ## 项目状态 / Project status
 
-本仓库 `bruceblink/ramag-platform` 是基于 [`tools-rs/ramag`](https://github.com/tools-rs/ramag) 演进的独立下游项目。当前代码保留数据库、Git、SSH、对象存储、容器管理、剪贴板、系统监控和其他既有工具；2026-10-24 起仅移除本机协作和 JSON Path 提取器。现有原生开发与运维工作台继续维护。2026-12-13 所有者确认联合发展方向：面向人类与 AI Agent 提供本地专业能力与受控执行，并计划作为 [Personal Agent Platform（PAP）](https://github.com/bruceblink/personal-agent-platform) 的可选桌面执行节点。联合架构已归档，J0–J7 按[主线开发计划](docs/01-development-plan.md)与 PAP 现有 Phase 对齐；双方已核对主线记录，J0 设计与计划验收已关闭；J1 仍等待 0.11.0 发布及在途维护收口。Headless Runtime、CLI/MCP、PAP Worker 与受控桌面操作尚未交付。详见[联合执行架构设计](docs/09-pap-desktop-worker-integration.md)。
+本仓库 `bruceblink/ramag-platform` 是基于 [`tools-rs/ramag`](https://github.com/tools-rs/ramag) 演进的独立下游项目。当前代码保留数据库、Git、SSH、对象存储、容器管理、剪贴板、系统监控和其他既有工具；2026-10-24 起仅移除本机协作和 JSON Path 提取器。现有原生开发与运维工作台继续维护。2026-12-13 所有者确认联合发展方向：面向人类与 AI Agent 提供本地专业能力与受控执行，并计划作为 [Personal Agent Platform（PAP）](https://github.com/bruceblink/personal-agent-platform) 的可选桌面执行节点。联合架构已归档，J0–J7 按[主线开发计划](docs/01-development-plan.md)与 PAP 现有 Phase 对齐；双方已核对主线记录，J0 设计与计划验收已关闭；0.11.0 已正式发布，在途维护已收口。J1 从系统摘要原型开始。Headless Runtime、CLI/MCP、PAP Worker 与受控桌面操作尚未交付。详见[联合执行架构设计](docs/09-pap-desktop-worker-integration.md)。
 
-This repository, `bruceblink/ramag-platform`, is an independent downstream project based on [`tools-rs/ramag`](https://github.com/tools-rs/ramag). It retains the existing native workspaces and GPUI client and removes only local collaboration and the standalone JSON Path extractor. The owner has approved a direction toward shared capabilities for humans and AI agents, with optional PAP Desktop Worker integration. The architecture is documented and J0–J7 are aligned with the development plan; Both projects verified their closure records on main and closed J0 design and plan acceptance. J1 remains gated by the 0.11.0 release and maintenance. Headless execution, CLI/MCP, Worker connectivity and controlled desktop automation are not shipped.
+This repository, `bruceblink/ramag-platform`, is an independent downstream project based on [`tools-rs/ramag`](https://github.com/tools-rs/ramag). It retains the existing native workspaces and GPUI client and removes only local collaboration and the standalone JSON Path extractor. The owner has approved a direction toward shared capabilities for humans and AI agents, with optional PAP Desktop Worker integration. The architecture is documented and J0–J7 are aligned with the development plan; Both projects verified their closure records on main and closed J0 design and plan acceptance. The 0.11.0 release and maintenance are complete. J1 starts with the system metrics prototype. Headless execution, CLI/MCP, Worker connectivity and controlled desktop automation are not shipped.
 
 | 可验证交付 | 当前状态 |
 |---|---|
@@ -103,14 +103,14 @@ Ramag 的价值来自 Rust/GPUI 原生工作区、远程连接、本地安全边
 | Windows x64 | `Ramag-*-windows-x64-setup.exe` | Windows 10 |
 | Linux x86_64 | `Ramag-*-linux-amd64.deb` / `Ramag-*-linux-x86_64.AppImage` | Ubuntu 24.04 或兼容发行版 |
 
-> 源码 workspace 版本为 `0.11.0`（版本准备提交，非已发布声明）。最近一次核查的正式版本为 [`v0.10.0`](https://github.com/bruceblink/ramag-platform/releases/tag/v0.10.0)，最新正式版本以 Releases 为准。Windows Authenticode、macOS Developer ID 签名与公证及 Linux 独立签名状态必须按具体发布证据核验；现有签名限制见[桌面端构建与发布](docs/06-desktop-release.md#签名与公证状态)。
+> 当前 workspace 版本为 `0.11.0`。最近一次核查的正式版本为 [`v0.11.0`](https://github.com/bruceblink/ramag-platform/releases/tag/v0.11.0)。各平台的签名情况见[发布说明](CHANGELOG.md#ramag-0110)。
 
 Git 功能需要系统已安装 `git`；SSH 管理、内嵌终端和数据库 SSH 隧道需要系统 OpenSSH。数据库、Git 仓库、SSH 凭据和剪贴板内容不会上传到 Ramag 服务。
 
 当前源码的正式构建会自动检测本项目的最新稳定 Release。可在“设置 → 关于”关闭自动检测，
 或手动检查、下载和取消。没有新版本时显示“当前已是最新版本”。
 下载完成并通过 SHA-256 校验后，可点击“安装安装包”继续安装；安装步骤由用户确认。
-`v0.10.0` 已包含原型驱动的工作台界面统一、跨平台 CI 修复和 macOS ARM64 发布收口。`0.11.0` 的待发布变更包括 Kafka 资源导航、消息与消费组上下文、指标和跨工具共享面板改进；详见 [CHANGELOG.md](CHANGELOG.md)。只有版本准备提交通过完整打包 CI 并核验正式 Release 后，才视为交付。
+`v0.11.0` 改进了 Kafka 资源导航、消息与消费组上下文、指标和跨工具共享面板。详见 [CHANGELOG.md](CHANGELOG.md)。
 当同平台旧安装包已缓存且 Release 提供更小的差分包时，客户端优先下载差分包并重建安装器；
 缺少旧包、补丁不可用或校验失败时改为完整包。具体条件见[更新检测与下载](docs/06-desktop-release.md#更新检测与下载)。
 
