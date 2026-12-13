@@ -586,3 +586,6 @@ fn kafka_diagnostic_refresh_is_scoped_to_cluster_information(cx: &mut TestAppCon
         });
     });
 }
+
+#[path = "visual_broker_metrics_feedback_tests.rs"]
+mod broker_feedback;
