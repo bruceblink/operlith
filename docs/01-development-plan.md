@@ -155,6 +155,11 @@ host 为 `x86_64-pc-windows-msvc`，得到以下本地结果。Cargo 使用离�
 
 ## 4. 当前执行队列
 
+2026-12-13 增量：PR #51 的确切合并 main `74489218dcef5b4fc15c976b038f3195f13226f0` [四项主线 CI](https://github.com/bruceblink/ramag-platform/actions/runs/49092946898) 全部成功。PR #52 四项 PR CI（49093611046）全部通过，Linux 独立进程边界集成测试两项、181 项原库测试通过，已 Rebase 合并至 `580c46f2625290e9db94ab46413c0297d99a9c66`；受测候选 `27fe56ae0d45b4330305eabf211d955c1e9598c1` 与合并树完全相同。独立工作树的本地夹具组合已无损移到此 main 基线，#52 主线后置 CI 仍待确认。
+
+J1-A 受控独立执行夹具候选：`LocalSummarySession::admit_isolated_fixture` 在原准入、共享单并发和短期授权下产生不透明、单次使用的 in-process permit；持有采样槽位，执行中检查授权/撤销/取消/期限。可信夹具拥有固定 self-exec 子进程，确认回收后才完成 permit；严格解析有界摘要结果，拒绝额外/重复/缺失字段、数组、错误可用性和越界值；放弃未完成 permit 会永久禁用该会话。Sprite Linux 184 项库测试、3 项集成测试及 8 个实际探针场景通过（含在途撤销/直接回收）；格式、源码/日志规范及严格 Clippy 通过。这仅是可信本地 fixture 的接口，不是可独立验证的回收证明或生产 Agent 权限，仍须证明安装身份、整树回收和实际生产安全/审计，未关闭 J1-A。
+
+
 2026-12-13 增量：PR #51 已验收合并，候选 `e3fb113849da3b3a380702bc7f27f19ae20b4421` 的 [CI 49091790822](https://github.com/bruceblink/ramag-platform/actions/runs/49091790822) 四作业通过，Linux 181 项测试通过；合并 main `74489218dcef5b4fc15c976b038f3195f13226f0` 文件树与候选完全相同，[主线 CI](https://github.com/bruceblink/ramag-platform/actions/runs/49092946898) 尚待最终回读。系统调用对照、合成回收证据见 PR #51 [范围核查](https://github.com/bruceblink/ramag-platform/pull/51#issuecomment-7669664292) 与[回收实验](https://github.com/bruceblink/ramag-platform/pull/51#issuecomment-7669681302)。不把同步准入认作硬取消。
 
 本轮 J1-A 独立子进程探针候选：仅固定 self-exec 模式，父进程独占 Child、非阻塞有界 stdout、拒绝 stderr，须成功退出和两流 EOF 才发布，取消/截止/超量/失败关闭管道、尝试终止并实际 wait；未回收显式失败，不声称完成。实际 Linux probe 七场景通过，新增两项 Linux 集成测试与原 181 项系统监控测试通过；fmt、源码/日志规范、严格 Clippy 通过。生产 worker 的可信身份/装配、授权到子进程的绑定、整树回收、不可中断 I/O 及其他平台未验收。不开放真实 Agent，不关闭 J1-A 或启动 J1-B。见[集成设计](09-pap-desktop-worker-integration.md#61-j1-独立验收方法)。

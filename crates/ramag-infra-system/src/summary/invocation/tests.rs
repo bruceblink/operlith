@@ -301,3 +301,60 @@ fn concurrent_inflight_grant_revocation_is_fail_closed() -> Result<(), Invocatio
         Ok(())
     })
 }
+
+#[test]
+fn isolated_permit_shares_slot_rechecks_and_validates_before_publication()
+-> Result<(), InvocationError> {
+    let (session, grant) = granted()?;
+    let cancel = Cancellation::default();
+    let permit = session.admit_isolated_fixture(&grant, VALID, &cancel)?;
+    assert!(matches!(
+        session.invoke(&grant, VALID, &cancel),
+        Err(InvocationError::Busy)
+    ));
+    assert!(matches!(
+        session.admit_isolated_fixture(&grant, VALID, &cancel),
+        Err(InvocationError::Busy)
+    ));
+    let bad = br#"{"captured_unix_ms":1,"cpu_percent":{"availability":"Available","value":1000},"memory_bytes":{"availability":"Unavailable","value":null}}"#;
+    assert_eq!(
+        permit.finish_reaped(bad),
+        Err(InvocationError::InvalidWorkerResult)
+    );
+    let next = session.admit_isolated_fixture(&grant, VALID, &cancel)?;
+    let bytes = br#"{"captured_unix_ms":1,"cpu_percent":{"availability":"Available","value":25},"memory_bytes":{"availability":"Unavailable","value":null}}"#;
+    assert!(next.finish_reaped(bytes).is_ok());
+    let pending = session.admit_isolated_fixture(&grant, VALID, &cancel)?;
+    cancel.cancel();
+    assert_eq!(
+        pending.checkpoint(),
+        Err(InvocationError::CancelledInFlight)
+    );
+    assert_eq!(
+        pending.finish_reaped(bytes),
+        Err(InvocationError::CancelledAfterReturn)
+    );
+    Ok(())
+}
+
+#[test]
+fn abandoned_isolated_permit_disables_session_even_after_grant_replacement()
+-> Result<(), InvocationError> {
+    let (mut session, grant) = granted()?;
+    let cancel = Cancellation::default();
+    let permit = session.admit_isolated_fixture(&grant, VALID, &cancel)?;
+    drop(permit);
+    assert!(matches!(
+        session.invoke(&grant, VALID, &cancel),
+        Err(InvocationError::StateUnavailable)
+    ));
+    assert!(matches!(
+        session.admit_isolated_fixture(&grant, VALID, &cancel),
+        Err(InvocationError::StateUnavailable)
+    ));
+    assert!(matches!(
+        session.issue_local_grant(Duration::from_secs(5)),
+        Err(InvocationError::StateUnavailable)
+    ));
+    Ok(())
+}

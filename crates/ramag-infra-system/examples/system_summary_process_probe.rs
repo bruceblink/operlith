@@ -8,7 +8,10 @@ mod owner;
 #[cfg(target_os = "linux")]
 mod linux {
     use super::owner::{Outcome, Owner, StopReason};
-    use ramag_infra_system::summary::{LinuxSummarySampler, invocation::MAX_RESULT_BYTES};
+    use ramag_infra_system::summary::{
+        LinuxSummarySampler,
+        invocation::{Cancellation, InvocationError, LocalSummarySession, MAX_RESULT_BYTES},
+    };
     use std::{
         error::Error,
         io::{self, Write},
@@ -42,7 +45,18 @@ mod linux {
 
     // The trusted local probe alone selects a closed set of fixed modes.
     fn spawn(mode: Mode) -> io::Result<Owner> {
-        let child = Command::new(std::env::current_exe()?)
+        // Fixed Linux self-exec, not a path taken from a request. The
+        // fixture assumes a trusted, unchanged procfs mount.
+        use rustix::fs::{Mode, OFlags, PROC_SUPER_MAGIC, fstatfs, open};
+        let proc = open(
+            "/proc",
+            OFlags::PATH | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+            Mode::empty(),
+        )?;
+        if fstatfs(&proc)?.f_type != PROC_SUPER_MAGIC {
+            return Err(io::Error::other("fixture procfs identity rejected"));
+        }
+        let child = Command::new("/proc/self/exe")
             .arg(mode.arg())
             .env_clear()
             .stdin(Stdio::null())
@@ -77,33 +91,84 @@ mod linux {
         Ok(())
     }
 
+    const REQUEST: &[u8] = br#"{"capability":"ramag.system.get_metrics","version":1,"resource":"local:system-summary","resource_generation":1,"params":{}}"#;
+
+    fn policy_stop(result: Result<(), InvocationError>) -> Option<StopReason> {
+        match result {
+            Ok(()) => None,
+            Err(InvocationError::CancelledInFlight) => Some(StopReason::Cancelled),
+            Err(InvocationError::DeadlineInFlight) => Some(StopReason::Deadline),
+            Err(_) => Some(StopReason::Authorization),
+        }
+    }
+
     fn completed_sample() -> Result<(), Box<dyn Error>> {
-        let cancel = AtomicBool::new(false);
-        let deadline = Instant::now() + Duration::from_secs(5);
+        let mut session = LocalSummarySession::new(std::num::NonZeroU64::MIN);
+        let grant = session
+            .issue_local_grant(Duration::from_secs(10))
+            .map_err(|e| format!("grant: {e:?}"))?;
+        let cancellation = Cancellation::default();
+        let permit = session
+            .admit_isolated_fixture(&grant, REQUEST, &cancellation)
+            .map_err(|e| format!("admission: {e:?}"))?;
+        permit
+            .checkpoint()
+            .map_err(|e| format!("before spawn: {e:?}"))?;
         let mut owner = spawn(Mode::Sample)?;
-        let Outcome::Completed(bytes) = owner.run(deadline, &cancel) else {
-            return Err("sample did not complete with successful direct-child reap".into());
+        let bytes = match owner.run_guarded(|| policy_stop(permit.checkpoint())) {
+            Outcome::Completed(bytes) if owner.reaped() => permit
+                .finish_reaped(&bytes)
+                .map_err(|e| format!("publication: {e:?}"))?,
+            Outcome::Stopped(reason) if owner.reaped() => {
+                permit.discard_reaped();
+                return Err(format!("sample stopped: {reason:?}").into());
+            }
+            _ => return Err("sample not confirmed reaped".into()),
         };
-        assert!(owner.reaped());
         let value: serde_json::Value = serde_json::from_slice(&bytes)?;
-        let valid = value.as_object().is_some_and(|obj| obj.len() == 3)
-            && value["captured_unix_ms"].as_u64().is_some()
-            && value["cpu_percent"]["availability"] == "Available"
-            && value["cpu_percent"]["value"]
-                .as_f64()
-                .is_some_and(|n| (0.0..=100.0).contains(&n))
-            && value["memory_bytes"]["availability"] == "Available"
-            && value["memory_bytes"]["value"]["used"]
-                .as_u64()
-                .zip(value["memory_bytes"]["value"]["total"].as_u64())
-                .is_some_and(|(used, total)| total > 0 && used <= total);
+        let valid = value["cpu_percent"]["availability"] == "Available"
+            && value["memory_bytes"]["availability"] == "Available";
         if !valid {
-            return Err("invalid fixed sample".into());
+            return Err("fixed sample unavailable".into());
         }
         println!(
-            "PROCESS_PROBE_SAMPLE_PASS bytes={} reaped=true",
+            "PROCESS_PROBE_SAMPLE_PASS bytes={} reaped=true authorized=true",
             bytes.len()
         );
+        Ok(())
+    }
+
+    fn authorized_revocation() -> Result<(), Box<dyn Error>> {
+        let mut session = LocalSummarySession::new(std::num::NonZeroU64::MIN);
+        let grant = session
+            .issue_local_grant(Duration::from_secs(10))
+            .map_err(|e| format!("grant: {e:?}"))?;
+        let cancellation = Cancellation::default();
+        let permit = session
+            .admit_isolated_fixture(&grant, REQUEST, &cancellation)
+            .map_err(|e| format!("admission: {e:?}"))?;
+        permit
+            .checkpoint()
+            .map_err(|e| format!("before spawn: {e:?}"))?;
+        let mut owner = spawn(Mode::Stall)?;
+        let result = std::thread::scope(|scope| {
+            scope.spawn(|| {
+                std::thread::sleep(Duration::from_millis(60));
+                session.revoke()
+            });
+            owner.run_guarded(|| policy_stop(permit.checkpoint()))
+        });
+        if !matches!(result, Outcome::Stopped(StopReason::Authorization)) || !owner.reaped() {
+            return Err("revoked child not confirmed reaped".into());
+        }
+        permit.discard_reaped();
+        if !matches!(
+            session.admit_isolated_fixture(&grant, REQUEST, &cancellation),
+            Err(InvocationError::Denied)
+        ) {
+            return Err("revoked grant accepted again".into());
+        }
+        println!("PROCESS_PROBE_REVOCATION_PASS reaped=true later_admission_denied=true");
         Ok(())
     }
 
@@ -182,7 +247,8 @@ mod linux {
                     StopReason::Deadline,
                 )?;
                 cancelled()?;
-                println!("PROCESS_PROBE_PASS cases=7 direct_child_only=true");
+                authorized_revocation()?;
+                println!("PROCESS_PROBE_PASS cases=8 direct_child_only=true");
                 Ok(())
             }
             _ => Err("unexpected probe arguments".into()),

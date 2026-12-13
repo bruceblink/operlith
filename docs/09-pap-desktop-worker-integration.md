@@ -102,6 +102,16 @@ PR #51 已合并，四项 PR CI 成功，受测候选与 main `74489218dcef5b4fc
 
 Sprite Linux stable 1.100.1：Rustfmt、源码/日志规范、严格 Clippy、原 crate 181 项测试通过；新增 `cargo test --locked -p ramag-infra-system --test system_summary_process_boundary -- --test-threads=1` 两项集成测试通过（固定 /usr/bin/python3 合成夹具）。实际 `cargo build --locked -p ramag-infra-system --example system_summary_process_probe` 后在空环境和私有 HOME 中执行七场景，真实采样结果 181 字节；精确 65536 字节成功、加一拒绝、stderr/非零退出/超时/取消均确认直接 child 回收。新增集成测试进入既有 Linux Workspace CI，无工作流变更；临时 HOME 无文件，临时目录清理。未将独立探针注册到 LocalSummarySession 或 Agent；下一步固定安装身份、授权/资源预算贯穿执行和发布、终止与未回收状态管理及整树/系统调用回归。不关闭 J1-A；回滚限新增示例、测试和记录。
 
+#### J1-A 受控本地独立执行夹具（2026-12-13）
+
+#51 合并 main `74489218dcef5b4fc15c976b038f3195f13226f0` 的 [主线 CI 49092946898](https://github.com/bruceblink/ramag-platform/actions/runs/49092946898) 四项通过。#52 的 [PR CI 49093611046](https://github.com/bruceblink/ramag-platform/actions/runs/49093611046) 四项通过，Linux 181 项库测试及两项独立进程边界测试实际通过；已合并到 main `580c46f2625290e9db94ab46413c0297d99a9c66`，合并树与受测候选一致，独立工作树基线已无损同步。#52 主线后置 CI 尚待确认。
+
+新增 `IsolatedFixturePermit`：使用原 LocalSummarySession 授权对象、严格请求解析、资源代次、单调时钟和共享采样互斥槽（与同步调用互斥），无新队列、远程连接或任意命令。固定可信夹具可进行执行中 checkpoint，授权过期/撤销、取消、截止或其他策略错误使父端停止并等待实际子进程回收。可信 fixture 只有在确认固定 child 成功退出和双流 EOF/回收后才调用 finish_reaped；失败回收已确认或未创建 child 则 discard_reaped。未完成 permit 被丢弃时永久禁用会话，禁止重新发授权或调用；独立结果不污染同步 CPU 基线。方法是可信本地调用者声明，不能由远端 Agent 使用，不构成不可伪造 OS 回收证明；丢弃 permit 不会停止操作系统资源，生产异常父退出/未回收 owner 持久保留仍待实现。
+
+严格响应解码以 64 KiB 原始字节上限开始，JSON 各层强制对象，拒绝重复、未知、缺失字段和数组；可用性只能为固定四状态，Available 必须有数值、其余必须显式 null，CPU 有限 0–100%，内存 total 正数且 used<=total，采集时间为非零 u64。验证后按既有有界 encoder 重新序列化，前后再做授权检查；不返回错误原文或原始未知字段。时间仅结构有效，未证明实际新鲜度。Linux probe 使用固定 /proc/self/exe 和已核对 procfs 类型、自有闭集参数、空继承环境，不从请求取路径；假设可信且不变的 procfs，不证明原子安装身份或系统级隔离。
+
+Sprite Linux stable 1.100.1：Rustfmt、源码尺寸/日志规范、严格 Clippy、`cargo test --locked -p ramag-infra-system --lib -- --test-threads=1`（184 项通过），`cargo test --locked -p ramag-infra-system --test system_summary_process_boundary -- --test-threads=1`（3 项通过）。固定独立 probe 在空环境和私有临时 HOME 中运行 8 个场景，真实授权摘要 181 字节、精确 65536 字节、加一拒绝、stderr/非零退出/截止/取消/在途授权撤销；观察到直接 child 回收，撤销后再准入拒绝。新增结果非法形状、数值、状态和字节边界；会话互斥、迟到结果拒绝、丢弃 permit 禁用及实际在途撤销的回归。未证明其他平台采样、真实 Worker/Agent、不可中断内核 I/O 的硬截止、整树回收、生产可信安装、后置 syscall 追踪或审计，J1-A 保持开放，不启动 J1-B。
+
 ## 7. 计划变更与冲突控制
 
 唯一实施队列仍为 01-development-plan.md；已同步 Capability First 主线及授权协议例外，保留历史、在途维护、0.11.0 发布门禁、独立进程/存储/凭据和发布。原候选先归档、不提前执行的历史决策见合并 PR #45。完成的 J0 移出当前队列，证据保留在本节和基线说明。

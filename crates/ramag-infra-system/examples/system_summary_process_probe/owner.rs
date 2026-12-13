@@ -20,6 +20,7 @@ const CHUNK: usize = 4096;
 pub(super) enum StopReason {
     Deadline,
     Cancelled,
+    Authorization,
     OutputLimit,
     Stderr,
     Io,
@@ -69,6 +70,13 @@ impl Owner {
     }
 
     pub(super) fn run(&mut self, deadline: Instant, cancel: &AtomicBool) -> Outcome {
+        self.run_guarded(|| interrupted(deadline, cancel))
+    }
+
+    pub(super) fn run_guarded(
+        &mut self,
+        mut checkpoint: impl FnMut() -> Option<StopReason>,
+    ) -> Outcome {
         if self.used {
             return self.stop(StopReason::Io);
         }
@@ -87,7 +95,7 @@ impl Owner {
         }
         let mut bytes = Vec::with_capacity(MAX_RESULT_BYTES);
         loop {
-            if let Some(reason) = interrupted(deadline, cancel) {
+            if let Some(reason) = checkpoint() {
                 return self.stop(reason);
             }
             if self.observe().is_err() {
@@ -105,7 +113,7 @@ impl Owner {
             // Completion requires both stream EOFs and an actual successful wait.
             // Cancellation and deadline win before publication.
             if self.status.is_some() && self.stdout.is_none() && self.stderr.is_none() {
-                return match interrupted(deadline, cancel) {
+                return match checkpoint() {
                     Some(reason) => self.stop(reason),
                     None => Outcome::Completed(bytes),
                 };

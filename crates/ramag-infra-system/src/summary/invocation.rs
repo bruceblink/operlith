@@ -25,6 +25,8 @@ pub const MAX_RESULT_BYTES: usize = 64 * 1024;
 pub const MAX_INVOCATION_TIME: Duration = Duration::from_secs(5);
 const MAX_GRANT_TIME: Duration = Duration::from_secs(60);
 
+mod worker_result;
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum InvocationError {
     InvalidGrantLifetime,
@@ -37,6 +39,9 @@ pub enum InvocationError {
     CancelledAfterReturn,
     DeadlineBeforeStart,
     DeadlineAfterReturn,
+    CancelledInFlight,
+    DeadlineInFlight,
+    InvalidWorkerResult,
     OutputLimit,
     SerializationFailed,
     StateUnavailable,
@@ -125,6 +130,7 @@ fn parse_request(bytes: &[u8], generation: NonZeroU64) -> Result<(), InvocationE
 #[derive(Clone, Copy)]
 enum Checkpoint {
     Before,
+    InFlight,
     After,
 }
 
@@ -142,6 +148,7 @@ pub struct LocalSummarySession {
     generation: NonZeroU64,
     lease: Mutex<Option<Lease>>,
     sampler: Mutex<LinuxSummarySampler>,
+    disabled: AtomicBool,
 }
 
 impl LocalSummarySession {
@@ -150,12 +157,16 @@ impl LocalSummarySession {
             generation,
             lease: Mutex::new(None),
             sampler: Mutex::new(LinuxSummarySampler::default()),
+            disabled: AtomicBool::new(false),
         }
     }
 
     /// Trusted local setup only. The candidate TTL is bounded to 60 seconds.
     /// Neither this method nor revocation is exposed through the request parser.
     pub fn issue_local_grant(&mut self, ttl: Duration) -> Result<LocalGrant, InvocationError> {
+        if self.disabled.load(Ordering::Acquire) {
+            return Err(InvocationError::StateUnavailable);
+        }
         if ttl.is_zero() || ttl > MAX_GRANT_TIME {
             return Err(InvocationError::InvalidGrantLifetime);
         }
@@ -200,6 +211,45 @@ impl LocalSummarySession {
         })
     }
 
+    /// Admit a single isolated invocation for a trusted local test fixture.
+    /// The fixture must own the fixed child and observe its actual reap.
+    /// No executable path, raw command, process identity or external authority
+    /// is accepted here. This is not a production worker interface.
+    pub fn admit_isolated_fixture<'a>(
+        &'a self,
+        grant: &'a LocalGrant,
+        request: &[u8],
+        cancellation: &'a Cancellation,
+    ) -> Result<IsolatedFixturePermit<'a>, InvocationError> {
+        let deadline = Instant::now()
+            .checked_add(MAX_INVOCATION_TIME)
+            .ok_or(InvocationError::DeadlineBeforeStart)?;
+        parse_request(request, self.generation)?;
+        self.check(
+            grant,
+            cancellation,
+            deadline,
+            &Instant::now,
+            Checkpoint::Before,
+        )?;
+        let sampler = lock_available(&self.sampler)?;
+        self.check(
+            grant,
+            cancellation,
+            deadline,
+            &Instant::now,
+            Checkpoint::Before,
+        )?;
+        Ok(IsolatedFixturePermit {
+            session: self,
+            grant,
+            cancellation,
+            deadline,
+            sampler,
+            finalized: false,
+        })
+    }
+
     fn check(
         &self,
         grant: &LocalGrant,
@@ -208,6 +258,9 @@ impl LocalSummarySession {
         clock: &impl Fn() -> Instant,
         phase: Checkpoint,
     ) -> Result<(), InvocationError> {
+        if self.disabled.load(Ordering::Acquire) {
+            return Err(InvocationError::StateUnavailable);
+        }
         // The policy lock is held only for this check, never across source I/O.
         let state = lock_available(&self.lease)?;
         let now = clock();
@@ -221,12 +274,14 @@ impl LocalSummarySession {
         if cancellation.requested() {
             return Err(match phase {
                 Checkpoint::Before => InvocationError::CancelledBeforeStart,
+                Checkpoint::InFlight => InvocationError::CancelledInFlight,
                 Checkpoint::After => InvocationError::CancelledAfterReturn,
             });
         }
         if now >= deadline {
             return Err(match phase {
                 Checkpoint::Before => InvocationError::DeadlineBeforeStart,
+                Checkpoint::InFlight => InvocationError::DeadlineInFlight,
                 Checkpoint::After => InvocationError::DeadlineAfterReturn,
             });
         }
@@ -264,6 +319,74 @@ impl LocalSummarySession {
             *sampler = LinuxSummarySampler::default();
         }
         result
+    }
+}
+
+/// Holds the same exclusive slot as the synchronous path. The trusted
+/// fixture must retain its process owner and finalize only after actual
+/// reaping (or proof that no child was created). Abandonment permanently
+/// disables this session; it does not claim to stop or reclaim a process.
+/// No code should expose this trusted in-process bridge to untrusted callers.
+#[must_use = "retain the slot until direct-child reclamation is confirmed"]
+pub struct IsolatedFixturePermit<'a> {
+    session: &'a LocalSummarySession,
+    grant: &'a LocalGrant,
+    cancellation: &'a Cancellation,
+    deadline: Instant,
+    sampler: MutexGuard<'a, LinuxSummarySampler>,
+    finalized: bool,
+}
+
+impl IsolatedFixturePermit<'_> {
+    /// Check before spawning, during the poll loop and before accepting data.
+    pub fn checkpoint(&self) -> Result<(), InvocationError> {
+        self.session.check(
+            self.grant,
+            self.cancellation,
+            self.deadline,
+            &Instant::now,
+            Checkpoint::InFlight,
+        )
+    }
+
+    /// Trusted fixture assertion only: the fixed child exited successfully,
+    /// both streams reached EOF, and wait observed actual direct-child reap.
+    /// Revalidate the entire result before bounded serialization and publish.
+    pub fn finish_reaped(mut self, bytes: &[u8]) -> Result<Vec<u8>, InvocationError> {
+        self.finalized = true;
+        self.session.check(
+            self.grant,
+            self.cancellation,
+            self.deadline,
+            &Instant::now,
+            Checkpoint::After,
+        )?;
+        let summary = worker_result::decode(bytes)?;
+        let encoded = encode(&summary)?;
+        self.session.check(
+            self.grant,
+            self.cancellation,
+            self.deadline,
+            &Instant::now,
+            Checkpoint::After,
+        )?;
+        Ok(encoded)
+    }
+
+    /// Trusted fixture assertion only: no child was created, or its actual
+    /// direct-child reap has been observed. No output is returned.
+    pub fn discard_reaped(mut self) {
+        self.finalized = true;
+    }
+}
+
+impl Drop for IsolatedFixturePermit<'_> {
+    fn drop(&mut self) {
+        // Independent fixtures never seed the in-process CPU baseline.
+        *self.sampler = LinuxSummarySampler::default();
+        if !self.finalized {
+            self.session.disabled.store(true, Ordering::Release);
+        }
     }
 }
 
