@@ -1,6 +1,7 @@
 //! Internal owner for a trusted local fixed fixture child. No spawn interface.
 //! This does not prove process tree reclamation, kernel I/O interruption,
 //! or the trusted identity of an installed worker.
+use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::fs::{OFlags, fcntl_getfl, fcntl_setfl};
 use rustix::io::{Errno, FdFlags, fcntl_getfd};
 use rustix::process::{
@@ -33,6 +34,7 @@ pub(super) enum Outcome {
     Completed(Vec<u8>),
     Stopped(StopReason),
     Unreclaimed(StopReason),
+    ScopeUnconfirmed(StopReason),
 }
 
 /// Retains the sole direct Child owner and both read pipes. No reader
@@ -46,6 +48,10 @@ pub(super) struct Owner {
     stderr: Option<ChildStderr>,
     successful_exit: Option<bool>,
     used: bool,
+    stop_deadline: Option<Instant>,
+    stop_sent: bool,
+    pipes_verifiable: bool,
+    pipes_discarded: bool,
 }
 
 impl Owner {
@@ -53,6 +59,7 @@ impl Owner {
         let stdout = child.stdout.take();
         let stderr = child.stderr.take();
         let has_stdin = child.stdin.take().is_some();
+        let pipes_verifiable = stdout.is_some() && stderr.is_some();
         // Exclusive direct-child ownership is a trusted host precondition.
         // A successful initial try_wait is already consumed exit evidence.
         let (successful_exit, pidfd) = match child.try_wait() {
@@ -67,6 +74,10 @@ impl Owner {
             stderr,
             successful_exit,
             used: has_stdin,
+            stop_deadline: None,
+            stop_sent: false,
+            pipes_verifiable,
+            pipes_discarded: false,
         }
     }
 
@@ -146,35 +157,62 @@ impl Owner {
         }
     }
 
-    fn stop(&mut self, reason: StopReason) -> Outcome {
-        // Close pipes first. Do not expose partial stdout or stderr.
+    /// Observe late direct-child reap only. Never recreate identity, renew
+    /// the stop budget, or signal a new PID. A positive observation does
+    /// not prove that any descendants or transferred FDs have gone away.
+    pub(super) fn poll_retained_reap(&mut self) -> bool {
+        self.observe().is_ok() && self.reaped()
+    }
+
+    fn discard_streams(&mut self) {
         self.stdout = None;
         self.stderr = None;
+        self.pipes_discarded = true;
+    }
+
+    fn stop(&mut self, reason: StopReason) -> Outcome {
+        // One absolute cleanup budget, even if Drop runs after a failed stop.
+        // Never renew the budget or publish any partial output.
+        let end = *self
+            .stop_deadline
+            .get_or_insert_with(|| Instant::now() + REAP_WAIT);
         if self.observe().is_err() {
+            self.discard_streams();
             return Outcome::Unreclaimed(reason);
         }
-        if self.successful_exit.is_none() {
-            // Only the verified retained pidfd may receive the fixed signal.
-            // A kill request is not evidence of actual exit/reap.
+        if !self.reaped() && !self.stop_sent && Instant::now() < end {
             let Some(pidfd) = self.pidfd.as_ref() else {
+                self.discard_streams();
                 return Outcome::Unreclaimed(reason);
             };
+            self.stop_sent = true;
+            // A signal attempt (including ESRCH) is never reap evidence.
             let _ = pidfd_send_signal(pidfd, Signal::KILL);
-            let end = Instant::now() + REAP_WAIT;
-            loop {
-                if self.observe().is_err() {
-                    return Outcome::Unreclaimed(reason);
-                }
-                if self.successful_exit.is_some() {
-                    break;
-                }
-                if Instant::now() >= end {
-                    return Outcome::Unreclaimed(reason);
-                }
-                std::thread::sleep(POLL_INTERVAL);
+        }
+        while !self.reaped() {
+            if Instant::now() >= end || self.observe().is_err() {
+                self.discard_streams();
+                return Outcome::Unreclaimed(reason);
+            }
+            if !self.reaped() {
+                std::thread::sleep(
+                    POLL_INTERVAL.min(end.saturating_duration_since(Instant::now())),
+                );
             }
         }
-        Outcome::Stopped(reason)
+        // The direct child may have transferred its write ends. Poll HUP
+        // without reading any more payload, then close the retained reads.
+        // If we lost the pipes previously, closure cannot be established.
+        let closed = self.pipes_verifiable
+            && !self.pipes_discarded
+            && writer_closed(self.stdout.as_ref())
+            && writer_closed(self.stderr.as_ref());
+        self.discard_streams();
+        if closed {
+            Outcome::Stopped(reason)
+        } else {
+            Outcome::ScopeUnconfirmed(reason)
+        }
     }
 }
 
@@ -203,6 +241,24 @@ fn verified_pidfd(child: &Child) -> io::Result<OwnedFd> {
         WaitIdOptions::EXITED | WaitIdOptions::NOHANG | WaitIdOptions::NOWAIT,
     )?;
     Ok(fd)
+}
+
+// None means EOF was actually observed, provided pipes_verifiable is true
+// and the caller has not previously discarded them.
+fn writer_closed(fd: Option<&impl AsFd>) -> bool {
+    let Some(fd) = fd else {
+        return true;
+    };
+    let mut fds = [PollFd::new(fd, PollFlags::IN)];
+    let timeout = Timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    if poll(&mut fds, Some(&timeout)).is_err() {
+        return false;
+    }
+    let events = fds[0].revents();
+    events.contains(PollFlags::HUP) && !events.intersects(PollFlags::ERR | PollFlags::NVAL)
 }
 
 fn nonblocking(fd: &impl AsFd) -> io::Result<()> {
@@ -259,6 +315,159 @@ mod tests {
     };
 
     #[test]
+    fn reaped_child_with_other_pipe_writer_disables_session()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use crate::summary::invocation::RetainedChildReap;
+        use rustix::fs::{Mode, open};
+        let mut session = LocalSummarySession::new(NonZeroU64::MIN);
+        let grant = session
+            .issue_local_grant(Duration::from_secs(10))
+            .map_err(|e| format!("grant: {e:?}"))?;
+        let cancel = Cancellation::default();
+        let request = br#"{"capability":"ramag.system.get_metrics","version":1,"resource":"local:system-summary","resource_generation":1,"params":{}}"#;
+        let mut permit = session
+            .admit_isolated_fixture(&grant, request, &cancel)
+            .map_err(|e| format!("admission: {e:?}"))?;
+        let child = Command::new("/usr/bin/python3")
+            .args(["-I", "-S", "-c", "import time; time.sleep(1)"])
+            .env_clear()
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()?;
+        let mut owner = Owner::new(child);
+        // Simulate a write end held outside the direct child, using a
+        // fixed trusted fixture and a parent-owned handle. No descendants
+        // are launched and no orphan is left behind.
+        let extra = open(
+            format!("/proc/{}/fd/1", owner._child.id()),
+            OFlags::WRONLY | OFlags::NONBLOCK | OFlags::CLOEXEC,
+            Mode::empty(),
+        );
+        if extra.is_err() {
+            // Preserve ownership and clean up if fixture setup failed.
+            let _ = owner.stop(StopReason::Io);
+        }
+        let extra = extra?;
+        // Prove natural direct-child reap before exercising the still-open
+        // writer. Reaping alone must not permit successful publication.
+        let end = Instant::now() + Duration::from_secs(3);
+        while !owner.poll_retained_reap() {
+            if Instant::now() >= end {
+                let _ = owner.stop(StopReason::Io);
+                return Err("fixture did not exit naturally".into());
+            }
+            std::thread::sleep(POLL_INTERVAL);
+        }
+        assert_eq!(owner.successful_exit, Some(true));
+        permit.deadline = Instant::now() + Duration::from_millis(50);
+        let outcome = permit.run_owned_child(owner);
+        assert_eq!(outcome, Err(InvocationError::ChildScopeUnconfirmed));
+        assert_eq!(
+            session.poll_retained_child_reap(),
+            Ok(RetainedChildReap::Reaped)
+        );
+        // Even release of the simulated extra writer cannot reopen admission.
+        drop(extra);
+        assert_eq!(
+            session.poll_retained_child_reap(),
+            Ok(RetainedChildReap::NoRetainedOwner)
+        );
+        assert!(matches!(
+            session.issue_local_grant(Duration::from_secs(1)),
+            Err(InvocationError::StateUnavailable)
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn missing_output_pipe_cannot_be_treated_as_observed_eof()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use crate::summary::invocation::RetainedChildReap;
+        // Exercise each missing pipe independently. Child::stdout/stderr
+        // being None at transfer is not evidence that EOF was observed.
+        for missing_stdout in [true, false] {
+            let mut session = LocalSummarySession::new(NonZeroU64::MIN);
+            let grant = session
+                .issue_local_grant(Duration::from_secs(10))
+                .map_err(|e| format!("grant: {e:?}"))?;
+            let cancel = Cancellation::default();
+            let request = br#"{"capability":"ramag.system.get_metrics","version":1,"resource":"local:system-summary","resource_generation":1,"params":{}}"#;
+            let permit = session
+                .admit_isolated_fixture(&grant, request, &cancel)
+                .map_err(|e| format!("admission: {e:?}"))?;
+            let child = Command::new("/usr/bin/python3")
+                .args(["-I", "-S", "-c", "pass"])
+                .env_clear()
+                .stdin(Stdio::null())
+                .stdout(if missing_stdout {
+                    Stdio::null()
+                } else {
+                    Stdio::piped()
+                })
+                .stderr(if missing_stdout {
+                    Stdio::piped()
+                } else {
+                    Stdio::null()
+                })
+                .spawn()?;
+            assert_eq!(
+                permit.run_child(child),
+                Err(InvocationError::ChildScopeUnconfirmed)
+            );
+            assert_eq!(
+                session.poll_retained_child_reap(),
+                Ok(RetainedChildReap::Reaped)
+            );
+            assert_eq!(
+                session.poll_retained_child_reap(),
+                Ok(RetainedChildReap::NoRetainedOwner)
+            );
+            assert!(matches!(
+                session.issue_local_grant(Duration::from_secs(1)),
+                Err(InvocationError::StateUnavailable)
+            ));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn expired_cleanup_budget_is_not_renewed_or_resignalled()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let child = Command::new("/usr/bin/python3")
+            .args(["-I", "-S", "-c", "import time; time.sleep(3)"])
+            .env_clear()
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()?;
+        let mut owner = Owner::new(child);
+        let fd = owner
+            .pidfd
+            .as_ref()
+            .ok_or_else(|| io::Error::other("fixture has no pidfd"))?;
+        let observer = rustix::io::dup(fd)?;
+        let deadline = Instant::now();
+        owner.stop_deadline = Some(deadline);
+        let first = owner.stop(StopReason::Io);
+        let second = owner.stop(StopReason::Io);
+        let unchanged = owner.stop_deadline == Some(deadline) && !owner.stop_sent;
+        // Fixed test-only cleanup via retained descriptor, never PID fallback.
+        pidfd_send_signal(&observer, Signal::KILL)?;
+        let end = Instant::now() + REAP_WAIT;
+        while !owner.poll_retained_reap() {
+            if Instant::now() >= end {
+                return Err("test child not reclaimed".into());
+            }
+            std::thread::sleep(POLL_INTERVAL);
+        }
+        assert!(matches!(first, Outcome::Unreclaimed(StopReason::Io)));
+        assert!(matches!(second, Outcome::Unreclaimed(StopReason::Io)));
+        assert!(unchanged);
+        Ok(())
+    }
+
+    #[test]
     fn missing_pidfd_retains_owner_and_disables_session() -> Result<(), Box<dyn std::error::Error>>
     {
         let mut session = LocalSummarySession::new(NonZeroU64::MIN);
@@ -285,6 +494,10 @@ mod tests {
             .take()
             .ok_or_else(|| io::Error::other("fixture has no pidfd"))?;
         let observed = permit.run_owned_child(owner);
+        assert_eq!(
+            session.poll_retained_child_reap(),
+            Ok(crate::summary::invocation::RetainedChildReap::Pending)
+        );
         let retained = session
             .unreclaimed
             .get_mut()
@@ -316,6 +529,29 @@ mod tests {
             session.admit_isolated_fixture(&grant, request, &cancel),
             Err(InvocationError::StateUnavailable)
         ));
+        assert!(matches!(
+            session.issue_local_grant(Duration::from_secs(1)),
+            Err(InvocationError::StateUnavailable)
+        ));
+        // Explicit late cleanup uses only the saved handle (test-only
+        // injection) and a fresh nonblocking observation, not a new owner.
+        pidfd_send_signal(&saved, Signal::KILL)?;
+        let end = Instant::now() + REAP_WAIT;
+        loop {
+            match session.poll_retained_child_reap() {
+                Ok(crate::summary::invocation::RetainedChildReap::Reaped) => break,
+                Ok(crate::summary::invocation::RetainedChildReap::Pending)
+                    if Instant::now() < end =>
+                {
+                    std::thread::sleep(POLL_INTERVAL);
+                }
+                other => return Err(format!("unexpected late reap observation: {other:?}").into()),
+            }
+        }
+        assert_eq!(
+            session.poll_retained_child_reap(),
+            Ok(crate::summary::invocation::RetainedChildReap::NoRetainedOwner)
+        );
         assert!(matches!(
             session.issue_local_grant(Duration::from_secs(1)),
             Err(InvocationError::StateUnavailable)
