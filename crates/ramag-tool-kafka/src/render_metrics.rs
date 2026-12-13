@@ -179,7 +179,7 @@ impl KafkaView {
         {
             v_flex().into_any_element()
         } else {
-            render_broker_runtime_metrics(self, &theme, compact)
+            render_broker_runtime_metrics(self, &theme, compact, cx)
         };
 
         ramag_ui::workbench_panel(cx)

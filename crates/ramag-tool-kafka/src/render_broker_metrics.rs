@@ -1,56 +1,115 @@
 use super::*;
 
+/// 独立的采集状态。一次失败不能被保留快照的旧状态覆盖。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum BrokerMetricsStatus {
+    NotCollected,
+    Loading,
+    Snapshot(KafkaMetricsSnapshotState),
+    Failed,
+    Stale,
+}
+
+impl BrokerMetricsStatus {
+    fn from_result(
+        snapshot: Option<&KafkaBrokerMetricsSnapshot>,
+        refresh_failed: bool,
+        loading: bool,
+    ) -> Self {
+        match (snapshot, refresh_failed, loading) {
+            (Some(_), true, _) => Self::Stale,
+            (None, true, _) => Self::Failed,
+            (Some(snapshot), false, _) => Self::Snapshot(snapshot.state),
+            (None, false, true) => Self::Loading,
+            (None, false, false) => Self::NotCollected,
+        }
+    }
+
+    const fn label(self) -> &'static str {
+        match self {
+            Self::NotCollected => "尚未采集",
+            Self::Loading => "正在采集 Broker 运行指标",
+            Self::Snapshot(state) => state.label(),
+            Self::Failed => "采集失败",
+            Self::Stale => "采集失败，保留已有快照",
+        }
+    }
+
+    fn color(self, theme: &gpui_kit::component::Theme) -> gpui_kit::Hsla {
+        match self {
+            Self::NotCollected => theme.muted_foreground,
+            Self::Snapshot(KafkaMetricsSnapshotState::Ready) => theme.success,
+            Self::Loading
+            | Self::Snapshot(
+                KafkaMetricsSnapshotState::Partial
+                | KafkaMetricsSnapshotState::NoData
+                | KafkaMetricsSnapshotState::SourceNotConfigured,
+            ) => theme.warning,
+            Self::Failed
+            | Self::Stale
+            | Self::Snapshot(
+                KafkaMetricsSnapshotState::PermissionDenied
+                | KafkaMetricsSnapshotState::CollectionFailed,
+            ) => theme.danger,
+        }
+    }
+
+    fn diagnostic_status(self) -> ramag_ui::pulse_ui::PulseStatus {
+        use ramag_ui::pulse_ui::PulseStatus;
+        match self {
+            Self::Failed
+            | Self::Stale
+            | Self::Snapshot(
+                KafkaMetricsSnapshotState::PermissionDenied
+                | KafkaMetricsSnapshotState::CollectionFailed,
+            ) => PulseStatus::Failed,
+            _ => PulseStatus::Unavailable,
+        }
+    }
+}
+
 /// 单独展示 exporter 提供的 Broker 运行指标，避免与 Kafka Protocol API 数值混在一组。
 pub(super) fn render_broker_runtime_metrics(
     view: &KafkaView,
     theme: &gpui_kit::component::Theme,
     compact: bool,
+    cx: &App,
 ) -> gpui_kit::AnyElement {
-    let (status_text, status_color, sample_info, brokers) =
-        match view.broker_metrics_snapshot.as_ref() {
-            None => (
-                view.broker_metrics_error
-                    .clone()
-                    .unwrap_or_else(|| "尚未采集".into()),
-                if view.broker_metrics_error.is_some() {
-                    theme.danger
-                } else {
-                    theme.muted_foreground
-                },
-                "采集时间：未知 · 来源：未采集".into(),
-                None,
-            ),
-            Some(snapshot) => {
-                let color = match snapshot.state {
-                    KafkaMetricsSnapshotState::Ready => theme.success,
-                    KafkaMetricsSnapshotState::Partial
-                    | KafkaMetricsSnapshotState::NoData
-                    | KafkaMetricsSnapshotState::SourceNotConfigured => theme.warning,
-                    KafkaMetricsSnapshotState::PermissionDenied
-                    | KafkaMetricsSnapshotState::CollectionFailed => theme.danger,
-                };
-                (
-                    snapshot
-                        .error
-                        .clone()
-                        .unwrap_or_else(|| snapshot.state.label().into()),
-                    color,
-                    format!(
-                        "采集时间：{} · 来源：{}",
-                        snapshot.sampled_at.to_rfc3339(),
-                        snapshot.source.label()
-                    ),
-                    Some(snapshot.brokers.as_slice()),
-                )
-            }
-        };
-    let body = if view.metrics_loading && brokers.is_none() {
+    let snapshot = view.broker_metrics_snapshot.as_ref();
+    let status = BrokerMetricsStatus::from_result(
+        snapshot,
+        view.broker_metrics_error.is_some(),
+        view.metrics_loading,
+    );
+    let diagnostic = view
+        .broker_metrics_error
+        .as_ref()
+        .or_else(|| snapshot.and_then(|snapshot| snapshot.error.as_ref()));
+    let sample_time_label = if status == BrokerMetricsStatus::Stale {
+        "保留快照时间"
+    } else {
+        "采集时间"
+    };
+    let sample_info = snapshot.map_or_else(
+        || "采集时间：未知 · 来源：未采集".into(),
+        |snapshot| {
+            format!(
+                "{sample_time_label}：{} · 来源：{}",
+                snapshot.sampled_at.to_rfc3339(),
+                snapshot.source.label()
+            )
+        },
+    );
+    let brokers = snapshot.map(|snapshot| snapshot.brokers.as_slice());
+    let status_color = status.color(theme);
+    let body = if status == BrokerMetricsStatus::Loading {
         let columns = if compact {
             vec![Some(78.0), None, Some(68.0), Some(68.0)]
         } else {
             vec![None, Some(112.0), Some(112.0), Some(112.0), Some(112.0)]
         };
-        v_flex()
+        ramag_ui::workbench_panel(cx)
+            .p_0()
             .id("kafka-broker-metrics-loading")
             .debug_selector(|| "kafka-broker-metrics-loading".into())
             .w_full()
@@ -62,13 +121,10 @@ pub(super) fn render_broker_runtime_metrics(
     } else {
         match brokers {
             Some(brokers) if !brokers.is_empty() => {
-                let mut rows = v_flex()
+                let mut rows = ramag_ui::workbench_panel(cx)
                     .id("kafka-broker-metrics-brokers")
                     .debug_selector(|| "kafka-broker-metrics-brokers".into())
-                    .w_full()
-                    .border_1()
-                    .border_color(theme.border)
-                    .rounded(px(6.0));
+                    .p_0();
                 for broker in brokers.iter().take(100) {
                     rows = rows.child(
                         h_flex()
@@ -125,7 +181,8 @@ pub(super) fn render_broker_runtime_metrics(
                 }
                 rows.into_any_element()
             }
-            _ => v_flex()
+            _ => ramag_ui::workbench_panel(cx)
+                .p_0()
                 .id("kafka-broker-metrics-empty")
                 .debug_selector(|| "kafka-broker-metrics-empty".into())
                 .w_full()
@@ -139,6 +196,9 @@ pub(super) fn render_broker_runtime_metrics(
     };
 
     let status_indicator = h_flex()
+        .id("kafka-broker-metrics-status-indicator")
+        .debug_selector(|| "kafka-broker-metrics-status-indicator".into())
+        .aria_label(status.label())
         .min_w_0()
         .items_center()
         .gap(px(8.0))
@@ -153,7 +213,7 @@ pub(super) fn render_broker_runtime_metrics(
                 .truncate()
                 .text_xs()
                 .text_color(status_color)
-                .child(status_text),
+                .child(status.label()),
         );
 
     v_flex()
@@ -192,6 +252,32 @@ pub(super) fn render_broker_runtime_metrics(
                         .child(sample_info),
                 ),
         )
+        .when_some(diagnostic, |panel, message| {
+            panel.child(
+                v_flex()
+                    .id("kafka-broker-metrics-diagnostic-scroll")
+                    .debug_selector(|| "kafka-broker-metrics-diagnostic-scroll".into())
+                    .w_full()
+                    .min_w_0()
+                    .max_h(px(112.0))
+                    .flex_none()
+                    .overflow_y_scroll()
+                    .child(
+                        ramag_ui::pulse_ui::pulse_status_notice_with_label(
+                            status.diagnostic_status(),
+                            "Broker 采集诊断",
+                            message.clone(),
+                            cx,
+                        )
+                        .id("kafka-broker-metrics-diagnostic")
+                        .debug_selector(|| "kafka-broker-metrics-diagnostic".into())
+                        .role(gpui_kit::Role::Alert)
+                        .aria_label(message.clone())
+                        .flex_none()
+                        .whitespace_normal(),
+                    ),
+            )
+        })
         .child(body)
         .into_any_element()
 }
@@ -220,4 +306,49 @@ fn format_bytes(value: Option<f64>) -> String {
 
 fn format_millis(value: Option<f64>) -> String {
     value.map_or_else(|| "未知".into(), |value| format!("{value:.2} ms"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn broker_metrics_status_prioritizes_refresh_failure_and_recovers() {
+        use BrokerMetricsStatus::*;
+        use KafkaMetricsSnapshotState as State;
+        let mut snapshot =
+            KafkaBrokerMetricsSnapshot::unavailable(None, Utc::now(), State::Ready, None);
+        assert_eq!(
+            BrokerMetricsStatus::from_result(None, false, false),
+            NotCollected
+        );
+        assert_eq!(BrokerMetricsStatus::from_result(None, false, true), Loading);
+        assert_eq!(BrokerMetricsStatus::from_result(None, true, false), Failed);
+        for state in [
+            State::Ready,
+            State::Partial,
+            State::NoData,
+            State::PermissionDenied,
+            State::SourceNotConfigured,
+            State::CollectionFailed,
+        ] {
+            snapshot.state = state;
+            assert_eq!(
+                BrokerMetricsStatus::from_result(Some(&snapshot), false, false),
+                Snapshot(state)
+            );
+            for loading in [false, true] {
+                assert_eq!(
+                    BrokerMetricsStatus::from_result(Some(&snapshot), true, loading),
+                    Stale
+                );
+            }
+        }
+        snapshot.state = State::Ready;
+        assert_eq!(
+            BrokerMetricsStatus::from_result(Some(&snapshot), false, false).label(),
+            "已更新"
+        );
+        assert_eq!(Stale.label(), "采集失败，保留已有快照");
+    }
 }
