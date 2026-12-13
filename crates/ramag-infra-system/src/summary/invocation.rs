@@ -25,7 +25,9 @@ pub const MAX_RESULT_BYTES: usize = 64 * 1024;
 pub const MAX_INVOCATION_TIME: Duration = Duration::from_secs(5);
 const MAX_GRANT_TIME: Duration = Duration::from_secs(60);
 
+mod fixture_child;
 mod worker_result;
+use fixture_child::{Outcome, Owner, StopReason};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum InvocationError {
@@ -42,6 +44,10 @@ pub enum InvocationError {
     CancelledInFlight,
     DeadlineInFlight,
     InvalidWorkerResult,
+    WorkerFailed,
+    WorkerStderr,
+    WorkerIo,
+    ChildUnreclaimed,
     OutputLimit,
     SerializationFailed,
     StateUnavailable,
@@ -149,6 +155,7 @@ pub struct LocalSummarySession {
     lease: Mutex<Option<Lease>>,
     sampler: Mutex<LinuxSummarySampler>,
     disabled: AtomicBool,
+    unreclaimed: Mutex<Option<Owner>>,
 }
 
 impl LocalSummarySession {
@@ -158,6 +165,7 @@ impl LocalSummarySession {
             lease: Mutex::new(None),
             sampler: Mutex::new(LinuxSummarySampler::default()),
             disabled: AtomicBool::new(false),
+            unreclaimed: Mutex::new(None),
         }
     }
 
@@ -212,9 +220,10 @@ impl LocalSummarySession {
     }
 
     /// Admit a single isolated invocation for a trusted local test fixture.
-    /// The fixture must own the fixed child and observe its actual reap.
-    /// No executable path, raw command, process identity or external authority
-    /// is accepted here. This is not a production worker interface.
+    /// The fixture supplies its own fresh, exclusively owned fixed child.
+    /// Only the internal owner observes actual wait/reap and finalizes.
+    /// No executable path, raw command, PID or external authority is accepted.
+    /// This is not a production worker interface.
     pub fn admit_isolated_fixture<'a>(
         &'a self,
         grant: &'a LocalGrant,
@@ -248,6 +257,15 @@ impl LocalSummarySession {
             sampler,
             finalized: false,
         })
+    }
+
+    fn retain_unreclaimed(&self, owner: Owner) {
+        self.disabled.store(true, Ordering::Release);
+        // Only the active exclusive permit may enter this path. Retain
+        // the owner even if the state mutex was poisoned. No re-enable API.
+        let mut retained = self.unreclaimed.lock().unwrap_or_else(|e| e.into_inner());
+        // A disabled session cannot admit another owner.
+        *retained = Some(owner);
     }
 
     fn check(
@@ -323,10 +341,10 @@ impl LocalSummarySession {
 }
 
 /// Holds the same exclusive slot as the synchronous path. The trusted
-/// fixture must retain its process owner and finalize only after actual
-/// reaping (or proof that no child was created). Abandonment permanently
-/// disables this session; it does not claim to stop or reclaim a process.
-/// No code should expose this trusted in-process bridge to untrusted callers.
+/// fixture transfers the fresh Child to the internal collector. Only
+/// observed direct-child reap may finalize; abandonment or unconfirmed
+/// reap disables the session. Never expose this trusted in-process bridge
+/// to untrusted callers. Session drop is best effort, not durable recovery.
 #[must_use = "retain the slot until direct-child reclamation is confirmed"]
 pub struct IsolatedFixturePermit<'a> {
     session: &'a LocalSummarySession,
@@ -349,10 +367,42 @@ impl IsolatedFixturePermit<'_> {
         )
     }
 
-    /// Trusted fixture assertion only: the fixed child exited successfully,
-    /// both streams reached EOF, and wait observed actual direct-child reap.
-    /// Revalidate the entire result before bounded serialization and publish.
-    pub fn finish_reaped(mut self, bytes: &[u8]) -> Result<Vec<u8>, InvocationError> {
+    /// Transfer a fresh exclusively owned, already spawned fixed fixture
+    /// child. The child must have null stdin, piped stdout/stderr and no
+    /// competing waiters or auto-reap policy. This method does not spawn
+    /// or establish executable identity. The internal pidfd collector alone
+    /// may confirm actual direct-child reap and finalize the permit.
+    pub fn run_child(self, child: std::process::Child) -> Result<Vec<u8>, InvocationError> {
+        self.run_owned_child(Owner::new(child))
+    }
+
+    fn run_owned_child(self, mut owner: Owner) -> Result<Vec<u8>, InvocationError> {
+        match owner.run_guarded(|| self.checkpoint().err().map(StopReason::Policy)) {
+            Outcome::Completed(bytes) if owner.reaped() => self.finish_reaped(&bytes),
+            Outcome::Stopped(reason) if owner.reaped() => {
+                self.discard_reaped();
+                Err(match reason {
+                    StopReason::Policy(error) => error,
+                    StopReason::OutputLimit => InvocationError::OutputLimit,
+                    StopReason::Stderr => InvocationError::WorkerStderr,
+                    StopReason::WorkerFailed => InvocationError::WorkerFailed,
+                    StopReason::Io => InvocationError::WorkerIo,
+                })
+            }
+            Outcome::Unreclaimed(_reason) => {
+                self.session.retain_unreclaimed(owner);
+                Err(InvocationError::ChildUnreclaimed)
+            }
+            // Defensive fail closed if the internal contract is violated.
+            _ => {
+                self.session.retain_unreclaimed(owner);
+                Err(InvocationError::ChildUnreclaimed)
+            }
+        }
+    }
+
+    // Private completion: only the internal owner or unit tests can invoke.
+    fn finish_reaped(mut self, bytes: &[u8]) -> Result<Vec<u8>, InvocationError> {
         self.finalized = true;
         self.session.check(
             self.grant,
@@ -373,9 +423,8 @@ impl IsolatedFixturePermit<'_> {
         Ok(encoded)
     }
 
-    /// Trusted fixture assertion only: no child was created, or its actual
-    /// direct-child reap has been observed. No output is returned.
-    pub fn discard_reaped(mut self) {
+    // Private failure completion, reached only after observed reap.
+    fn discard_reaped(mut self) {
         self.finalized = true;
     }
 }

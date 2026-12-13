@@ -1,17 +1,20 @@
 #![cfg(target_os = "linux")]
-// The probe-only process owner is exercised by the existing workspace CI.
-// All child programs and arguments below are fixed synthetic fixtures.
-#[path = "../examples/system_summary_process_probe/owner.rs"]
-mod owner;
-
-use owner::{Outcome, Owner, StopReason};
-use ramag_infra_system::summary::invocation::MAX_RESULT_BYTES;
+// Fixed test-only child programs; the internal owner must actually consume
+// the child exit. The test uses only a post-return, non-consuming observer.
+use ramag_infra_system::summary::invocation::{
+    Cancellation, InvocationError, LocalGrant, LocalSummarySession, MAX_RESULT_BYTES,
+};
+use rustix::io::Errno;
+use rustix::process::{Pid, PidfdFlags, WaitId, WaitIdOptions, pidfd_open, waitid};
 use std::{
     io,
-    process::{Command, Stdio},
-    sync::atomic::{AtomicBool, Ordering},
-    time::{Duration, Instant},
+    num::NonZeroU64,
+    os::fd::{AsFd, OwnedFd},
+    process::{Child, Command, Stdio},
+    time::Duration,
 };
+type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
+const REQUEST: &[u8] = br#"{"capability":"ramag.system.get_metrics","version":1,"resource":"local:system-summary","resource_generation":1,"params":{}}"#;
 
 #[derive(Clone, Copy)]
 enum Fixture {
@@ -20,20 +23,24 @@ enum Fixture {
     Stderr,
     Failure,
     Stall,
+    Invalid,
 }
 
-fn spawn(fixture: Fixture) -> io::Result<Owner> {
+fn spawn(fixture: Fixture) -> io::Result<Child> {
     const SCRIPT: &str = r#"
-import os, sys, time
+import sys, time
 mode = sys.argv[1]
+data = b'{"captured_unix_ms":1,"cpu_percent":{"availability":"Available","value":25},"memory_bytes":{"availability":"Available","value":{"used":1,"total":2}}}'
 if mode in ('exact', 'overflow'):
-    sys.stdout.buffer.write(b'x' * (65536 + int(mode == 'overflow')))
+    sys.stdout.buffer.write(data.ljust(65536 + int(mode == 'overflow'), b' '))
 elif mode == 'stderr':
     sys.stderr.buffer.write(b'fixed fixture error')
 elif mode == 'failure':
     sys.exit(2)
 elif mode == 'stall':
     time.sleep(15)
+elif mode == 'invalid':
+    sys.stdout.buffer.write(b'{"raw":"unexpected"}')
 else:
     sys.exit(3)
 "#;
@@ -43,106 +50,130 @@ else:
         Fixture::Stderr => "stderr",
         Fixture::Failure => "failure",
         Fixture::Stall => "stall",
+        Fixture::Invalid => "invalid",
     };
-    let child = Command::new("/usr/bin/python3")
+    Command::new("/usr/bin/python3")
         .args(["-I", "-S", "-c", SCRIPT, mode])
         .env_clear()
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .spawn()?;
-    Ok(Owner::new(child))
+        .spawn()
 }
 
-#[test]
-fn exact_budget_and_rejected_output_reap_direct_child() -> Result<(), Box<dyn std::error::Error>> {
-    let cancel = AtomicBool::new(false);
-    let mut exact = spawn(Fixture::Exact)?;
-    match exact.run(Instant::now() + Duration::from_secs(5), &cancel) {
-        Outcome::Completed(bytes) => {
-            assert_eq!(bytes.len(), MAX_RESULT_BYTES);
-            assert!(bytes.iter().all(|b| *b == b'x'));
-        }
-        Outcome::Unreclaimed(reason) => {
-            return Err(format!("exact-budget child unreclaimed: {reason:?}").into());
-        }
-        Outcome::Stopped(reason) => {
-            return Err(format!("exact-budget child stopped: {reason:?}").into());
-        }
-    }
-    assert!(exact.reaped());
-    for (fixture, expected) in [
-        (Fixture::Overflow, StopReason::OutputLimit),
-        (Fixture::Stderr, StopReason::Stderr),
-        (Fixture::Failure, StopReason::WorkerFailed),
-    ] {
-        let mut owner = spawn(fixture)?;
-        assert!(matches!(
-            owner.run(Instant::now() + Duration::from_secs(5), &cancel),
-            Outcome::Stopped(reason) if reason == expected
-        ));
-        assert!(owner.reaped());
-    }
-    Ok(())
-}
-
-#[test]
-fn deadline_and_cancel_require_observed_reap() -> Result<(), Box<dyn std::error::Error>> {
-    let cancel = AtomicBool::new(false);
-    let mut timed = spawn(Fixture::Stall)?;
-    assert!(matches!(
-        timed.run(Instant::now() + Duration::from_millis(120), &cancel),
-        Outcome::Stopped(StopReason::Deadline)
-    ));
-    assert!(timed.reaped());
-
-    let mut cancelled = spawn(Fixture::Stall)?;
-    let result = std::thread::scope(|scope| {
-        scope.spawn(|| {
-            std::thread::sleep(Duration::from_millis(60));
-            cancel.store(true, Ordering::Release);
-        });
-        cancelled.run(Instant::now() + Duration::from_secs(5), &cancel)
-    });
-    assert!(matches!(result, Outcome::Stopped(StopReason::Cancelled)));
-    assert!(cancelled.reaped());
-    Ok(())
-}
-
-#[test]
-fn authorized_isolated_child_rechecks_revocation_and_confirms_reap()
--> Result<(), Box<dyn std::error::Error>> {
-    use ramag_infra_system::summary::invocation::{
-        Cancellation, InvocationError, LocalSummarySession,
-    };
-    let mut session = LocalSummarySession::new(std::num::NonZeroU64::MIN);
+fn new_session() -> TestResult<(LocalSummarySession, LocalGrant)> {
+    let mut session = LocalSummarySession::new(NonZeroU64::MIN);
     let grant = session
         .issue_local_grant(Duration::from_secs(10))
         .map_err(|e| format!("grant: {e:?}"))?;
-    let cancellation = Cancellation::default();
-    let request = br#"{"capability":"ramag.system.get_metrics","version":1,"resource":"local:system-summary","resource_generation":1,"params":{}}"#;
+    Ok((session, grant))
+}
+
+fn observer(child: &Child) -> io::Result<OwnedFd> {
+    let pid = i32::try_from(child.id())
+        .ok()
+        .and_then(Pid::from_raw)
+        .ok_or_else(|| io::Error::other("invalid fixture pid"))?;
+    Ok(pidfd_open(pid, PidfdFlags::empty())?)
+}
+fn verify_reap(fd: OwnedFd) {
+    assert!(matches!(
+        waitid(
+            WaitId::PidFd(fd.as_fd()),
+            WaitIdOptions::EXITED | WaitIdOptions::NOHANG | WaitIdOptions::NOWAIT
+        ),
+        Err(Errno::CHILD)
+    ));
+}
+
+#[test]
+fn exact_budget_and_rejected_output_reap_direct_child() -> TestResult {
+    let (session, grant) = new_session()?;
+    let cancel = Cancellation::default();
     let permit = session
-        .admit_isolated_fixture(&grant, request, &cancellation)
+        .admit_isolated_fixture(&grant, REQUEST, &cancel)
+        .map_err(|e| format!("admission: {e:?}"))?;
+    let child = spawn(Fixture::Exact)?;
+    let fd = observer(&child);
+    let result = permit.run_child(child);
+    verify_reap(fd?);
+    let bytes = result.map_err(|e| format!("exact result: {e:?}"))?;
+    assert!(bytes.len() < MAX_RESULT_BYTES);
+    let summary: serde_json::Value = serde_json::from_slice(&bytes)?;
+    assert_eq!(summary["memory_bytes"]["value"]["total"], 2);
+    for (fixture, reason) in [
+        (Fixture::Overflow, InvocationError::OutputLimit),
+        (Fixture::Stderr, InvocationError::WorkerStderr),
+        (Fixture::Failure, InvocationError::WorkerFailed),
+        (Fixture::Invalid, InvocationError::InvalidWorkerResult),
+    ] {
+        let permit = session
+            .admit_isolated_fixture(&grant, REQUEST, &cancel)
+            .map_err(|e| format!("admission: {e:?}"))?;
+        let child = spawn(fixture)?;
+        let fd = observer(&child);
+        assert_eq!(permit.run_child(child), Err(reason));
+        verify_reap(fd?);
+    }
+    Ok(())
+}
+
+#[test]
+fn deadline_and_cancel_require_observed_reap() -> TestResult {
+    let (session, grant) = new_session()?;
+    let cancel = Cancellation::default();
+    let permit = session
+        .admit_isolated_fixture(&grant, REQUEST, &cancel)
+        .map_err(|e| format!("admission: {e:?}"))?;
+    let child = spawn(Fixture::Stall)?;
+    let fd = observer(&child);
+    assert_eq!(
+        permit.run_child(child),
+        Err(InvocationError::DeadlineInFlight)
+    );
+    verify_reap(fd?);
+
+    let (session, grant) = new_session()?;
+    let permit = session
+        .admit_isolated_fixture(&grant, REQUEST, &cancel)
+        .map_err(|e| format!("admission: {e:?}"))?;
+    let child = spawn(Fixture::Stall)?;
+    let fd = observer(&child);
+    let result = std::thread::scope(|scope| {
+        scope.spawn(|| {
+            std::thread::sleep(Duration::from_millis(60));
+            cancel.cancel();
+        });
+        permit.run_child(child)
+    });
+    assert_eq!(result, Err(InvocationError::CancelledInFlight));
+    verify_reap(fd?);
+    Ok(())
+}
+
+#[test]
+fn authorized_isolated_child_rechecks_revocation_and_confirms_reap() -> TestResult {
+    let (session, grant) = new_session()?;
+    let cancel = Cancellation::default();
+    let permit = session
+        .admit_isolated_fixture(&grant, REQUEST, &cancel)
         .map_err(|e| format!("admission: {e:?}"))?;
     permit
         .checkpoint()
         .map_err(|e| format!("before spawn: {e:?}"))?;
-    let mut owner = spawn(Fixture::Stall)?;
-    let outcome = std::thread::scope(|scope| {
+    let child = spawn(Fixture::Stall)?;
+    let fd = observer(&child);
+    let result = std::thread::scope(|scope| {
         scope.spawn(|| {
             std::thread::sleep(Duration::from_millis(60));
             assert!(session.revoke().is_ok());
         });
-        owner.run_guarded(|| permit.checkpoint().err().map(|_| StopReason::Authorization))
+        permit.run_child(child)
     });
+    assert_eq!(result, Err(InvocationError::Denied));
+    verify_reap(fd?);
     assert!(matches!(
-        outcome,
-        Outcome::Stopped(StopReason::Authorization)
-    ));
-    assert!(owner.reaped());
-    permit.discard_reaped();
-    assert!(matches!(
-        session.admit_isolated_fixture(&grant, request, &cancellation),
+        session.admit_isolated_fixture(&grant, REQUEST, &cancel),
         Err(InvocationError::Denied)
     ));
     Ok(())
