@@ -155,6 +155,9 @@ host 为 `x86_64-pc-windows-msvc`，得到以下本地结果。Cargo 使用离�
 
 ## 4. 当前执行队列
 
+2026-12-13 J1-A 首个 Linux 采样源子切片：基于 0.11.0 发布后的 main `7539c2d924be6a9aea2ec3e0140122c7550e541e`，在 `ramag-infra-system` 内增加独立、有界 CPU/内存摘要采样器，复用 CPU 差值公式，不调用完整 HostCollector 或 SamplingService、不启动后台线程、不接触正常用户存储。Linux Sprite stable 1.100.1：Rustfmt、源码尺寸、日志规范、严格 Clippy 和 crate 全量测试（172 项通过、0 失败、0 忽略）已通过；独立依赖树无 GPUI，显式 Linux probe 实际采集两份摘要（CPU 首次 WarmingUp、后续 Available，内存用量与总量为有效字节数），最终序列化含换行 367 字节，低于候选 64 KiB 输出上限。该证据不代表 Windows/macOS 采集、真实系统调用追踪、能力授权、完整输入/输出预算、并发、截止时间或取消回收通过。J1-A 不关闭，不注册 Agent 能力，不开始 J1-B；后续先建立本地授权/执行预算与实际回收边界。见[集成设计第 6.1 节](09-pap-desktop-worker-integration.md#61-j1-独立验收方法)。
+
+
 2026-12-13 本轮协同分工：所有者要求两个项目由子代理并行开发。每个仓库只安排一个实现者，主会话负责依赖核对与结果审查，不同时修改实现者负责的文件。
 
 - Ramag 已核对 J0 关闭记录并明确 J1-A、J1-B 的验收方法。0.11.0 正式发布、PR #49 合并后，按[原型验收要求](09-pap-desktop-worker-integration.md#61-j1-独立验收方法)先实施 J1-A。分别核对实际采集权限和返回字段。

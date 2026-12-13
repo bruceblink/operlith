@@ -48,14 +48,7 @@ impl HostCollector {
                         .into_iter()
                         .map(|k| delta(a, b, k))
                         .collect::<Result<Vec<_>, _>>()?;
-                        let total = deltas
-                            .iter()
-                            .try_fold(0u64, |n, v| n.checked_add(*v))
-                            .ok_or("CPU counter sum overflow")?;
-                        if total == 0 {
-                            return Err("CPU total counter did not advance".into());
-                        }
-                        Ok(100.0 * (total - deltas[3] - deltas[4]) as f64 / total as f64)
+                        cpu_usage_from_deltas(&deltas)
                     });
                     sensor(
                         s,

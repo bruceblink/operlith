@@ -123,6 +123,27 @@ pub(crate) fn delta(a: &RawObservation, b: &RawObservation, key: &str) -> Result
         .and_then(|(b, a)| b.checked_sub(*a))
         .ok_or_else(|| format!("Counter {key} missing or decreased; baseline reset"))
 }
+/// Shared Linux CPU aggregate/per-core delta semantics, excluding guest
+/// counters already counted by user and nice. Input is the first eight fields.
+#[cfg(target_os = "linux")]
+pub(crate) fn cpu_usage_from_deltas(deltas: &[u64]) -> Result<f64, String> {
+    let [_, _, _, idle, iowait, _, _, _] = deltas else {
+        return Err("CPU counter count mismatch".into());
+    };
+    let total = deltas
+        .iter()
+        .try_fold(0u64, |n, value| n.checked_add(*value))
+        .ok_or("CPU counter sum overflow")?;
+    if total == 0 {
+        return Err("CPU total counter did not advance".into());
+    }
+    let busy = total
+        .checked_sub(*idle)
+        .and_then(|n| n.checked_sub(*iowait))
+        .ok_or("CPU idle counter exceeds total")?;
+    Ok(100.0 * busy as f64 / total as f64)
+}
+
 pub(crate) fn measured(id: &str, value: f64, total: Option<f64>) -> Reading {
     Reading {
         sensor_id: id.into(),
