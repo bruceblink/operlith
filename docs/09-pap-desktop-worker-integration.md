@@ -188,7 +188,7 @@ Sprite Linux stable 1.100.1：新增 7 项定向测试，库全量 212 passed、
 
 #### J1-A 日志与认证检查点顺序提交协调候选（2026-12-13）
 
-认证检查点与只读对账候选 [PR #61](https://github.com/bruceblink/ramag-platform/pull/61) 已对齐 #60 合并主线，CI 待验收。新增 [CoordinatedJournal](../crates/ramag-infra-system/src/summary/scope_recovery/store/checkpoint/coordination.rs)，消费并持有两个存储对象及原目录协作锁，不提供可绕过协调的可变存储引用。绑定前及每次提交前核对两个保留目录 fd 的设备号/inode 不同、作用域身份一致、已确认历史逐字节相等、正式文件与内存一致且无 pending；拒绝缺口、分歧及已阻断实例，不从不确定后缀自动签发认证。调用者负责独立确认事件、真实内核身份及外部可信历史下限。
+认证检查点与只读对账 [PR #61](https://github.com/bruceblink/ramag-platform/pull/61) 的 [CI 49122506210](https://github.com/bruceblink/ramag-platform/actions/runs/49122506210) 四门禁通过，Rebase 合并为 `8cfef414dbd43ebc3828cb24b5c7e3b59e81b365`，文件树一致。顺序提交候选 [PR #62](https://github.com/bruceblink/ramag-platform/pull/62) 已对齐该主线，CI 待验收。新增 [CoordinatedJournal](../crates/ramag-infra-system/src/summary/scope_recovery/store/checkpoint/coordination.rs)，消费并持有两个存储对象及原目录协作锁，不提供可绕过协调的可变存储引用。绑定前及每次提交前核对两个保留目录 fd 的设备号/inode 不同、作用域身份一致、已确认历史逐字节相等、正式文件与内存一致且无 pending；拒绝缺口、分歧及已阻断实例，不从不确定后缀自动签发认证。调用者负责独立确认事件、真实内核身份及外部可信历史下限。
 
 显式 commit_confirmed 先在模型副本校验身份、owner epoch、revision 与状态转换；模型拒绝不改写文件。随后依次完成 JournalStore 原子持久化、对同一规范历史的 HMAC 认证及 CheckpointStore 原子持久化。仅两阶段成功才报告本次提交确认。任何观察到的存储失败永久阻断本协调器，不重试、不回滚磁盘、不删除 pending；last_confirmed 仅表示本实例最后共同确认的历史，不代表当前磁盘或内核状态。重新绑定要求当前两个正式文件精确一致，无未决文件；重放仍须新的 recovery claim，不能恢复旧执行权。此协议不提供两个独立文件间的原子事务、外部可信锚点同步或活内核回收证明。
 
@@ -204,6 +204,17 @@ Sprite Linux stable 1.100.1：新增 6 项定向测试，库全量 218 passed、
 完成时在双锁下重查快照，使用经过文件类型及权限等校验的实际 fd 再核对精确字节并同步正式日志与目录。已匹配则同步正式检查点及目录；若正式检查点落后一条且无 pending，则用既有排他创建、完整写入、文件同步、同目录 rename、目录 fsync 安装外部已认证目标；若 pending 与目标完全一致，则先同步该确切文件，再 rename 至正式记录并同步目录。不生成新 MAC，不重写正式日志。任何执行失败令当次修复对象不可复用，需重新独立确认和检查；不自动重试、不回滚、不删除未知记录。完成仅表示两个本地文件获得一致性/同步确认，后续仍须新 recovery claim，不能获得旧授权或内核回收证明。
 
 Sprite Linux stable 1.100.1：新增 8 项定向测试，库全量 226 passed、0 failed、3 ignored（固定子进程夹具均由父测试显式执行），既有真实进程边界集成 3/3；全目标严格 Clippy、Rustfmt、源码尺寸、日志规范及 diff 检查通过。验证双锁、外部确认的前向修复、完全匹配 pending 提升、已匹配重新同步、错误密钥与篡改拒绝、回滚及分歧/多 revision 拒绝、未知 pending 保留、打开后快照变化、注入 rename 后失败；实际子进程在新 pending 文件同步、既有 pending 文件同步、pending rename 后退出，重查保持日志字节不变，仅凭重新独立确认的目标完成修复，仍须新的恢复代次。测试采用独立构造的合成确认历史，不证明生产可信下限的获取或保存，不代表断电/介质故障，也不防御不遵守协作锁的同 UID 恶意并发。未完成不确定 pending 的保全与处置、生产密钥/独立防回滚存储、真实内核核验及 Guardian 重启闭环。J1-A 保持开放。
+
+
+#### J1-A 未确认记录的独立认证证据保全候选（2026-12-13）
+
+新增 [EvidenceCapture 与 RecoveryEvidence](../crates/ramag-infra-system/src/summary/scope_recovery/store/checkpoint/evidence.rs)，基于前向缺口修复候选的固定树。在可信祖先下的三个既有 0700 私有目录同时取得非阻塞排他 flock，核验保留 fd 的设备/inode 不重复；固定只读源为日志正式/待提交和检查点正式/待提交四个文件，沿用权限、普通文件、所有者、单链接及总量限制。原始字节不要求合法 JSON 或认证信封，以完整保留受损记录；拒绝超限或不安全文件，不读取其内容，不修改任何源文件。缺失和空文件独立表示。
+
+证据版本 1：8 字节魔数 RMGEVD01，五个带 4 字节大端长度的字段，依序为调用者独立提供且经验证的最低检查点信封、四个原始源文件；可选缺失用 u32::MAX 表示，空文件长度为零；末尾为 32 字节 HMAC-SHA-256 标签，认证域 ramag.system.summary.recovery-evidence.v1 加 NUL。最大 164032 字节，按字段限制再解析；使用独立于检查点密钥的非全零 evidence 密钥，拒绝相同密钥。先验外层 MAC，再独立验最低检查点信封和完整 ScopeIdentity，严禁把此信封当作合法检查点、当前事实或授权；原始四个文件只表示观察字节。SHA-256 摘要供外部授权关联确切档案，不作为许可。证据可包含任意损坏数据，不输出或记日志；不加密，依赖私有目录访问限制。
+
+写入前在三锁下重新核对全部源字节及档案状态，采用既有排他创建、完整写入、文件同步、同目录 no-replace rename、目录 fsync。每个独立档案目录只允许一次成功保全，固定 recovery-evidence.auth 和 recovery-evidence.next 文件名。未完成或既有档案拒绝覆盖，不自动重试；读档案时 pending 阻断，成功认证只证明历史快照内容。过程不提升、删除或重写任何源文件，不签发历史事件，不恢复旧授权。
+
+Sprite Linux stable 1.100.1：新增 8 项定向测试，库全量 234 passed、0 failed、4 ignored（固定子进程夹具均由父测试显式执行），既有真实进程边界 3/3；全目标严格 Clippy、Rustfmt、源码尺寸、日志规范和 diff 检查通过。验证原始字节无损保存、缺失/空区别、认证域隔离、不同密钥、完整身份、篡改、格式/长度、文件权限/链接/上限、三锁/目录别名、写前源变化和档案不覆盖。实际子进程分别在档案文件同步、重命名、目录同步后退出，原四个源文件保持不变，旧日志 pending 继续阻断恢复；注入 I/O 失败也不自动重试或处置源。未证明断电、真实介质故障、同 UID 恶意并发、密钥管理和独立可信历史下限持久保存。证据保全不等于处置批准；后续须绑定独立授权与实际内核身份/资源回收证据，防止仅凭认证历史移除未确认记录或恢复旧执行权。J1-A 保持开放。
 
 ## 7. 计划变更与冲突控制
 
