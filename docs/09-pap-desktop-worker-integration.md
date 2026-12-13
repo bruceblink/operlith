@@ -33,7 +33,7 @@ J1 使用独立 CLI/测试组合根和隔离 fixture，不打开正常用户 red
 
 每个能力描述至少有稳定 ID、整数合同版本、输入/输出 schema、资源类别、权限/副作用、输出敏感度、时间/字节/并发预算、取消能力、平台条件。能力发现仅返回授权元数据；不可用必须返回明确原因而不是空成功。调用使用受信任主机解析资源句柄；不允许任意路径、SQL、命令行、URL 或凭据作为首批参数。所有入口调用统一策略门面，不依赖提示词或按钮可见性。返回结构化结果、时间、资源代次、分页/截断标记、错误分类和执行证据。超量拒绝或有明确截断，不能在无界缓冲后才检查。对取消尚未证明的能力，不宣称支持真实取消。PAP 内部 u32 能力版本与本地整数合同显式映射；MCP 名称映射不得改变权限。具体 wire schema、规范化/摘要算法与测试向量由双方 J3 制定，在 J4 实际接入前冻结并通过双端合同测试。
 
-J1-A：ramag.system.get_metrics，复用 ramag-infra-system 的 HostCollector/SamplingService 有界快照；只返回 CPU/内存摘要、采集时间、可用性，不包含进程命令行、环境变量、主机秘密或温度驱动启用。验证取消/截止时间和采集线程实际退出；如果系统采集无法抢占，明确未完成回收，不假称 Cancelled。
+J1-A 使用 `ramag.system.get_metrics`。首选在 `ramag-infra-system` 内复用 CPU 和内存计数逻辑，提供独立的摘要采样路径。现有 `HostCollector::collect()` 采集完整快照，`SamplingService` 的单槽只限制待取快照数量，单份快照的字节数仍取决于采集内容。两者均不能直接作为 J1-A 的调用入口。采样与取消的验收方法见第 6.1 节。
 J1-B：ramag.git.status，复用 ramag-domain GitDriver::status 与 ramag-infra-git；仅临时注册仓库和受信任 RepoId，限制输出、禁止网络和任意参数，审查系统 Git 配置、环境、外部 helper、worktree/symlink、index/refs/工作树意外写入及子进程清理。只读不等同无副作用；验证失败则禁用。默认候选预算单并发、5 秒、8 KiB 输入、64 KiB 输出；真实测量后确认，不作为现有 SLA。
 J2：按需增加 ramag.git.list_repositories（授权句柄）、ramag.git.diff（有界范围、数据脱敏/出站授权）、ramag.database.describe_table（隔离 PostgreSQL 测试库、专用低权限账号、无任意 SQL）。之后按具体用例逐项能力化。Redis、MongoDB、Kafka/MQTT、API、对象存储、容器等分别建模，不用单一模糊 driver 合并不同语义；API/消息系统的读取也可能产生副作用，需独立审查。
 
@@ -68,9 +68,13 @@ J0：联合架构及计划同步；保留 0.11.0 发布门禁和当前维护。J
 Ramag 先核对 0.11.0 正式发布验收记录及在途维护处置。两项均完成后，使用隔离测试目录、临时授权和独立无 GUI 入口执行下列检查。PAP 仅使用合成环境推进 Phase 1。两个项目各自构建和运行。
 
 1. **入口与资源**。用 `cargo tree --locked -p <原型包名> -e normal` 检查运行依赖，并独立构建、启动原型。记录文件、凭据、网络访问及线程变化。不得加载 GPUI、打开正常用户 redb、读取系统主密钥、开启监听或向外发送结果。未知能力、插件绕过、资源代次不符、授权过期或撤销均须在调用驱动前拒绝。
-2. **J1-A 系统摘要**。`ramag.system.get_metrics` 只返回整机 CPU 使用率、内存用量和总量、采集时间及各指标可用性。CPU 用百分比，内存用字节。保留 `WarmingUp`、`Unavailable`、`Failed`，缺值时省略数值或返回空值。对比首次预热与后续有效读数，验证过期缓存拒绝、超时和取消后线程实际退出。[Windows 采集路径](../crates/ramag-infra-system/src/host/portable.rs) 会刷新进程信息，[完整快照](../crates/ramag-infra-system/src/types.rs) 也包含进程和诊断。只选择摘要所需读数，禁止序列化整个快照或启用温度驱动。若用缓存，须记录采集时间、最大可用时长和实际年龄。
+2. **J1-A 系统摘要**。`ramag.system.get_metrics` 只返回整机 CPU 使用率、内存用量和总量、采集时间及各指标可用性。CPU 用百分比，内存用字节。保留 `WarmingUp`、`Unavailable`、`Failed`，缺值时省略数值或返回空值。对比首次预热与后续有效读数，验证过期缓存拒绝、超时和取消后线程实际退出。若用缓存，记录采集时间、最大可用时长和实际年龄。
 3. **J1-B 仓库状态**。J1-A 通过后才验证 `ramag.git.status`。用临时注册的 `RepoId` 分别查询干净、暂存、未暂存和未跟踪状态。与预设改动逐项比较，核对调用前后 HEAD、refs、index 和工作树文件清单与摘要。任意路径、额外 Git 参数、失效句柄、越界链接和不受信任的外部程序均应拒绝。分别记录超量、超时和取消后的子进程退出、管道关闭和读取线程回收。
 4. **共同预算与结果**。以单并发、5 秒、输入 8 KiB、输出 64 KiB 为候选值，在边界值和超出一字节时验证读取、转换和序列化上限。并发占满时验证有界拒绝。分别覆盖启动前取消、执行中取消、完成与取消竞争。记录耗时、实际字节数、终态和资源回收时间。无法确认停止时保留未回收状态并禁用该路径，禁止报告 `Cancelled`。日志和审计只保留关联标识、策略决定和结果摘要。
+
+**J1-A 采集范围**。[完整采集入口](../crates/ramag-infra-system/src/host/mod.rs) 在 Windows 默认根目录（`root == "/"`）下会调用 GPU、能耗和温度采集器。[通用采集路径](../crates/ramag-infra-system/src/host/portable.rs) 还会刷新网络、磁盘和硬件组件，并通过[进程采集器](../crates/ramag-infra-system/src/host/portable/processes.rs)读取全部进程与用户列表。Linux 的 `HostCollector::collect_cpu_memory()` 还读取逐核 CPU 数据、频率、负载、线程数、运行时间、温度、内存细项和缺页计数。
+
+J1-A 只授权整机 CPU 使用率、内存用量和总量。独立采样路径应复用相应计数逻辑，只处理计算这些摘要所需的数据；逐项核验实际读取范围，不调用完整快照采集，也不读取其他指标。J1-A 不得启动温度驱动或触发其他采集。只有隔离测试环境中已有、独立获准运行且实际提供摘要缓存的采集服务，才可作为摘要来源；J1-A 不得启动或重新配置该服务。缓存只保留最新一份摘要，单份大小不得超过共同结果预算中实测确定的上限。原型不得读取完整快照、进程、用户、网络、磁盘或设备明细，也不得消费其他调用者的 [`take_latest()` 单槽数据](../crates/ramag-infra-system/src/service.rs)。检查返回值、日志、审计及临时文件，出现摘要以外的数据即判失败。
 
 PAP 的 `system.get_metrics` 使用 `synthetic:system`，只产生合成结果。PAP Phase 1 应拒绝将任一 Ramag 能力名称路由到该入口。真实设备配对和跨项目调用留到 J4。
 
