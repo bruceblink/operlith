@@ -70,10 +70,13 @@ fd = os.open(sys.argv[1], os.O_WRONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
 os.write(fd,b"0\n"); os.close(fd)
 if sys.argv[2] == 'stall':
     time.sleep(10)
+else:
+    # The fixed fixture must remain alive through the parent handoff.
+    time.sleep(0.3)
 sys.stdout.write('{"captured_unix_ms":1,"cpu_percent":{"availability":"Available","value":25},"memory_bytes":{"availability":"Available","value":{"used":1,"total":2}}}')
 sys.stdout.flush()
 "#;
-        Command::new("/usr/bin/python3")
+        let mut child = Command::new("/usr/bin/python3")
             .args(["-I", "-S", "-c", SCRIPT])
             .arg(self.0.join("cgroup.procs"))
             .arg(if stall { "stall" } else { "sample" })
@@ -81,7 +84,34 @@ sys.stdout.flush()
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
-            .spawn()
+            .spawn()?;
+        let expected = child.id().to_string();
+        let deadline = Instant::now() + Duration::from_secs(2);
+        let joined = (|| -> io::Result<()> {
+            loop {
+                if child.try_wait()?.is_some() {
+                    return Err(io::Error::other("fixture exited before joining"));
+                }
+                if Instant::now() >= deadline {
+                    return Err(io::Error::other("fixture did not join"));
+                }
+                if stdfs::read_to_string(self.0.join("cgroup.procs"))?
+                    .lines()
+                    .any(|line| line == expected)
+                {
+                    return Ok(());
+                }
+                std::thread::sleep(Duration::from_millis(2));
+            }
+        })();
+        if let Err(error) = joined {
+            if child.try_wait().ok().flatten().is_none() {
+                let _ = child.kill();
+                let _ = child.wait();
+            }
+            return Err(error);
+        }
+        Ok(child)
     }
 }
 impl Drop for Group {
@@ -151,3 +181,5 @@ fn real_custodied_result_or_loss_is_fail_closed() -> TestResult {
 }
 
 mod residual_scope;
+
+mod membership;

@@ -2,7 +2,7 @@
 //! The trusted launcher/recovery owner supplies an already-open directory,
 //! independently trusted procfs, and the logical scope ID and generation.
 //! Kernel identity fields are re-read, not copied from a journal.
-//! No path selection from a request, no PID enumeration, no signals,
+//! No path selection from a request, no exported PID enumeration, no signals,
 //! migration, deletion, authorization or proof of process reclamation.
 //! Legacy mount IDs and inode numbers can be reused; matching persisted
 //! metadata after a restart does not establish exclusive historical ownership.
@@ -18,6 +18,7 @@ use std::{
 pub mod custody;
 
 const MAX_EVENTS_BYTES: usize = 4096;
+const MAX_MEMBERS_BYTES: usize = 8192;
 const BOOT_ID_BYTES: usize = 37;
 const BOOT_PATH: &str = "/proc/sys/kernel/random/boot_id";
 const NAMESPACE_PATH: &str = "/proc/thread-self/ns/cgroup";
@@ -32,6 +33,7 @@ pub enum KernelError {
     InvalidIdentity,
     IdentityMismatch,
     InvalidEvents,
+    InvalidMembers,
     InputLimit,
 }
 
@@ -122,6 +124,18 @@ impl ObservedScope {
         })
     }
 
+    // Point-in-time membership only. The trusted parent owns a live,
+    // waitable child and supplies its PID in the current PID namespace.
+    // Never return a PID list or use these bytes for signalling.
+    fn contains_member(&self, expected_pid: u32) -> Result<bool, KernelError> {
+        check_identity(&self.dir, self.expected)?;
+        let fd = control_file(&self.dir, "cgroup.procs", self.expected)?;
+        let bytes = read_bounded(fd, MAX_MEMBERS_BYTES)?;
+        let found = parse_membership(&bytes, expected_pid)?;
+        check_identity(&self.dir, self.expected)?;
+        Ok(found)
+    }
+
     fn populated(&self) -> Result<bool, KernelError> {
         let fd = control_file(&self.dir, "cgroup.events", self.expected)?;
         parse_events(&read_bounded(fd, MAX_EVENTS_BYTES)?)
@@ -174,6 +188,38 @@ fn check_identity(dir: &OwnedFd, expected: ScopeIdentity) -> Result<(), KernelEr
         return Err(KernelError::IdentityMismatch);
     }
     Ok(())
+}
+
+// cgroup.procs is not an ordered or atomic snapshot. Duplicates are
+// possible during migration; validate all records and match complete PIDs.
+fn parse_membership(bytes: &[u8], expected_pid: u32) -> Result<bool, KernelError> {
+    if expected_pid == 0 || expected_pid > i32::MAX as u32 {
+        return Err(KernelError::InvalidMembers);
+    }
+    if bytes.len() > MAX_MEMBERS_BYTES {
+        return Err(KernelError::InputLimit);
+    }
+    if bytes.is_empty() {
+        return Ok(false);
+    }
+    let records = bytes
+        .strip_suffix(b"\n")
+        .ok_or(KernelError::InvalidMembers)?;
+    let mut found = false;
+    for record in records.split(|byte| *byte == b'\n') {
+        if record.is_empty() || record[0] == b'0' || !record.iter().all(u8::is_ascii_digit) {
+            return Err(KernelError::InvalidMembers);
+        }
+        let value = record
+            .iter()
+            .try_fold(0u32, |value, digit| {
+                value.checked_mul(10)?.checked_add(u32::from(*digit - b'0'))
+            })
+            .filter(|value| *value <= i32::MAX as u32)
+            .ok_or(KernelError::InvalidMembers)?;
+        found |= value == expected_pid;
+    }
+    Ok(found)
 }
 
 fn classify_occupancy(before: bool, has_member: bool, after: bool) -> Occupancy {
@@ -309,3 +355,39 @@ fn parse_events(bytes: &[u8]) -> Result<bool, KernelError> {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod membership_tests {
+    use super::*;
+
+    #[test]
+    fn exact_bounded_membership() {
+        assert_eq!(parse_membership(b"", 42), Ok(false));
+        assert_eq!(parse_membership(b"142\n420\n", 42), Ok(false));
+        assert_eq!(parse_membership(b"142\n42\n42\n", 42), Ok(true));
+        assert_eq!(parse_membership(b"2147483647\n", i32::MAX as u32), Ok(true));
+        for invalid in [
+            &b"42"[..],
+            b"42\n\n",
+            b"042\n",
+            b"0\n",
+            b"42\n-1\n",
+            b"42\n 3\n",
+            b"42\n2147483648\n",
+            b"42\n42949672960\n",
+        ] {
+            assert_eq!(
+                parse_membership(invalid, 42),
+                Err(KernelError::InvalidMembers)
+            );
+        }
+        assert_eq!(
+            parse_membership(b"42\n", 0),
+            Err(KernelError::InvalidMembers)
+        );
+        assert_eq!(
+            parse_membership(&vec![b'1'; MAX_MEMBERS_BYTES + 1], 42),
+            Err(KernelError::InputLimit)
+        );
+    }
+}

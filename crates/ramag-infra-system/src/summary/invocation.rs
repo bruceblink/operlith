@@ -51,6 +51,7 @@ pub enum InvocationError {
     WorkerIo,
     ChildUnreclaimed,
     ChildScopeUnconfirmed,
+    ChildMembershipUnconfirmed,
     CustodyUnavailable,
     OutputLimit,
     SerializationFailed,
@@ -408,25 +409,30 @@ impl IsolatedFixturePermit<'_> {
     }
 
     fn run_owned_child(self, owner: Owner) -> Result<Vec<u8>, InvocationError> {
-        self.run_owned_child_with(owner, None)
+        self.run_owned_child_with(owner, None, None)
     }
 
     fn run_owned_child_with(
         self,
         mut owner: Owner,
         mut fence: Option<&mut CustodyFence>,
+        initial_rejection: Option<InvocationError>,
     ) -> Result<Vec<u8>, InvocationError> {
-        let outcome = owner.run_guarded(|| {
-            // A custody failure is checked even when a local grant has
-            // also been revoked. The direct-child owner remains responsible
-            // for its original pidfd and bounded cleanup.
-            if let Some(fence) = fence.as_deref_mut()
-                && let Err(error) = self.check_custody(fence, false)
-            {
-                return Some(StopReason::Policy(error));
-            }
-            self.checkpoint().err().map(StopReason::Policy)
-        });
+        let outcome = if let Some(error) = initial_rejection {
+            owner.stop(StopReason::Policy(error))
+        } else {
+            owner.run_guarded(|| {
+                // A custody failure is checked even when a local grant has
+                // also been revoked. The direct-child owner remains responsible
+                // for its original pidfd and bounded cleanup.
+                if let Some(fence) = fence.as_deref_mut()
+                    && let Err(error) = self.check_custody(fence, false)
+                {
+                    return Some(StopReason::Policy(error));
+                }
+                self.checkpoint().err().map(StopReason::Policy)
+            })
+        };
         match outcome {
             Outcome::Completed(bytes) if owner.reaped() => {
                 if let Some(fence) = fence {

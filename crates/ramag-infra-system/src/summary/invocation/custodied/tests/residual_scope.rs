@@ -106,28 +106,7 @@ fn successful_direct_child_cannot_publish_while_another_member_survives() -> Tes
             return Err(error.into());
         }
     };
-    let deadline = Instant::now() + Duration::from_secs(2);
-    let exit = loop {
-        if Instant::now() >= deadline {
-            let _ = sample.kill();
-            let _ = sample.wait();
-            return Err("fixed sample did not exit".into());
-        }
-        match waitid(
-            WaitId::PidFd(observer.as_fd()),
-            WaitIdOptions::EXITED | WaitIdOptions::NOHANG | WaitIdOptions::NOWAIT,
-        ) {
-            Ok(Some(status)) => break status.exit_status(),
-            Ok(None) | Err(Errno::INTR) => std::thread::sleep(Duration::from_millis(2)),
-            Err(error) => {
-                let _ = sample.kill();
-                let _ = sample.wait();
-                return Err(error.into());
-            }
-        }
-    };
-    let result = permit.run_child(sample);
-    assert_eq!(exit, Some(0));
+    let result = collect_after_successful_exit(permit, sample, &observer)?;
     verify_reaped(&observer);
     assert_eq!(result, Err(InvocationError::ChildScopeUnconfirmed));
     assert_disabled(&mut session, &grant);
@@ -138,4 +117,35 @@ fn successful_direct_child_cannot_publish_while_another_member_survives() -> Tes
     assert_eq!(ok(fence.observe())?.occupancy, Occupancy::EmptyObserved);
     stdfs::remove_dir(&group.0)?;
     Ok(())
+}
+
+// Consume the complete permit and its original owner within this helper;
+// no mutable fence borrow escapes back into the outer session assertions.
+fn collect_after_successful_exit(
+    permit: CustodiedFixturePermit<'_>,
+    sample: Child,
+    observer: &impl AsFd,
+) -> TestResult<Result<Vec<u8>, InvocationError>> {
+    let CustodiedFixturePermit { permit, fence } = permit;
+    let owner = Owner::new(sample);
+    ok(permit.bind_live_child(&owner, fence))?;
+    let deadline = Instant::now() + Duration::from_secs(2);
+    let exit = loop {
+        if Instant::now() >= deadline {
+            return Err("fixed sample did not exit".into());
+        }
+        match waitid(
+            WaitId::PidFd(observer.as_fd()),
+            WaitIdOptions::EXITED | WaitIdOptions::NOHANG | WaitIdOptions::NOWAIT,
+        ) {
+            Ok(Some(status)) => break status.exit_status(),
+            Ok(None) | Err(Errno::INTR) => std::thread::sleep(Duration::from_millis(2)),
+            Err(error) => return Err(error.into()),
+        }
+    };
+    // The binding already succeeded with the original live pidfd. Exercise
+    // the exact internal collection/final publication path after real exit.
+    let result = permit.run_owned_child_with(owner, Some(fence), None);
+    assert_eq!(exit, Some(0));
+    Ok(result)
 }

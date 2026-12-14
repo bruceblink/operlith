@@ -270,6 +270,16 @@ Ramag [PR #68](https://github.com/bruceblink/ramag-platform/pull/68) 的 [PR CI 
 
 Sprite Linux 6.12.119-fly、UID 1001、已委派 cgroup v2、Rust stable 1.100.1：`cargo test --locked --offline -p ramag-infra-system --lib residual_scope -- --ignored --test-threads=1` 四轮 8/8；常规库 243 passed / 0 failed / 13 ignored，既有 `system_summary_process_boundary` 3/3；严格 Clippy、Rustfmt、源码尺寸、日志与 diff 检查通过，未见该夹具残留作用域。新增两项真实专项保持显式 ignored，不把常规 CI 的忽略作为真实专项证据。仅增加回归及记录，不更改生产授权、进程清理、存储或 Worker 行为，不证明整树回收、实际可信 launcher、原子绑定或独立防回滚锚点。J1-A 与 PAP S4-B 保持开放，J1-B/J3/J4 不提前实施。
 
+#### J1-A 活子进程归属核验（2026-12-14）
+
+Ramag [PR #69](https://github.com/bruceblink/ramag-platform/pull/69) 的 [CI 49204486720](https://github.com/bruceblink/ramag-platform/actions/runs/49204486720) Source/Linux/macOS/Windows 四门禁通过，Rebase 合并为 `cc1f9d12abf4a47142558d56d5461333ae5ca24d`，文件树 `b43822712e79d676efe945216cedf2824859ccd2` 与受测候选一致；[main CI 49207510577](https://github.com/bruceblink/ramag-platform/actions/runs/49207510577) 在本候选形成时仍在执行。此前合成诊断确认目标组为空、固定直接子进程没有加入该组时旧 trusted-local 接口仍可返回合成摘要；这属于已记录的可信调用者前提，并非生产 Worker 权限。
+
+本切片在 [CustodiedFixturePermit](../crates/ramag-infra-system/src/summary/invocation/custodied.rs) 接收已经加入原作用域且仍存活的固定直接 Child 时，使用独占 [Owner](../crates/ramag-infra-system/src/summary/invocation/fixture_child.rs) 原 pidfd 做两次非消费 WNOWAIT 活性检查，中间通过 [CustodyFence](../crates/ramag-infra-system/src/summary/scope_recovery/kernel/custody.rs) 与原 scope fd 读取有界 cgroup.procs，复核原内核身份、保管者与通道。最多读取 8 KiB，验证所有 PID 记录完整、正整数、有界；只匹配整个 PID，不导出列表或据此发信号。成员不匹配、已退出或不能确认活性返回 ChildMembershipUnconfirmed，保管与观测异常返回 CustodyUnavailable；禁止当前会话重新签发，拒绝路径交给原 Owner 按既有绝对清理预算实际回收，未确认时保留 owner，最终错误允许按既有更强的清理/保管阻断结果报告。不扩大本地 grant、不增加新的信号目标、执行入口或网络协议。此前正常授权、执行中保管与撤销、严格有界结果、实际 wait/双流 EOF 和最后空组观察继续生效。
+
+新增 [真实归属回归](../crates/ramag-infra-system/src/summary/invocation/custodied/tests/membership.rs) 与有界 PID 解析用例。错组的固定活子进程、已经自然成功退出且具有合法输出的固定子进程均被拒绝并实际回收；当前会话禁用，两组清理后为空。原保管正常/失效与残留作用域回归保留：固定夹具先观察加入，残留结果回归先通过活子进程绑定，再以独立 WNOWAIT 观察成功退出、执行原内部收集和结果发布路径，证明其他成员仍存活时不发布。真实专项四轮 20/20（每轮 5 项，其中一项含保管正常和失效两个场景），常规库 244 passed / 0 failed / 15 ignored、既有进程边界集成 3/3；Rust stable 1.100.1，Sprite 非 root 已委派 cgroup v2；严格 Clippy、Rustfmt、源码尺寸、日志和 diff 检查通过，未见残留夹具组。初次编译的测试借用生命周期错误通过独立移交 helper 修复后复验。
+
+成员读取与 pidfd 活性检查不是原子操作；依赖可信父进程、独占 wait、匹配 PID 命名空间、原句柄与可信启动者。不能证明子进程此前未运行、在检查之间或检查后未迁移、完整进程树回收、生产 launcher、跨平台真实执行或原子授权。旧不带保管的本地 fixture 路径仍存在。不修改 PAP 代码或 J3 协议，不开启真实 Worker；J1-A、S4-B 保持开放。
+
 ## 7. 计划变更与冲突控制
 
 唯一实施队列仍为 01-development-plan.md；已同步 Capability First 主线及授权协议例外，保留历史、在途维护、0.11.0 发布门禁、独立进程/存储/凭据和发布。原候选先归档、不提前执行的历史决策见合并 PR #45。完成的 J0 移出当前队列，证据保留在本节和基线说明。

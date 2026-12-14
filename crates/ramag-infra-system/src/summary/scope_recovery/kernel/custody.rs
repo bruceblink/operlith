@@ -133,6 +133,25 @@ impl CustodyFence {
         self.lost
     }
 
+    /// Bounded observation for the invocation's already-owned direct child.
+    /// The caller must bracket this with non-consuming waits on its original
+    /// pidfd. This never grants execution or exposes a list of members.
+    pub(in crate::summary) fn contains_member(&mut self, pid: u32) -> Result<bool, CustodyError> {
+        self.observe()?;
+        let result = (|| {
+            let found = self
+                .scope
+                .contains_member(pid)
+                .map_err(CustodyError::Kernel)?;
+            self.observe()?;
+            Ok(found)
+        })();
+        if result.is_err() {
+            self.lost = true;
+        }
+        result
+    }
+
     /// Check liveness before and after the real scope observation.
     /// Neither an empty scope nor a live custodian grants execution,
     /// reaping or pending-file disposal authority.
