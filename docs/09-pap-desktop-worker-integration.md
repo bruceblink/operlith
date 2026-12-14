@@ -188,7 +188,7 @@ Sprite Linux stable 1.100.1：新增 7 项定向测试，库全量 212 passed、
 
 #### J1-A 日志与认证检查点顺序提交协调候选（2026-12-13）
 
-认证检查点与只读对账 [PR #61](https://github.com/bruceblink/ramag-platform/pull/61) 的 [CI 49122506210](https://github.com/bruceblink/ramag-platform/actions/runs/49122506210) 四门禁通过，Rebase 合并为 `8cfef414dbd43ebc3828cb24b5c7e3b59e81b365`，文件树一致。顺序提交候选 [PR #62](https://github.com/bruceblink/ramag-platform/pull/62) 已对齐该主线，CI 待验收。新增 [CoordinatedJournal](../crates/ramag-infra-system/src/summary/scope_recovery/store/checkpoint/coordination.rs)，消费并持有两个存储对象及原目录协作锁，不提供可绕过协调的可变存储引用。绑定前及每次提交前核对两个保留目录 fd 的设备号/inode 不同、作用域身份一致、已确认历史逐字节相等、正式文件与内存一致且无 pending；拒绝缺口、分歧及已阻断实例，不从不确定后缀自动签发认证。调用者负责独立确认事件、真实内核身份及外部可信历史下限。
+认证检查点与只读对账 [PR #61](https://github.com/bruceblink/ramag-platform/pull/61) 的 [CI 49122506210](https://github.com/bruceblink/ramag-platform/actions/runs/49122506210) 四门禁通过，Rebase 合并为 `8cfef414dbd43ebc3828cb24b5c7e3b59e81b365`，文件树一致。顺序提交 [PR #62](https://github.com/bruceblink/ramag-platform/pull/62) 的 [CI 49124796707](https://github.com/bruceblink/ramag-platform/actions/runs/49124796707) 四门禁通过，Rebase 合并为 `95cbcc4988233c8bd525bf94c7f2fbba143c3a24`，合并树一致；#61 后置 CI 49124758130 四门禁通过。新增 [CoordinatedJournal](../crates/ramag-infra-system/src/summary/scope_recovery/store/checkpoint/coordination.rs)，消费并持有两个存储对象及原目录协作锁，不提供可绕过协调的可变存储引用。绑定前及每次提交前核对两个保留目录 fd 的设备号/inode 不同、作用域身份一致、已确认历史逐字节相等、正式文件与内存一致且无 pending；拒绝缺口、分歧及已阻断实例，不从不确定后缀自动签发认证。调用者负责独立确认事件、真实内核身份及外部可信历史下限。
 
 显式 commit_confirmed 先在模型副本校验身份、owner epoch、revision 与状态转换；模型拒绝不改写文件。随后依次完成 JournalStore 原子持久化、对同一规范历史的 HMAC 认证及 CheckpointStore 原子持久化。仅两阶段成功才报告本次提交确认。任何观察到的存储失败永久阻断本协调器，不重试、不回滚磁盘、不删除 pending；last_confirmed 仅表示本实例最后共同确认的历史，不代表当前磁盘或内核状态。重新绑定要求当前两个正式文件精确一致，无未决文件；重放仍须新的 recovery claim，不能恢复旧执行权。此协议不提供两个独立文件间的原子事务、外部可信锚点同步或活内核回收证明。
 
@@ -215,6 +215,17 @@ Sprite Linux stable 1.100.1：新增 8 项定向测试，库全量 226 passed、
 写入前在三锁下重新核对全部源字节及档案状态，采用既有排他创建、完整写入、文件同步、同目录 no-replace rename、目录 fsync。每个独立档案目录只允许一次成功保全，固定 recovery-evidence.auth 和 recovery-evidence.next 文件名。未完成或既有档案拒绝覆盖，不自动重试；读档案时 pending 阻断，成功认证只证明历史快照内容。过程不提升、删除或重写任何源文件，不签发历史事件，不恢复旧授权。
 
 Sprite Linux stable 1.100.1：新增 8 项定向测试，库全量 234 passed、0 failed、4 ignored（固定子进程夹具均由父测试显式执行），既有真实进程边界 3/3；全目标严格 Clippy、Rustfmt、源码尺寸、日志规范和 diff 检查通过。验证原始字节无损保存、缺失/空区别、认证域隔离、不同密钥、完整身份、篡改、格式/长度、文件权限/链接/上限、三锁/目录别名、写前源变化和档案不覆盖。实际子进程分别在档案文件同步、重命名、目录同步后退出，原四个源文件保持不变，旧日志 pending 继续阻断恢复；注入 I/O 失败也不自动重试或处置源。未证明断电、真实介质故障、同 UID 恶意并发、密钥管理和独立可信历史下限持久保存。证据保全不等于处置批准；后续须绑定独立授权与实际内核身份/资源回收证据，防止仅凭认证历史移除未确认记录或恢复旧执行权。J1-A 保持开放。
+
+
+#### J1-A Linux 实际作用域身份与只读占用核验候选（2026-12-13）
+
+前向缺口修复 [PR #63](https://github.com/bruceblink/ramag-platform/pull/63) 已对齐 #62 合并主线，CI 49127359316 待验收；证据保全切片保持独立，后续新增 [ObservedScope](../crates/ramag-infra-system/src/summary/scope_recovery/kernel.rs)。不从请求或档案选择路径；可信本地 launcher/recovery owner 提供已打开目录 fd 与独立期待 ScopeIdentity。要求 cgroup v2 文件系统、目录类型和非零链接/ inode；用 statx MNT_ID 获取实际挂载 ID，缺失则拒绝；用固定可信 procfs boot_id、当前线程 cgroup namespace fd（NSFS）取得启动与命名空间身份。逻辑 scope ID、资源代次由调用者提供，不能由内核推导。核对实际 boot ID、namespace inode、mount ID、目录设备和 inode，绑定与每次观测前后均重新检查。新建可信作用域可捕获候选身份，但不得用此接口为恢复时的新目录补签旧身份。
+
+固定相对名称 cgroup.events 与 cgroup.procs 只读、NOFOLLOW、NONBLOCK、CLOEXEC 打开，验证同 cgroup2 文件系统、设备、挂载及普通文件。events 总量限制 4096 字节，严格解析唯一 populated 值；procs 只读首字节判断是否有直接成员，不枚举 PID。两次 events 中间观察 procs，只有两次 populated=0 且无成员才返回 EmptyObserved，两次 populated=1 返回 Populated，其他返回 Inconsistent；格式、身份或读取失败拒绝。observe_evidence 要求认证档案内最低历史的完整逻辑及内核身份与当前绑定一致，返回证据 SHA-256 摘要及本次观测，不证明历史文件仍为当前状态，不产生授权。
+
+Sprite Linux 6.12.119-fly、UID 1001 委派 cgroup v2：新增 4 项常规测试，库全量 238 passed / 5 ignored（4 个固定 helper 由父测试显式执行，1 个委派 cgroup 测试显式单独执行），既有真实进程边界 3/3。实际专项最终代码连续三轮通过：独立新建两个测试组，核验 5 个实际内核身份字段及不同目录拒绝；空组观测、固定自加入组子进程在途 populated、直接子进程实际 wait 后空组、删除后的保留 fd 拒绝；认证证据关联及逻辑 ID 不符拒绝，未遗留测试组。严格 Clippy、Rustfmt、源码尺寸、日志规范与 diff 检查通过。库本身不创建、迁移、终止、删除进程或 cgroup；只有显式隔离测试夹具执行上述操作。
+
+观测非原子，不能证明之后仍为空、实际 wait/reap、无僵尸或双管道关闭，也不证明旧 mount ID/inode 不复用、可信 procfs 不被替换、同 UID 恶意并发隔离或 Guardian 持久恢复。禁止将 EmptyObserved、认证档案或其关联摘要作为未确认记录删除授权。后续优先完成实际跨 Guardian 退出的资源所有权/回收证据与外部授权，再确定 pending 处置；生产执行器、密钥及防回滚独立信任边界仍未验收，不关闭 J1-A。
 
 ## 7. 计划变更与冲突控制
 
