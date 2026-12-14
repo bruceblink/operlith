@@ -61,6 +61,7 @@ fn child_body(
     ready: RawFd,
     output: RawFd,
     scope: RawFd,
+    hold_after_start: bool,
 ) -> ! {
     // SAFETY: fork-like clone3 returns into this fixed code in the child.
     // All ranges and raw handles were prepared in the parent; only raw
@@ -95,6 +96,17 @@ fn child_body(
             libc::_exit(85);
         }
         libc::close(ready);
+        // A separate fixed negative fixture stays alive after the start
+        // marker until the retained owner stops it. No new command input.
+        if hold_after_start {
+            let mut item = libc::pollfd {
+                fd: -1,
+                events: 0,
+                revents: 0,
+            };
+            libc::poll(&mut item, 1, 3000);
+            libc::_exit(86);
+        }
         if libc::write(output, DATA.as_ptr().cast(), DATA.len()) != DATA.len() as isize {
             libc::_exit(84);
         }
@@ -134,6 +146,14 @@ impl Drop for AtomicFixture {
 
 impl AtomicFixture {
     fn spawn(group: &Group, fence: &CustodyFence) -> TestResult<Self> {
+        Self::spawn_fixed(group, fence, false)
+    }
+
+    fn spawn_fixed(
+        group: &Group,
+        fence: &CustodyFence,
+        hold_after_start: bool,
+    ) -> TestResult<Self> {
         let scope = fs::open(
             &group.0,
             OFlags::PATH | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
@@ -162,7 +182,7 @@ impl AtomicFixture {
         // no CLONE_VM or CLONE_FILES. The child never returns to Rust.
         let child = unsafe { libc::syscall(libc::SYS_clone3, &args, size_of::<CloneArgs>()) };
         if child == 0 {
-            child_body(ranges, gate, ready, output, scope_fd);
+            child_body(ranges, gate, ready, output, scope_fd, hold_after_start);
         }
         if child < 0 {
             // The kernel may have written raw_pidfd even though creation
@@ -537,47 +557,6 @@ fn atomic_gate_post_release_policy_blocks_publication() -> TestResult {
     Ok(())
 }
 
-#[test]
-#[ignore = "requires explicit non-root delegated cgroup v2 and clone3"]
-fn atomic_gate_post_release_custody_loss_disables_session() -> TestResult {
-    for case in [
-        StartCase::LoseCustodyAfterRelease,
-        StartCase::RevokeAndLoseCustodyAfterRelease,
-    ] {
-        let group = Group::new()?;
-        let (mut fence, peer) = group.fence()?;
-        let mut peer = Some(peer);
-        let mut session = LocalSummarySession::new(NonZeroU64::MIN);
-        let grant = ok(session.issue_local_grant(Duration::from_secs(10)))?;
-        let cancellation = Cancellation::default();
-        let mut permit =
-            ok(session.admit_custodied_fixture(&grant, REQUEST, &cancellation, &mut fence))?;
-        ok(permit.checkpoint())?;
-        let fixture = AtomicFixture::spawn(&group, permit.fence)?;
-        let (result, observer) = finish(permit, fixture, case, &mut peer)?;
-        assert_eq!(result, Err(InvocationError::CustodyUnavailable));
-        verify_reaped(&observer);
-        assert!(fence.is_blocked());
-        assert_eq!(
-            ok(session.poll_retained_child_reap())?,
-            RetainedChildReap::NoRetainedOwner
-        );
-        assert_eq!(
-            session.invoke(&grant, REQUEST, &cancellation),
-            Err(InvocationError::StateUnavailable)
-        );
-        assert_eq!(
-            session.issue_local_grant(Duration::from_secs(1)).err(),
-            Some(InvocationError::StateUnavailable)
-        );
-        // Physical emptiness is cleanup evidence, not restored custody.
-        assert!(
-            stdfs::read_to_string(group.0.join("cgroup.procs"))?
-                .trim()
-                .is_empty()
-        );
-        assert!(fence.observe().is_err());
-        stdfs::remove_dir(&group.0)?;
-    }
-    Ok(())
-}
+mod post_release_custody;
+
+mod live_gate;

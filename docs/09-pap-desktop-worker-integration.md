@@ -361,6 +361,14 @@ Sprite Linux / Rust stable 1.100.1 验证：常规库 249 passed / 0 failed / 20
 
 Sprite Linux / Rust stable 1.100.1：常规库 249 passed / 0 failed / 21 ignored，真实委派 cgroup 专项五轮 55/55（每轮十一项），进程边界集成 3/3，严格 Clippy、Rustfmt、源码尺寸、日志与 diff 检查通过；无残留专项作用域，Cargo.lock 不变。该切片只验证已退出固定直接子进程的确定性收集前状态，不证明执行中持续保管、完整进程树回收、真实 Worker 或生产 Launcher。不改变 PAP 运行接口，J1-A / S4-B 保持开放，不提前进入 J1-B/J3/J4。
 
+#### J1-A 运行中保管失效与原始进程回收（2026-12-14）
+
+[PR #77](https://github.com/bruceblink/ramag-platform/pull/77) 已 Rebase 合并为 `bca6ca7c5efc477d5724afbb4a0c258e189aee4e`，受测树一致、源分支删除，[主线 CI 49241881029](https://github.com/bruceblink/ramag-platform/actions/runs/49241881029) 四门禁通过。PAP [PR #74](https://github.com/bruceblink/personal-agent-platform/pull/74) 已合并为 `5f984580048279ea9ec051623917e56982f6eafb`，适用 PR 门禁通过，新增特权标记仍须实际核验。
+
+新增固定测试子进程模式：正常授权释放门控，读取独立开始标记，使用原 pidfd 的非消费 wait 确认子进程仍活着；关闭保管对端（分别覆盖单独失效及同时撤销），再次确认活性，随后交给原 Owner 进入既有收集/回收路径。两场景均返回 CustodyUnavailable，实际 wait 回收、无保留 Owner、fence 持续阻断、拒绝旧/新授权、物理作用域为空。子进程仅固定有界等待，不接收外部命令。将原 post-release 回归移入独立模块，修复测试借用生命周期；atomic.rs 为 562 行，符合源码尺寸限制。
+
+Sprite Linux / Rust stable 1.100.1：常规库 249 passed / 0 failed / 22 ignored；真实委派 cgroup 专项五轮 60/60；进程边界集成 3/3；严格 Clippy、Rustfmt、源码尺寸、日志及 diff 检查通过，无残留专项作用域。首次编译的生命周期错误已修复。仅证明固定活子进程在确定性失效后进入既有回收链，不证明持续隔离、任意并发时序、完整树回收或生产 Launcher；J1-A/S4-B 保持开放。
+
 ## 7. 计划变更与冲突控制
 
 唯一实施队列仍为 01-development-plan.md；已同步 Capability First 主线及授权协议例外，保留历史、在途维护、0.11.0 发布门禁、独立进程/存储/凭据和发布。原候选先归档、不提前执行的历史决策见合并 PR #45。完成的 J0 移出当前队列，证据保留在本节和基线说明。
