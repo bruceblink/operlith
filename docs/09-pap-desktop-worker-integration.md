@@ -309,6 +309,16 @@ cc -std=c17 -Wall -Wextra -Werror -Wpedantic -O2 scripts/system-summary-test/ato
 
 最终 Sprite Linux 6.12.119-fly、UID 1001、GCC 15.2.0：严格编译、五轮正负向 10/10、缺少显式参数及额外参数拒绝 2/2，输出 ATOMIC_CGROUP_PROBE_PASS；无残留测试组，Rustfmt、源码尺寸、日志及 diff 检查通过。未将初次失败计为通过。该实验仅验证当前环境的内核原子创建能力和原 pidfd 取得/失败契约；C 夹具独立于 Rust workspace，不接入生产 Launcher 或 CI，不修改既有 CI 触发规则。其他内核、委派权限、seccomp、冻结或不可用控制器环境可能拒绝；正常执行后的迁移限制、安装身份、最小权限、继承 FD、可信启动集成、持续隔离和完整进程树回收仍需单独验收。J1-A 与 PAP S4-B 保持开放，PAP 代码未变更，不提前启动 J1-B/J3/J4。
 
+#### J1-A 原 pidfd 身份接管核验（2026-12-14）
+
+Ramag [PR #72](https://github.com/bruceblink/ramag-platform/pull/72) 独立 C 实验严格编译及最终五轮正负向专项、合并前再三轮复验通过，Rebase 合并为 `ebdaf48fa5d41efe035bf2ae2e5f3204b9e6d74f`，文件树 `769e81174fa8b952d04e359f6edcc99b34dbf4c5` 与受测候选一致。该纯本地实验/文档切片按现行规则不触发 Desktop CI；其前一主线 [CI 49215982960](https://github.com/bruceblink/ramag-platform/actions/runs/49215982960) Source/Linux/macOS/Windows 已全部成功。独立区分真实专项通过与未触发 CI。
+
+新增内部 [pidfd_identity](../crates/ramag-infra-system/src/summary/invocation/fixture_child/pidfd_identity.rs) 核验，接入既有 Owner 的 pidfd_open 成功取得 OwnedFd 后、保留或信号操作前的检查。要求 CLOEXEC；在可信 procfs 的 /proc/thread-self/fdinfo 目录通过原 fd 号有界读取对应记录（4 KiB 上限），验证目录及记录文件系统和普通文件类型、唯一 Pid 与 NSpid 正整数完整匹配预期直接子进程 PID，拒绝重复/缺失、溢出、非规范值和多级 PID 翻译；允许无关字段。通过原 fd 的 waitid WNOWAIT 再核验当前父进程可等待。读取 fdinfo 本身不能证明父子归属；失败不取得有效执行身份，也不根据记录发信号、重开数字 PID 或替代原句柄。原有独占 wait、清理预算、结果与保管门禁不变。尚不提供从不可信数字 PID/fd、持久日志或外部请求取得所有权的接口。
+
+新增四项 [身份校验测试](../crates/ramag-infra-system/src/summary/invocation/fixture_child/pidfd_identity/tests.rs)：严格有界字段解析，两个同父且真实可等待子进程互换句柄拒绝，普通 fd、无 CLOEXEC、自身 pidfd、已回收句柄拒绝，以及未消费退出状态的核验。固定测试仅清理自身独占直接子进程。Sprite Linux 6.12.119-fly / Rust stable 1.100.1：常规库 249 passed / 0 failed / 16 ignored，真实 cgroup 专项三轮 18/18、原进程边界集成 3/3；严格 Clippy、Rustfmt、源码尺寸、日志及 diff 检查通过，无残留测试作用域。Cargo.lock 不变。
+
+该切片仍依赖可信 procfs、匹配 PID 命名空间与独占 wait；不兼容或无法观测的 fdinfo 保守拒绝，不声称所有内核均支持。核验目前接入既有 pidfd_open 路径，不是 clone3 原始 pidfd 的生产 Launcher 接管。下一步应在固定可信启动者中验证原始创建结果直接移交给 Rust owner、继承 FD 清单与准入门控，禁止失败的 clone3 输出槽被解释为所有权。仍需生产安装、最小权限、持续隔离和完整树回收；J1-A、PAP S4-B 保持开放，不修改 PAP 代码或启动 J1-B/J3/J4。
+
 ## 7. 计划变更与冲突控制
 
 唯一实施队列仍为 01-development-plan.md；已同步 Capability First 主线及授权协议例外，保留历史、在途维护、0.11.0 发布门禁、独立进程/存储/凭据和发布。原候选先归档、不提前执行的历史决策见合并 PR #45。完成的 J0 移出当前队列，证据保留在本节和基线说明。
