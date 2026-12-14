@@ -343,6 +343,16 @@ Ramag [PR #74](https://github.com/bruceblink/ramag-platform/pull/74) 的 [CI 492
 
 仅证明固定测试门控及授权撤销与控制字节写入的互斥锁排序。取消标志、期限、保管、成员观察与实际子进程读门控不是同一原子事务；门控之后的变化仍须执行中的策略和回收门禁处理，不承诺硬时限或持续隔离。未接入生产 Launcher、可信安装及原子生产授权，未证明完整进程树回收或跨平台执行。J1-A 与 PAP S4-B 保持开放，PAP 代码未变更，不提前进入 J1-B/J3/J4。
 
+#### J1-A 门控释放后的结果拒绝（2026-12-14）
+
+Ramag [PR #75](https://github.com/bruceblink/ramag-platform/pull/75) 的 [CI 49222934250](https://github.com/bruceblink/ramag-platform/actions/runs/49222934250) Source/Linux/macOS/Windows 四门禁通过；Rebase 合并为 `49b8fa9cbe3f28ae449a9971917258726c0b562d`，文件树 `1c75a111a9da47a7200f4a33e45b5860a6243353` 与 Sprite 受测树一致，源分支已自动删除。[主线 CI 49225024836](https://github.com/bruceblink/ramag-platform/actions/runs/49225024836) 在候选验收时仍在执行。
+
+新增固定 [真实原子夹具](../crates/ramag-infra-system/src/summary/invocation/custodied/tests/atomic.rs) 专项 `atomic_gate_post_release_policy_blocks_publication`。父进程先成功释放门控，再用原 pidfd 的非消费 wait 观察子进程正常退出，子进程独立开始标记和退出状态证明固定载荷已执行。随后在实际收集前确定性触发授权撤销、取消、授权过期、执行期限耗尽四种状态变化。四种情况均保留原 Owner 并进入既有收集和回收链，返回对应错误，无结果字节，确认实际 wait、无保留 Owner、空 cgroup。保留先前六种门控前拒绝及正常返回回归；不依赖定时睡眠触发策略变化。
+
+Sprite Linux / Rust stable 1.100.1 验证：常规库 249 passed / 0 failed / 20 ignored，真实 cgroup 专项五轮 50/50（每轮十个测试，新增专项内含四个子场景），进程边界集成 3/3，严格 Clippy、Rustfmt、源码尺寸、日志及 diff 检查通过。真实专项使用专用委派 cgroup、独立 cgroup/mount namespace 和非 root UID 1001；首次新 cgroup2 挂载失败，改为私有绑定挂载专用作用域，测试结束后确认无残留测试作用域。Cargo.lock 不变。
+
+仅验证固定门控成功后、结果收集前的授权状态变化；不能据此宣称任意时序的取消、撤销、到期与返回原子化，也不证明生产 Launcher、可信安装、持续隔离或完整进程树回收。PAP S4-B 保持开放，PAP 不增加协议、授权或运行时依赖；J1-A 保持开放，不提前进入 J1-B/J3/J4。
+
 ## 7. 计划变更与冲突控制
 
 唯一实施队列仍为 01-development-plan.md；已同步 Capability First 主线及授权协议例外，保留历史、在途维护、0.11.0 发布门禁、独立进程/存储/凭据和发布。原候选先归档、不提前执行的历史决策见合并 PR #45。完成的 J0 移出当前队列，证据保留在本节和基线说明。
