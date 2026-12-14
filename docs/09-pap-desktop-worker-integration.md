@@ -369,6 +369,14 @@ Sprite Linux / Rust stable 1.100.1：常规库 249 passed / 0 failed / 21 ignore
 
 Sprite Linux / Rust stable 1.100.1：常规库 249 passed / 0 failed / 22 ignored；真实委派 cgroup 专项五轮 60/60；进程边界集成 3/3；严格 Clippy、Rustfmt、源码尺寸、日志及 diff 检查通过，无残留专项作用域。首次编译的生命周期错误已修复。仅证明固定活子进程在确定性失效后进入既有回收链，不证明持续隔离、任意并发时序、完整树回收或生产 Launcher；J1-A/S4-B 保持开放。
 
+#### J1-A 活子进程策略拒绝与显式新授权（2026-12-14）
+
+[PR #78](https://github.com/bruceblink/ramag-platform/pull/78) 的 [CI 49244766463](https://github.com/bruceblink/ramag-platform/actions/runs/49244766463) 四门禁通过，Rebase 合并为 `eeed7145b19f9fc53c95d13f37d46523bfd6cdbd`，受测树一致、远程源分支删除；[主线 CI 49249997238](https://github.com/bruceblink/ramag-platform/actions/runs/49249997238) 待确认。PAP [PR #74](https://github.com/bruceblink/personal-agent-platform/pull/74) 已完成合并后的 [Rust CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/49243675220)、[Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/49243675181) 与 [Release preflight](https://github.com/bruceblink/personal-agent-platform/actions/runs/49243675213)；[特权作业](https://github.com/bruceblink/personal-agent-platform/actions/runs/49243675220/job/151496102980) 实际出现 PAP_NATIVE_SYNTHETIC_PROFILE=PASS，完整 S4-B 仍开放。
+
+扩展原固定活子进程门控回归。独立开始标记和原 pidfd 非消费 wait 先确认 child 存活，再确定性触发取消、撤销、授权过期或执行期限耗尽之一，进入既有 collector/Owner 回收路径；四类均返回对应错误、实际 wait、无保留 Owner、原 fence 未阻断、原作用域为空。在确认回收后，显式签发替代授权，旧授权拒绝；新授权使用独立新作用域完成固定正例并确认回收。保留保管失效及同时撤销的负例，确认永久禁用会话与普通策略拒绝的区别。不恢复旧授权或自动重试，不证明回收前任意并发竞争的全局原子性，不复用旧作用域作为生产合同。
+
+Sprite Rust stable 1.100.1：常规库 249 passed / 0 failed / 23 ignored，真实委派 cgroup 专项五轮 65/65（每轮十三项，新增专项内含四种负例及各自新授权正例），进程边界集成 3/3；严格 Clippy、Rustfmt、源码尺寸、日志与 diff 检查通过，无残留专项作用域。Cargo.lock 不变。仅固定子进程回归，不证明持续内核隔离、完整树回收、可信生产 Launcher 或任意时序的授权原子性。J1-A / S4-B 保持开放。
+
 ## 7. 计划变更与冲突控制
 
 唯一实施队列仍为 01-development-plan.md；已同步 Capability First 主线及授权协议例外，保留历史、在途维护、0.11.0 发布门禁、独立进程/存储/凭据和发布。原候选先归档、不提前执行的历史决策见合并 PR #45。完成的 J0 移出当前队列，证据保留在本节和基线说明。
