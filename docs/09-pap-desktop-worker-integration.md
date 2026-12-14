@@ -385,6 +385,14 @@ Sprite Rust stable 1.100.1：常规库 249 passed / 0 failed / 23 ignored，真�
 
 Sprite Rust stable 1.100.1：常规库 249 passed / 0 failed / 24 ignored；真实委派 cgroup 专项五轮 70/70（每轮十四项，新增专项覆盖四种策略拒绝组合）；进程边界集成 3/3；严格 Clippy、Rustfmt、源码尺寸、日志与 diff 检查通过，无残留专项作用域，Cargo.lock 不变。仅证明受控夹具内独立成员的所有权边界与会话不可恢复性，不证明任意进程树回收、持续隔离或生产 Launcher。J1-A / S4-B 保持开放。
 
+#### J1-A 保管校验下的待回收证据持久化（2026-12-14）
+
+[PR #80](https://github.com/bruceblink/ramag-platform/pull/80) 的 [CI 49260251691](https://github.com/bruceblink/ramag-platform/actions/runs/49260251691) 四项通过，Rebase 合并为 `f45d533af718f08d1f519c54084c5c7550e3ffbc`，合并树 `a1fe0ca220a14b0d0e93230d08266f54f042eb5b` 与受测树一致；[主线 CI 49274727438](https://github.com/bruceblink/ramag-platform/actions/runs/49274727438) 成功。PAP [PR #75](https://github.com/bruceblink/personal-agent-platform/pull/75) 已合并为 `8aae45945ce4972b804481fa58770393b9c43c1c`，适用 [主线 Rust CI 49302251127](https://github.com/bruceblink/personal-agent-platform/actions/runs/49302251127) 五项成功，[特权作业](https://github.com/bruceblink/personal-agent-platform/actions/runs/49302251127/job/151697334619) 实际出现 PAP_NATIVE_SYNTHETIC_EXEC_FD=PASS；只关闭固定合成执行描述符子切片，不关闭 S4-B。
+
+新候选为 GuardedRecovery 增加受限 record_reap_pending 接口。仅在本实例已确认 RecoveryClaimed、实际保管校验通过且作用域真实 populated 时，沿用已确认身份、epoch 与 revision 协调写入一次 ReapPending，提交后再次核验原保管句柄。无 claim、空作用域或已确认待回收记录时不追加事件；提交前保管失效不写入，提交后观察失效则拒绝确认并阻断实例，即使磁盘已保存匹配的日志与 checkpoint。空作用域不是原子进程或完整资源回收证据，不生成 ReclamationObserved、不恢复授权、不取得发送信号或回收其他所有者进程的权限；前后观察不代表持续保管。沿用现有事件格式、鉴别和协调写入，不新增持久格式或依赖。
+
+真实委派 cgroup 专项使用固定测试所有者及实际存活成员，验证空作用域、一次确认、提交前及提交后 lifeline 失效、独立所有者自行清理后仍不产生回收完成记录。重新打开经鉴别的日志与 checkpoint，核对精确历史、revision、epoch 及 ReconcileOutstanding。Sprite Rust stable 1.100.1：常规库 249 passed / 0 failed / 25 ignored；新专项五轮 5/5，每轮三种提交时序，共 15 个子场景；既有委派 cgroup 调用回归 14/14，既有实际保管者退出回归 1/1（含三个子场景），进程集成 3/3；严格 Clippy、Rustfmt、源码尺寸、日志和 diff 门禁通过，无残留专项作用域，Cargo.lock 不变。首次编译发现多余 mut 警告并已修复。不证明进程树回收、持续隔离、实际异常重启后全量资源归属或生产 Launcher；J1-A / S4-B 保持开放。
+
 ## 7. 计划变更与冲突控制
 
 唯一实施队列仍为 01-development-plan.md；已同步 Capability First 主线及授权协议例外，保留历史、在途维护、0.11.0 发布门禁、独立进程/存储/凭据和发布。原候选先归档、不提前执行的历史决策见合并 PR #45。完成的 J0 移出当前队列，证据保留在本节和基线说明。

@@ -217,6 +217,9 @@ pub enum RecoveryFenceError {
     Journal(CoordinationError),
     IdentityMismatch,
     AlreadyClaimed,
+    ClaimRequired,
+    ReapPendingAlreadyRecorded,
+    ScopeNotPopulated,
     Unavailable,
 }
 
@@ -231,15 +234,16 @@ impl From<CoordinationError> for RecoveryFenceError {
     }
 }
 
-/// Narrow one-claim recovery candidate. Owns the coordinated stores and
-/// original-handle fence; does not expose either mutably. No launch,
-/// signal, grant or reclamation operation is provided. On loss after a
-/// durable write, the disk may contain the claim, but this object never
-/// acknowledges it and cannot retry or authorize a further claim.
+/// Narrow one-claim recovery candidate with a bounded pending observation.
+/// Owns the coordinated stores and original-handle fence without exposing
+/// either mutably. No launch, signal, grant or reclamation operation is provided. On loss after a
+/// durable write, the disk may contain the event, but this object never
+/// acknowledges it and cannot retry or authorize further events.
 pub struct GuardedRecovery<'a> {
     pair: CoordinatedJournal<'a>,
     fence: CustodyFence,
     claimed: bool,
+    pending_recorded: bool,
     blocked: bool,
 }
 
@@ -259,6 +263,7 @@ impl<'a> GuardedRecovery<'a> {
             pair,
             fence,
             claimed: false,
+            pending_recorded: false,
             blocked: false,
         })
     }
@@ -306,6 +311,64 @@ impl<'a> GuardedRecovery<'a> {
                 Ok(epoch)
             }
             Err(error) => {
+                self.blocked = true;
+                Err(error)
+            }
+        }
+    }
+
+    /// Record one real populated-scope observation after an acknowledged
+    /// recovery claim. This records pending work, never reclamation, a stop
+    /// request, or authority to signal any member. An empty observation is
+    /// inert: even an empty scope does not prove the original children were
+    /// reaped. Check custody before and after the coordinated writes;
+    /// these are observations, not a continuous custody guarantee.
+    /// Returns the acknowledged revision, not a lease or a current snapshot.
+    pub fn record_reap_pending(&mut self) -> Result<NonZeroU64, RecoveryFenceError> {
+        self.record_reap_pending_with(|| {})
+    }
+
+    fn record_reap_pending_with(
+        &mut self,
+        after_commit: impl FnOnce(),
+    ) -> Result<NonZeroU64, RecoveryFenceError> {
+        if self.blocked {
+            return Err(RecoveryFenceError::Unavailable);
+        }
+        if !self.claimed {
+            return Err(RecoveryFenceError::ClaimRequired);
+        }
+        if self.pending_recorded {
+            return Err(RecoveryFenceError::ReapPendingAlreadyRecorded);
+        }
+        let observation = self.observe()?;
+        if observation.occupancy != Occupancy::Populated {
+            return Err(RecoveryFenceError::ScopeNotPopulated);
+        }
+        let confirmed = self.pair.last_confirmed();
+        let identity = confirmed.identity();
+        let epoch = confirmed.owner_epoch();
+        let revision = confirmed.revision();
+        let result = (|| {
+            if observation.identity != identity {
+                return Err(RecoveryFenceError::IdentityMismatch);
+            }
+            self.pair
+                .commit_confirmed(identity, epoch, revision, ScopeEvent::ReapPending)?;
+            after_commit();
+            // Occupancy may have changed; this is a historical pending
+            // observation. Only custody continuity is required here.
+            self.fence.observe()?;
+            Ok(self.pair.last_confirmed().revision())
+        })();
+        match result {
+            Ok(revision) => {
+                self.pending_recorded = true;
+                Ok(revision)
+            }
+            Err(error) => {
+                // A durable write may already exist. Never acknowledge it
+                // after loss, retry it automatically, or restore authority.
                 self.blocked = true;
                 Err(error)
             }
