@@ -36,14 +36,45 @@ impl IsolatedFixturePermit<'_> {
         let result = (|| {
             let pid = owner
                 .live_pid()
+                .map_err(|_| InvocationError::ChildMembershipUnconfirmed)?
                 .ok_or(InvocationError::ChildMembershipUnconfirmed)?;
             let member = fence
                 .contains_member(pid)
                 .map_err(|_| InvocationError::CustodyUnavailable)?;
-            if !member || owner.live_pid() != Some(pid) {
+            if !member || owner.live_pid().ok() != Some(Some(pid)) {
                 return Err(InvocationError::ChildMembershipUnconfirmed);
             }
             Ok(())
+        })();
+        if result.is_err() {
+            self.session.disabled.store(true, Ordering::Release);
+        }
+        result
+    }
+
+    /// Sample membership before each collection iteration, using the same
+    /// original child identity. Natural exit during an observation is not
+    /// treated as proof of membership or reclamation; the existing wait,
+    /// both EOFs, final empty scope and policy checks still govern output.
+    pub(super) fn observe_bound_child(
+        &self,
+        owner: &Owner,
+        fence: &mut CustodyFence,
+    ) -> Result<(), InvocationError> {
+        let result = (|| {
+            let Some(pid) = owner
+                .live_pid()
+                .map_err(|_| InvocationError::ChildMembershipUnconfirmed)?
+            else {
+                return self.check_custody(fence, false);
+            };
+            let member = fence
+                .sample_live_member(pid)
+                .map_err(|_| InvocationError::CustodyUnavailable)?;
+            let after = owner
+                .live_pid()
+                .map_err(|_| InvocationError::ChildMembershipUnconfirmed)?;
+            check_observed_membership(pid, member, after)
         })();
         if result.is_err() {
             self.session.disabled.store(true, Ordering::Release);
@@ -74,6 +105,21 @@ impl IsolatedFixturePermit<'_> {
     }
 }
 
+// A negative observation remains a rejection even if the child exits
+// during the read. Positive membership plus observed exit may proceed to
+// the existing actual wait/EOF/final empty-scope checks, not to publication.
+fn check_observed_membership(
+    pid: u32,
+    member: bool,
+    after: Option<u32>,
+) -> Result<(), InvocationError> {
+    match (member, after) {
+        (true, Some(current)) if current == pid => Ok(()),
+        (true, None) => Ok(()),
+        _ => Err(InvocationError::ChildMembershipUnconfirmed),
+    }
+}
+
 /// A local fixture permit retaining its original custody observation
 /// context. Only the caller's already owned fixed direct child is accepted.
 /// No path, PID, executable selection, or worker/network authorization.
@@ -90,8 +136,9 @@ impl CustodiedFixturePermit<'_> {
     }
 
     /// Accept only a live, already-joined direct child. The retained pidfd
-    /// brackets one bounded cgroup membership observation; migration after
-    /// observation is not prevented. Failures still transfer cleanup to Owner.
+    /// brackets bounded membership observations at handoff and collection.
+    /// Migration between observations is not prevented. Failures still
+    /// transfer cleanup to Owner.
     pub fn run_child(self, child: std::process::Child) -> Result<Vec<u8>, InvocationError> {
         let Self { permit, fence } = self;
         let owner = Owner::new(child);
@@ -102,3 +149,20 @@ impl CustodiedFixturePermit<'_> {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod observed_membership_tests {
+    use super::*;
+
+    #[test]
+    fn absence_is_not_excused_by_an_exit_race() {
+        assert_eq!(check_observed_membership(42, true, Some(42)), Ok(()));
+        assert_eq!(check_observed_membership(42, true, None), Ok(()));
+        for (member, after) in [(false, Some(42)), (false, None), (true, Some(43))] {
+            assert_eq!(
+                check_observed_membership(42, member, after),
+                Err(InvocationError::ChildMembershipUnconfirmed)
+            );
+        }
+    }
+}

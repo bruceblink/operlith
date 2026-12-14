@@ -76,10 +76,16 @@ else:
 sys.stdout.write('{"captured_unix_ms":1,"cpu_percent":{"availability":"Available","value":25},"memory_bytes":{"availability":"Available","value":{"used":1,"total":2}}}')
 sys.stdout.flush()
 "#;
-        let mut child = Command::new("/usr/bin/python3")
-            .args(["-I", "-S", "-c", SCRIPT])
-            .arg(self.0.join("cgroup.procs"))
-            .arg(if stall { "stall" } else { "sample" })
+        self.spawn_joined(
+            Command::new("/usr/bin/python3")
+                .args(["-I", "-S", "-c", SCRIPT])
+                .arg(self.0.join("cgroup.procs"))
+                .arg(if stall { "stall" } else { "sample" }),
+        )
+    }
+
+    fn spawn_joined(&self, command: &mut Command) -> io::Result<Child> {
+        let mut child = command
             .env_clear()
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
@@ -141,10 +147,9 @@ fn real_custodied_result_or_loss_is_fail_closed() -> TestResult {
         let cancel = Cancellation::default();
         let mut permit = ok(session.admit_custodied_fixture(&grant, REQUEST, &cancel, &mut fence))?;
         ok(permit.checkpoint())?;
-        let child = group.spawn(loss)?;
+        let mut child = group.spawn(loss)?;
         // The internal Owner consumes this direct child's actual wait.
-        let pid = Pid::from_raw(i32::try_from(child.id())?).ok_or("invalid fixture pid")?;
-        let observer = pidfd_open(pid, PidfdFlags::empty());
+        let observer = membership::observe_child(&mut child)?;
         let result = if loss {
             std::thread::scope(|scope| {
                 scope.spawn(move || {
@@ -154,11 +159,11 @@ fn real_custodied_result_or_loss_is_fail_closed() -> TestResult {
                 permit.run_child(child)
             })
         } else {
-            let result = permit.run_child(child);
+            let result = residual_scope::collect_after_successful_exit(permit, child, &observer)?;
             drop(peer);
             result
         };
-        verify_reaped(&ok(observer)?);
+        verify_reaped(&observer);
         if loss {
             assert_eq!(result, Err(InvocationError::CustodyUnavailable));
             assert!(fence.is_blocked());

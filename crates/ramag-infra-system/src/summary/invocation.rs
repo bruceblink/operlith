@@ -421,12 +421,12 @@ impl IsolatedFixturePermit<'_> {
         let outcome = if let Some(error) = initial_rejection {
             owner.stop(StopReason::Policy(error))
         } else {
-            owner.run_guarded(|| {
+            owner.run_guarded(|child| {
                 // A custody failure is checked even when a local grant has
                 // also been revoked. The direct-child owner remains responsible
                 // for its original pidfd and bounded cleanup.
                 if let Some(fence) = fence.as_deref_mut()
-                    && let Err(error) = self.check_custody(fence, false)
+                    && let Err(error) = self.observe_bound_child(child, fence)
                 {
                     return Some(StopReason::Policy(error));
                 }

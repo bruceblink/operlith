@@ -152,6 +152,39 @@ impl CustodyFence {
         result
     }
 
+    /// Sample one live child's membership without classifying occupancy.
+    /// A live child may exit during the reads; that is not by itself a
+    /// lost custodian or an invalid scope handle. The caller brackets this
+    /// sample with the original child pidfd and rejects negative samples.
+    /// Admission, recovery, and final empty-scope observations remain strict.
+    pub(in crate::summary) fn sample_live_member(
+        &mut self,
+        pid: u32,
+    ) -> Result<bool, CustodyError> {
+        if self.lost {
+            return Err(CustodyError::Unavailable);
+        }
+        let result = (|| {
+            self.lifeline.check()?;
+            if !fcntl_getfd(&self.scope.dir)?.contains(FdFlags::CLOEXEC) {
+                return Err(CustodyError::InvalidHandle);
+            }
+            let found = self
+                .scope
+                .contains_member(pid)
+                .map_err(CustodyError::Kernel)?;
+            if !fcntl_getfd(&self.scope.dir)?.contains(FdFlags::CLOEXEC) {
+                return Err(CustodyError::InvalidHandle);
+            }
+            self.lifeline.check()?;
+            Ok(found)
+        })();
+        if result.is_err() {
+            self.lost = true;
+        }
+        result
+    }
+
     /// Check liveness before and after the real scope observation.
     /// Neither an empty scope nor a live custodian grants execution,
     /// reaping or pending-file disposal authority.
