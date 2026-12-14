@@ -262,6 +262,14 @@ Sprite Linux 6.12.119-fly、非 root 委派 cgroup v2、Rust stable 1.100.1：�
 
 Sprite Linux：常规库 243 passed、0 failed、11 ignored（固定 helper 和真实委派专项另有显式入口），既有进程边界集成 3/3；实际固定子进程正常返回及静默通道断开两个场景各连续三轮，6/6；失效场景不返回数据，实际直接 child 回收，后续授权与执行拒绝，无残留测试组。严格 Clippy、Rustfmt、源码尺寸、日志及 diff 检查通过。首次源文件超长经模块拆分修复，首轮 25/25.0 JSON 比较预期对齐原有类型后复验通过。未证明生产启动、全树回收、独立防回滚锚点、PAP/Worker 连接或结果出站。J1-A 与 PAP S4-B 保持开放。
 
+#### J1-A 残留作用域与结果发布回归（2026-12-14）
+
+Ramag [PR #68](https://github.com/bruceblink/ramag-platform/pull/68) 的 [PR CI 49197870593](https://github.com/bruceblink/ramag-platform/actions/runs/49197870593) 四门禁通过，Rebase 合并为 `72d6624c75ff2d9a31b7b65cd5b08e97a1d44a70`，文件树 `88f493665eee9dbdf00a06a908e550fee78862af` 与受测候选一致。PAP 对照 [PR #72](https://github.com/bruceblink/personal-agent-platform/pull/72) 的 [Rust CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/49198209816) 三平台及 [Desktop CI](https://github.com/bruceblink/personal-agent-platform/actions/runs/49198209838) 两平台通过，Rebase 合并为 `245526cb1ffdbb04d91e6df9358618085a528b8f`，文件树 `c2be07699e515bd93af062c95aee3f680666c5c3` 与修正后受测候选一致；PAP [main Rust CI 49203009759](https://github.com/bruceblink/personal-agent-platform/actions/runs/49203009759) 五项通过，含真实特权挂载及固定合成协议作业。Ramag [main Desktop CI 49202995610](https://github.com/bruceblink/ramag-platform/actions/runs/49202995610) 与 PAP [main Desktop CI 49203009887](https://github.com/bruceblink/personal-agent-platform/actions/runs/49203009887) 在本候选形成时仍待完成。
+
+新增 [残留作用域真实回归](../crates/ramag-infra-system/src/summary/invocation/custodied/tests/residual_scope.rs)。第一个场景在有效 grant 与空组准入后引入另一个独立受控 Child，待实际成员加入后调用启动前 checkpoint，必须返回 ChildScopeUnconfirmed。第二个场景在启动前检查通过后引入独立成员，另一个固定 sample child 进入同组、写固定摘要并成功退出；通过原 pidfd 的 WNOWAIT 观察成功退出，随后交给既有 permit，确认真实 wait 已被消费，结果仍因作用域 populated 返回 ChildScopeUnconfirmed。两场景都禁止同一会话再调用和签发，其他成员仍存活，未隐式发送组信号；测试仅使用其原独占 Child 清理，随后观测空组并移除私有组。第二场景故意违反正常空组启动前提以验证最终防线，不能作为可信原子加入证明。
+
+Sprite Linux 6.12.119-fly、UID 1001、已委派 cgroup v2、Rust stable 1.100.1：`cargo test --locked --offline -p ramag-infra-system --lib residual_scope -- --ignored --test-threads=1` 四轮 8/8；常规库 243 passed / 0 failed / 13 ignored，既有 `system_summary_process_boundary` 3/3；严格 Clippy、Rustfmt、源码尺寸、日志与 diff 检查通过，未见该夹具残留作用域。新增两项真实专项保持显式 ignored，不把常规 CI 的忽略作为真实专项证据。仅增加回归及记录，不更改生产授权、进程清理、存储或 Worker 行为，不证明整树回收、实际可信 launcher、原子绑定或独立防回滚锚点。J1-A 与 PAP S4-B 保持开放，J1-B/J3/J4 不提前实施。
+
 ## 7. 计划变更与冲突控制
 
 唯一实施队列仍为 01-development-plan.md；已同步 Capability First 主线及授权协议例外，保留历史、在途维护、0.11.0 发布门禁、独立进程/存储/凭据和发布。原候选先归档、不提前执行的历史决策见合并 PR #45。完成的 J0 移出当前队列，证据保留在本节和基线说明。
