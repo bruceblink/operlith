@@ -3,8 +3,9 @@ use super::*;
 use crate::summary::scope_recovery::kernel::Occupancy;
 
 impl LocalSummarySession {
-    /// Trusted local fixture only. The caller must establish that the
-    /// original custody handles cover the fixed child it will supply.
+    /// Trusted local fixture only. The caller supplies a fresh, live fixed
+    /// child already joined to the original scope; handoff checks membership.
+    /// The caller still owns trusted launch and continuous confinement.
     /// This adds a live fence to the existing local admission, not a
     /// production spawn interface or a grant inferred from a journal.
     pub fn admit_custodied_fixture<'a>(
@@ -27,6 +28,29 @@ impl LocalSummarySession {
 }
 
 impl IsolatedFixturePermit<'_> {
+    fn bind_live_child(
+        &self,
+        owner: &Owner,
+        fence: &mut CustodyFence,
+    ) -> Result<(), InvocationError> {
+        let result = (|| {
+            let pid = owner
+                .live_pid()
+                .ok_or(InvocationError::ChildMembershipUnconfirmed)?;
+            let member = fence
+                .contains_member(pid)
+                .map_err(|_| InvocationError::CustodyUnavailable)?;
+            if !member || owner.live_pid() != Some(pid) {
+                return Err(InvocationError::ChildMembershipUnconfirmed);
+            }
+            Ok(())
+        })();
+        if result.is_err() {
+            self.session.disabled.store(true, Ordering::Release);
+        }
+        result
+    }
+
     pub(super) fn check_custody(
         &self,
         fence: &mut CustodyFence,
@@ -65,9 +89,14 @@ impl CustodiedFixturePermit<'_> {
         self.permit.checkpoint()
     }
 
+    /// Accept only a live, already-joined direct child. The retained pidfd
+    /// brackets one bounded cgroup membership observation; migration after
+    /// observation is not prevented. Failures still transfer cleanup to Owner.
     pub fn run_child(self, child: std::process::Child) -> Result<Vec<u8>, InvocationError> {
         let Self { permit, fence } = self;
-        permit.run_owned_child_with(Owner::new(child), Some(fence))
+        let owner = Owner::new(child);
+        let rejection = permit.bind_live_child(&owner, fence).err();
+        permit.run_owned_child_with(owner, Some(fence), rejection)
     }
 }
 

@@ -105,6 +105,26 @@ impl Owner {
         }
     }
 
+    /// The original retained pidfd must still identify a live waitable
+    /// child. Exclusive wait ownership prevents reuse of its numeric PID.
+    /// No numeric PID is reopened or used to signal here.
+    pub(super) fn live_pid(&self) -> Option<u32> {
+        if self.reaped() {
+            return None;
+        }
+        let fd = self.pidfd.as_ref()?;
+        if !fcntl_getfd(fd).ok()?.contains(FdFlags::CLOEXEC) {
+            return None;
+        }
+        match waitid(
+            WaitId::PidFd(fd.as_fd()),
+            WaitIdOptions::EXITED | WaitIdOptions::NOHANG | WaitIdOptions::NOWAIT,
+        ) {
+            Ok(None) => Some(self._child.id()),
+            _ => None,
+        }
+    }
+
     pub(super) fn reaped(&self) -> bool {
         self.successful_exit.is_some()
     }
@@ -170,7 +190,7 @@ impl Owner {
         self.pipes_discarded = true;
     }
 
-    fn stop(&mut self, reason: StopReason) -> Outcome {
+    pub(super) fn stop(&mut self, reason: StopReason) -> Outcome {
         // One absolute cleanup budget, even if Drop runs after a failed stop.
         // Never renew the budget or publish any partial output.
         let end = *self
