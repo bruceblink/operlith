@@ -219,13 +219,26 @@ Sprite Linux stable 1.100.1：新增 8 项定向测试，库全量 234 passed、
 
 #### J1-A Linux 实际作用域身份与只读占用核验候选（2026-12-13）
 
-前向缺口修复 [PR #63](https://github.com/bruceblink/ramag-platform/pull/63) 已对齐 #62 合并主线，CI 49127359316 待验收；证据保全切片保持独立，后续新增 [ObservedScope](../crates/ramag-infra-system/src/summary/scope_recovery/kernel.rs)。不从请求或档案选择路径；可信本地 launcher/recovery owner 提供已打开目录 fd 与独立期待 ScopeIdentity。要求 cgroup v2 文件系统、目录类型和非零链接/ inode；用 statx MNT_ID 获取实际挂载 ID，缺失则拒绝；用固定可信 procfs boot_id、当前线程 cgroup namespace fd（NSFS）取得启动与命名空间身份。逻辑 scope ID、资源代次由调用者提供，不能由内核推导。核对实际 boot ID、namespace inode、mount ID、目录设备和 inode，绑定与每次观测前后均重新检查。新建可信作用域可捕获候选身份，但不得用此接口为恢复时的新目录补签旧身份。
+前向缺口修复 [PR #63](https://github.com/bruceblink/ramag-platform/pull/63) 的 CI 49127359316 四门禁通过，Rebase 合并为 `ea0b8fd476093c25ff892f7cd76b6b8f7578fd8d`；证据保全 [PR #64](https://github.com/bruceblink/ramag-platform/pull/64) 的 CI 49128542789 四门禁通过，Rebase 合并为 `5ad766db8dc76491b3d161ce3dc96d3dba3d2277`，合并树均一致。后续新增 [ObservedScope](../crates/ramag-infra-system/src/summary/scope_recovery/kernel.rs)。不从请求或档案选择路径；可信本地 launcher/recovery owner 提供已打开目录 fd 与独立期待 ScopeIdentity。要求 cgroup v2 文件系统、目录类型和非零链接/ inode；用 statx MNT_ID 获取实际挂载 ID，缺失则拒绝；用固定可信 procfs boot_id、当前线程 cgroup namespace fd（NSFS）取得启动与命名空间身份。逻辑 scope ID、资源代次由调用者提供，不能由内核推导。核对实际 boot ID、namespace inode、mount ID、目录设备和 inode，绑定与每次观测前后均重新检查。新建可信作用域可捕获候选身份，但不得用此接口为恢复时的新目录补签旧身份。
 
 固定相对名称 cgroup.events 与 cgroup.procs 只读、NOFOLLOW、NONBLOCK、CLOEXEC 打开，验证同 cgroup2 文件系统、设备、挂载及普通文件。events 总量限制 4096 字节，严格解析唯一 populated 值；procs 只读首字节判断是否有直接成员，不枚举 PID。两次 events 中间观察 procs，只有两次 populated=0 且无成员才返回 EmptyObserved，两次 populated=1 返回 Populated，其他返回 Inconsistent；格式、身份或读取失败拒绝。observe_evidence 要求认证档案内最低历史的完整逻辑及内核身份与当前绑定一致，返回证据 SHA-256 摘要及本次观测，不证明历史文件仍为当前状态，不产生授权。
 
 Sprite Linux 6.12.119-fly、UID 1001 委派 cgroup v2：新增 4 项常规测试，库全量 238 passed / 5 ignored（4 个固定 helper 由父测试显式执行，1 个委派 cgroup 测试显式单独执行），既有真实进程边界 3/3。实际专项最终代码连续三轮通过：独立新建两个测试组，核验 5 个实际内核身份字段及不同目录拒绝；空组观测、固定自加入组子进程在途 populated、直接子进程实际 wait 后空组、删除后的保留 fd 拒绝；认证证据关联及逻辑 ID 不符拒绝，未遗留测试组。严格 Clippy、Rustfmt、源码尺寸、日志规范与 diff 检查通过。库本身不创建、迁移、终止、删除进程或 cgroup；只有显式隔离测试夹具执行上述操作。
 
 观测非原子，不能证明之后仍为空、实际 wait/reap、无僵尸或双管道关闭，也不证明旧 mount ID/inode 不复用、可信 procfs 不被替换、同 UID 恶意并发隔离或 Guardian 持久恢复。禁止将 EmptyObserved、认证档案或其关联摘要作为未确认记录删除授权。后续优先完成实际跨 Guardian 退出的资源所有权/回收证据与外部授权，再确定 pending 处置；生产执行器、密钥及防回滚独立信任边界仍未验收，不关闭 J1-A。
+
+
+#### J1-A 存活保管者下 Guardian 实际重启及提交缺口实验（2026-12-14）
+
+作用域只读核验候选 [PR #65](https://github.com/bruceblink/ramag-platform/pull/65) 已对齐 #64 合并主线，[CI 49185552400](https://github.com/bruceblink/ramag-platform/actions/runs/49185552400) 待验收。下一独立候选新增 [Guardian 重启夹具](../crates/ramag-infra-system/src/summary/scope_recovery/kernel/tests/guardian_restart.rs)，不装配生产 Worker，不增加生产能力。仅 Linux 测试启用已有 rustix net feature，未改变 Cargo.lock。固定 private socketpair 使用 SOCK_SEQPACKET 与 SCM_RIGHTS，消息最多 64 字节且至多两个 fd，严格匹配固定消息及 fd 数量，拒绝 MSG_TRUNC、MSG_CTRUNC、异常辅助类型及非 CLOEXEC 描述符；有界 poll，不建立监听服务。
+
+独立存活 custodian 保留新建 cgroup fd、直接 worker 的 pidfd/Child 以及双输出流。worker 固定自加入组、有限生命周期。第一个 Guardian 通过私有通道接收同一原始 fd，核对实际组身份/占用，确认 pidfd 活跃但 waitid 返回 ECHILD；在协调存储提交 RecoveryClaimed 后，custodian 只终止自己创建的 Guardian 并实际 wait，确认 worker 仍在原组内存活。替代 Guardian 由 custodian 新建，接收保留 fd，按独立构造的可信最低历史重新绑定两存储，推进 owner epoch 1→2→3，旧 owner 拒绝；不使用日志数字 PID 重开句柄，不重启 worker。实际直接 worker 退出由 custodian 固定控制消息触发，只有其消费 wait，随后验证 pidfd ready、不可再次 wait、stdout/stderr EOF、作用域为空；经固定通道告知替代 Guardian，才记录回收观察，并与独立预期完整历史逐字节比较。最终移除已确认空组，旧 fd 观测拒绝。此为存活 custodian 的夹具证据，回收记录仍不是通用内核回收许可。
+
+第二个场景在第一 Guardian 持双锁只完成日志持久同步后暂停，由 custodian 实际 SIGKILL。重新打开协调器拒绝 HistoriesDiffer；旧认证目标的修复拒绝。custodian 在故障前通过独立模型计算确定的 RecoveryClaimed 目标并观察固定同步握手和实际死亡，才将预先确认的目标提供给 CheckpointRepair；仅精确前向修复这一条 revision，不从磁盘未知后缀签发，不修改 worker，替代 Guardian 之后才能取得新代次。两个场景均不恢复旧 grant 或开放执行入口。
+
+Sprite Linux 6.12.119-fly、UID 1001 委派 cgroup v2、Rust stable 1.100.1：最终代码两个实际场景各连续五轮，共 10/10，实际消费三种固定子进程退出共 30 次，无残留测试 cgroup；原实际作用域与证据关联专项复验 1/1。库全量 239 passed、0 failed、8 ignored（五个固定子进程 helper 由父测试显式执行，三个委派 cgroup 专项另行运行），既有真实进程边界集成 3/3；新增常规通道测试覆盖正确 fd 数量、错误消息/缺失/额外描述符、超长/截断拒绝及后续正常包。严格 Clippy、Rustfmt、源码尺寸、日志规范和 diff 检查通过。
+
+不证明 custodian 自身故障或所有 owner 同时退出后的资源所有权，不证明跨机器重启、防止 mount/inode 复用、任意进程树、生产 IPC 对端认证、独立密钥及可信历史下限持久保存、断电或未知 pending 的处置。测试密钥和可信最低历史仅为本地合成夹具；pidfd 可转移观测能力不等于转移父子进程 wait 权。下一步明确句柄丢失后的失败关闭与实际保管者生命周期，不能把认证档案、空组观测或固定消息当作真实生产授权。不关闭 J1-A。
 
 ## 7. 计划变更与冲突控制
 
