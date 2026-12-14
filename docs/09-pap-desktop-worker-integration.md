@@ -230,7 +230,7 @@ Sprite Linux 6.12.119-fly、UID 1001 委派 cgroup v2：新增 4 项常规测试
 
 #### J1-A 存活保管者下 Guardian 实际重启及提交缺口实验（2026-12-14）
 
-作用域只读核验候选 [PR #65](https://github.com/bruceblink/ramag-platform/pull/65) 已对齐 #64 合并主线，[CI 49185552400](https://github.com/bruceblink/ramag-platform/actions/runs/49185552400) 待验收。下一独立候选新增 [Guardian 重启夹具](../crates/ramag-infra-system/src/summary/scope_recovery/kernel/tests/guardian_restart.rs)，不装配生产 Worker，不增加生产能力。仅 Linux 测试启用已有 rustix net feature，未改变 Cargo.lock。固定 private socketpair 使用 SOCK_SEQPACKET 与 SCM_RIGHTS，消息最多 64 字节且至多两个 fd，严格匹配固定消息及 fd 数量，拒绝 MSG_TRUNC、MSG_CTRUNC、异常辅助类型及非 CLOEXEC 描述符；有界 poll，不建立监听服务。
+作用域只读核验 [PR #65](https://github.com/bruceblink/ramag-platform/pull/65) 的 [CI 49185552400](https://github.com/bruceblink/ramag-platform/actions/runs/49185552400) 四门禁通过，Rebase 合并为 `448c2058399672c98dc6509f6425b579f6b5b836`，合并树一致。下一独立候选新增 [Guardian 重启夹具](../crates/ramag-infra-system/src/summary/scope_recovery/kernel/tests/guardian_restart.rs)，不装配生产 Worker，不增加生产能力。仅 Linux 测试启用已有 rustix net feature，未改变 Cargo.lock。固定 private socketpair 使用 SOCK_SEQPACKET 与 SCM_RIGHTS，消息最多 64 字节且至多两个 fd，严格匹配固定消息及 fd 数量，拒绝 MSG_TRUNC、MSG_CTRUNC、异常辅助类型及非 CLOEXEC 描述符；有界 poll，不建立监听服务。
 
 独立存活 custodian 保留新建 cgroup fd、直接 worker 的 pidfd/Child 以及双输出流。worker 固定自加入组、有限生命周期。第一个 Guardian 通过私有通道接收同一原始 fd，核对实际组身份/占用，确认 pidfd 活跃但 waitid 返回 ECHILD；在协调存储提交 RecoveryClaimed 后，custodian 只终止自己创建的 Guardian 并实际 wait，确认 worker 仍在原组内存活。替代 Guardian 由 custodian 新建，接收保留 fd，按独立构造的可信最低历史重新绑定两存储，推进 owner epoch 1→2→3，旧 owner 拒绝；不使用日志数字 PID 重开句柄，不重启 worker。实际直接 worker 退出由 custodian 固定控制消息触发，只有其消费 wait，随后验证 pidfd ready、不可再次 wait、stdout/stderr EOF、作用域为空；经固定通道告知替代 Guardian，才记录回收观察，并与独立预期完整历史逐字节比较。最终移除已确认空组，旧 fd 观测拒绝。此为存活 custodian 的夹具证据，回收记录仍不是通用内核回收许可。
 
@@ -239,6 +239,19 @@ Sprite Linux 6.12.119-fly、UID 1001 委派 cgroup v2：新增 4 项常规测试
 Sprite Linux 6.12.119-fly、UID 1001 委派 cgroup v2、Rust stable 1.100.1：最终代码两个实际场景各连续五轮，共 10/10，实际消费三种固定子进程退出共 30 次，无残留测试 cgroup；原实际作用域与证据关联专项复验 1/1。库全量 239 passed、0 failed、8 ignored（五个固定子进程 helper 由父测试显式执行，三个委派 cgroup 专项另行运行），既有真实进程边界集成 3/3；新增常规通道测试覆盖正确 fd 数量、错误消息/缺失/额外描述符、超长/截断拒绝及后续正常包。严格 Clippy、Rustfmt、源码尺寸、日志规范和 diff 检查通过。
 
 不证明 custodian 自身故障或所有 owner 同时退出后的资源所有权，不证明跨机器重启、防止 mount/inode 复用、任意进程树、生产 IPC 对端认证、独立密钥及可信历史下限持久保存、断电或未知 pending 的处置。测试密钥和可信最低历史仅为本地合成夹具；pidfd 可转移观测能力不等于转移父子进程 wait 权。下一步明确句柄丢失后的失败关闭与实际保管者生命周期，不能把认证档案、空组观测或固定消息当作真实生产授权。不关闭 J1-A。
+
+
+#### J1-A 保管者故障与原始句柄丢失失败关闭候选（2026-12-14）
+
+[PR #66](https://github.com/bruceblink/ramag-platform/pull/66) 的 [CI 49186907865](https://github.com/bruceblink/ramag-platform/actions/runs/49186907865) 四门禁通过，Rebase 合并为 `7111ed8f9435f07e78278429882a8661b5f38552`，合并树一致。#65 后置 CI 49186863066 四门禁通过。新增 Linux-only [CustodyFence 与 GuardedRecovery](../crates/ramag-infra-system/src/summary/scope_recovery/kernel/custody.rs)，为受信任 bootstrap 提供窄恢复准入候选，不注册 capability，不装配生产执行器。
+
+CustodyFence 消费原 custodian pidfd、专用静默 UnixStream lifeline 与已绑定 ObservedScope，缺任一拒绝。要求原句柄由可信启动者独立绑定，三 fd 必须 CLOEXEC；非消费 waitid(WNOWAIT) 只做 pidfd 类型/退出状态的辅助核验，ECHILD 不证明所有权或存活。零等待 poll 核验 pidfd 与静默通道，pidfd 退出、通道可读（含异常数据、EOF）、关闭或任何错误均拒绝；作用域观测前后均核验保管连续性，观测不一致也拒绝。一旦观测失败，当前 fence 永久阻断；不提供更换句柄、重置、从 PID 或路径重建的接口。UnixStream 对端唯一性及 pidfd 原始来源仍由可信 bootstrap 建立，模型不证明每个 worker 句柄都存在或具备 wait 权。
+
+GuardedRecovery 消费并持有双存储协调器及 CustodyFence，要求完整作用域身份匹配；只提供一次显式 RecoveryClaimed 记录，提交前后检查 fence。失败后不允许继续观测/提交；持久写入后丢失保管连续性时不返回新 epoch 成功确认，不抹掉已写历史、不自动重试。成功记录的 epoch 不是 kernel fencing token、执行许可或回收证明。已有低层日志/协调器仍为模型及存储原语，不宣称已由该候选全面保护。没有启动、信号、grant、pending 删除或结果发布接口；不提供失去全部资源句柄后的重新授权。
+
+Sprite Linux 6.12.119-fly、非 root 委派 cgroup v2、Rust stable 1.100.1：新增 3 项常规测试（静默通道数据/半关闭与无效 pidfd、真实 custodian 退出即使通道仍打开、缺原始 scope 拒绝）；全库 242 passed、0 failed、10 ignored（6 个固定子进程 helper 由父测试显式执行，4 个真实 cgroup 专项另行运行），原进程边界集成 3/3。新增显式独立子进程 subreaper 夹具，固定 custodian 启动 worker 并独占其原 pidfd，worker 有限自然生命周期且关闭继承通道；测试 runner 不接收 worker PID/pidfd。实际 SIGKILL custodian 三种阶段：提交前拒绝且旧历史不变；日志与检查点均同步后确认前拒绝但新历史留存；成功确认一次后故障仍永久阻断。最终代码三阶段各三轮，9/9；核验故障后 worker 仍 populated、匹配历史也不能替代缺失句柄，独立隔离 runner 仅以实际收养的固定子进程身份消费自然退出，移除空组后拒绝旧 fd 观测，无残留测试组。此 wait 仅是测试清理，不是 gate 授权；不从历史 PID 查找或发送信号。严格 Clippy、Rustfmt、源码尺寸、日志规范及 diff 检查通过；无 Cargo.lock 变更。
+
+此为活保管者的瞬时连续性观察和失效阻断，不是原子授权检查、生产 IPC 身份认证、完整进程树回收、冷启动所有权证明或跨系统重启持久保管；仍需可信 bootstrap、独立密钥/历史下限与实际生产启动/撤销/结果发布集成。当前保留所有不确定历史，不处置未知 pending，不关闭 J1-A。
 
 ## 7. 计划变更与冲突控制
 
