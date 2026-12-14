@@ -15,6 +15,8 @@ use std::{
     os::fd::{AsFd, OwnedFd},
 };
 
+pub mod custody;
+
 const MAX_EVENTS_BYTES: usize = 4096;
 const BOOT_ID_BYTES: usize = 37;
 const BOOT_PATH: &str = "/proc/sys/kernel/random/boot_id";
