@@ -188,3 +188,5 @@ fn real_custodied_result_or_loss_is_fail_closed() -> TestResult {
 mod residual_scope;
 
 mod membership;
+
+mod atomic;
