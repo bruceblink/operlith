@@ -149,3 +149,5 @@ fn real_custodied_result_or_loss_is_fail_closed() -> TestResult {
     }
     Ok(())
 }
+
+mod residual_scope;
