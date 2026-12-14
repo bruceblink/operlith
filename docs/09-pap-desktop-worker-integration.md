@@ -280,6 +280,16 @@ Ramag [PR #69](https://github.com/bruceblink/ramag-platform/pull/69) 的 [CI 492
 
 成员读取与 pidfd 活性检查不是原子操作；依赖可信父进程、独占 wait、匹配 PID 命名空间、原句柄与可信启动者。不能证明子进程此前未运行、在检查之间或检查后未迁移、完整进程树回收、生产 launcher、跨平台真实执行或原子授权。旧不带保管的本地 fixture 路径仍存在。不修改 PAP 代码或 J3 协议，不开启真实 Worker；J1-A、S4-B 保持开放。
 
+#### J1-A 运行中成员观测（2026-12-14）
+
+Ramag [PR #70](https://github.com/bruceblink/ramag-platform/pull/70) 的 [CI 49208380700](https://github.com/bruceblink/ramag-platform/actions/runs/49208380700) 四门禁通过，Rebase 合并为 `cb94b69c5ae9e7ee09e7a20c16e04da4061a4d58`，文件树 `d47af5fcc02e7db61453d4dbd37892b97c70959a` 与受测候选一致；上一主线 CI 49207510577 通过，[本轮主线 CI 49211183897](https://github.com/bruceblink/ramag-platform/actions/runs/49211183897) 在候选形成时仍在执行。
+
+在既有活子进程移交归属检查上，增加每轮结果收集前的成员采样。Owner 原保留 pidfd 的 WNOWAIT 检查明确区分已观察退出与 pidfd 不可用；仍活时，以原 scope fd 有界读取 cgroup.procs（8 KiB），严格匹配完整 PID，前后复核原 scope 内核身份、CLOEXEC 及保管通道，再检查原 child pidfd。只接受正向成员观测和同一活子进程或随后观察到的退出。若活性不可确认、成员未找到或身份不匹配，拒绝结果、禁用当前会话；负向成员观测不因随后退出而转为通过。已观察退出仍须实际 owned wait、双流 EOF、成功状态、原授权和最后严格空组检查。新采样不将运行中自然占用变化直接判为保管丢失；原准入、恢复、移交和最终严格占用检查保留，不改变安全收尾或 journal 协议。
+
+新增真实回归：固定夹具先完成真实活成员绑定和采样，再由私有门控触发自身迁移到另一新建测试组，分别测试进入收集前及收集过程中。拒绝路径由原 Owner 执行实际 wait，两个私有组为空，移除组及门控文件；生产收集器不迁移任何进程，测试也不向 cgroup.procs 写入其他进程的数字 PID。新增纯逻辑测试覆盖负向观测与退出竞态，保留错组、提前退出、保管失效及残留作用域回归。初次强化采样复验观察到自然退出与占用状态读取竞态引发 CustodyUnavailable；拆分成员采样和严格占用检查，并将正向真实样本设计为活成员绑定/采样后等待实际成功退出、再走原收集和发布路径。未将失败计为通过；最终候选五轮真实专项 30/30（每轮六项、含两个迁移场景与保管正常/失效场景），常规库 245 passed / 0 failed / 16 ignored，进程集成 3/3，Rust stable 1.100.1、Sprite 非 root 委派 cgroup v2；严格 Clippy、Rustfmt、源码尺寸、日志及 diff 通过，无残留测试组或门控目录。Cargo.lock 不变。
+
+该切片仅证明已观测的成员不匹配会被拒绝；依赖可信启动、独占 wait 与 PID 命名空间，离散采样之间的迁移不能被证明不存在，正常退出与成员读取相交可能产生保守拒绝。未证明持续内核隔离、原子创建/加入、启动前不执行、完整树回收、跨平台生产 launcher 或真实 Worker。保持 J1-A、PAP S4-B 开放，未修改 PAP 代码或提前启动 J1-B/J3/J4。
+
 ## 7. 计划变更与冲突控制
 
 唯一实施队列仍为 01-development-plan.md；已同步 Capability First 主线及授权协议例外，保留历史、在途维护、0.11.0 发布门禁、独立进程/存储/凭据和发布。原候选先归档、不提前执行的历史决策见合并 PR #45。完成的 J0 移出当前队列，证据保留在本节和基线说明。

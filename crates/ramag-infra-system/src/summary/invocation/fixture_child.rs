@@ -105,23 +105,26 @@ impl Owner {
         }
     }
 
-    /// The original retained pidfd must still identify a live waitable
-    /// child. Exclusive wait ownership prevents reuse of its numeric PID.
+    /// None means actual exit observed (or already reaped), never an
+    /// unavailable handle. Exclusive wait ownership prevents PID reuse.
     /// No numeric PID is reopened or used to signal here.
-    pub(super) fn live_pid(&self) -> Option<u32> {
+    pub(super) fn live_pid(&self) -> io::Result<Option<u32>> {
         if self.reaped() {
-            return None;
+            return Ok(None);
         }
-        let fd = self.pidfd.as_ref()?;
-        if !fcntl_getfd(fd).ok()?.contains(FdFlags::CLOEXEC) {
-            return None;
+        let fd = self
+            .pidfd
+            .as_ref()
+            .ok_or_else(|| io::Error::other("missing pidfd"))?;
+        if !fcntl_getfd(fd)?.contains(FdFlags::CLOEXEC) {
+            return Err(io::Error::other("pidfd is not close-on-exec"));
         }
         match waitid(
             WaitId::PidFd(fd.as_fd()),
             WaitIdOptions::EXITED | WaitIdOptions::NOHANG | WaitIdOptions::NOWAIT,
-        ) {
-            Ok(None) => Some(self._child.id()),
-            _ => None,
+        )? {
+            None => Ok(Some(self._child.id())),
+            Some(_) => Ok(None),
         }
     }
 
@@ -131,7 +134,7 @@ impl Owner {
 
     pub(super) fn run_guarded(
         &mut self,
-        mut checkpoint: impl FnMut() -> Option<StopReason>,
+        mut checkpoint: impl FnMut(&Self) -> Option<StopReason>,
     ) -> Outcome {
         if self.used {
             return self.stop(StopReason::Io);
@@ -150,7 +153,7 @@ impl Owner {
         }
         let mut bytes = Vec::with_capacity(MAX_RESULT_BYTES);
         loop {
-            if let Some(reason) = checkpoint() {
+            if let Some(reason) = checkpoint(self) {
                 return self.stop(reason);
             }
             if self.observe().is_err() {
@@ -168,7 +171,7 @@ impl Owner {
             // Completion requires both stream EOFs and an actual successful wait.
             // Cancellation and deadline win before publication.
             if self.successful_exit.is_some() && self.stdout.is_none() && self.stderr.is_none() {
-                return match checkpoint() {
+                return match checkpoint(self) {
                     Some(reason) => self.stop(reason),
                     None => Outcome::Completed(bytes),
                 };

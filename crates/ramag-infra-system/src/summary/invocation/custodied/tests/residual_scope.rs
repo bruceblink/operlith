@@ -121,7 +121,7 @@ fn successful_direct_child_cannot_publish_while_another_member_survives() -> Tes
 
 // Consume the complete permit and its original owner within this helper;
 // no mutable fence borrow escapes back into the outer session assertions.
-fn collect_after_successful_exit(
+pub(super) fn collect_after_successful_exit(
     permit: CustodiedFixturePermit<'_>,
     sample: Child,
     observer: &impl AsFd,
@@ -129,6 +129,7 @@ fn collect_after_successful_exit(
     let CustodiedFixturePermit { permit, fence } = permit;
     let owner = Owner::new(sample);
     ok(permit.bind_live_child(&owner, fence))?;
+    ok(permit.observe_bound_child(&owner, fence))?;
     let deadline = Instant::now() + Duration::from_secs(2);
     let exit = loop {
         if Instant::now() >= deadline {
