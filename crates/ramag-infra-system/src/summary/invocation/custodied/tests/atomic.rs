@@ -249,6 +249,8 @@ enum StartCase {
     CancelAfterRelease,
     ExpireGrantAfterRelease,
     ExpireDeadlineAfterRelease,
+    LoseCustodyAfterRelease,
+    RevokeAndLoseCustodyAfterRelease,
 }
 
 impl StartCase {
@@ -258,7 +260,9 @@ impl StartCase {
             | Self::RevokeAfterRelease
             | Self::CancelAfterRelease
             | Self::ExpireGrantAfterRelease
-            | Self::ExpireDeadlineAfterRelease => None,
+            | Self::ExpireDeadlineAfterRelease
+            | Self::LoseCustodyAfterRelease
+            | Self::RevokeAndLoseCustodyAfterRelease => None,
             Self::Cancel => Some(InvocationError::CancelledInFlight),
             Self::Revoke => Some(InvocationError::Denied),
             Self::ExpireGrant => Some(InvocationError::GrantExpired),
@@ -274,6 +278,9 @@ impl StartCase {
             Self::CancelAfterRelease => Some(InvocationError::CancelledInFlight),
             Self::ExpireGrantAfterRelease => Some(InvocationError::GrantExpired),
             Self::ExpireDeadlineAfterRelease => Some(InvocationError::DeadlineInFlight),
+            Self::LoseCustodyAfterRelease | Self::RevokeAndLoseCustodyAfterRelease => {
+                Some(InvocationError::CustodyUnavailable)
+            }
             _ => self.rejection(),
         }
     }
@@ -297,7 +304,9 @@ fn finish(
         | StartCase::RevokeAfterRelease
         | StartCase::CancelAfterRelease
         | StartCase::ExpireGrantAfterRelease
-        | StartCase::ExpireDeadlineAfterRelease => {}
+        | StartCase::ExpireDeadlineAfterRelease
+        | StartCase::LoseCustodyAfterRelease
+        | StartCase::RevokeAndLoseCustodyAfterRelease => {}
         StartCase::Cancel => permit.cancellation.cancel(),
         StartCase::Revoke => ok(permit.session.revoke())?,
         StartCase::ExpireGrant => {
@@ -346,14 +355,19 @@ fn finish(
                 lease.as_mut().ok_or("fixture lease missing")?.expires = Instant::now();
             }
             StartCase::ExpireDeadlineAfterRelease => permit.deadline = Instant::now(),
+            StartCase::LoseCustodyAfterRelease => drop(peer.take()),
+            StartCase::RevokeAndLoseCustodyAfterRelease => {
+                ok(permit.session.revoke())?;
+                drop(peer.take());
+            }
             _ => {}
         }
     }
     let result = permit.run_owned_child_with(owner, Some(fence), rejection);
     verify_reaped(&observer);
     assert_eq!(rejection, case.rejection());
-    // Independent fixed marker: on rejection the child never crossed the
-    // gate, even if the collector would suppress its result afterwards.
+    // Independent fixed marker: gate rejection prevents payload execution;
+    // a later collection rejection cannot erase the start marker.
     use std::io::Read;
     let flags = rustix::fs::fcntl_getfl(&fixture.ready)?;
     rustix::fs::fcntl_setfl(&fixture.ready, flags | OFlags::NONBLOCK)?;
@@ -518,6 +532,51 @@ fn atomic_gate_post_release_policy_blocks_publication() -> TestResult {
             RetainedChildReap::NoRetainedOwner
         );
         assert_eq!(ok(fence.observe())?.occupancy, Occupancy::EmptyObserved);
+        stdfs::remove_dir(&group.0)?;
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires explicit non-root delegated cgroup v2 and clone3"]
+fn atomic_gate_post_release_custody_loss_disables_session() -> TestResult {
+    for case in [
+        StartCase::LoseCustodyAfterRelease,
+        StartCase::RevokeAndLoseCustodyAfterRelease,
+    ] {
+        let group = Group::new()?;
+        let (mut fence, peer) = group.fence()?;
+        let mut peer = Some(peer);
+        let mut session = LocalSummarySession::new(NonZeroU64::MIN);
+        let grant = ok(session.issue_local_grant(Duration::from_secs(10)))?;
+        let cancellation = Cancellation::default();
+        let mut permit =
+            ok(session.admit_custodied_fixture(&grant, REQUEST, &cancellation, &mut fence))?;
+        ok(permit.checkpoint())?;
+        let fixture = AtomicFixture::spawn(&group, permit.fence)?;
+        let (result, observer) = finish(permit, fixture, case, &mut peer)?;
+        assert_eq!(result, Err(InvocationError::CustodyUnavailable));
+        verify_reaped(&observer);
+        assert!(fence.is_blocked());
+        assert_eq!(
+            ok(session.poll_retained_child_reap())?,
+            RetainedChildReap::NoRetainedOwner
+        );
+        assert_eq!(
+            session.invoke(&grant, REQUEST, &cancellation),
+            Err(InvocationError::StateUnavailable)
+        );
+        assert_eq!(
+            session.issue_local_grant(Duration::from_secs(1)).err(),
+            Some(InvocationError::StateUnavailable)
+        );
+        // Physical emptiness is cleanup evidence, not restored custody.
+        assert!(
+            stdfs::read_to_string(group.0.join("cgroup.procs"))?
+                .trim()
+                .is_empty()
+        );
+        assert!(fence.observe().is_err());
         stdfs::remove_dir(&group.0)?;
     }
     Ok(())
