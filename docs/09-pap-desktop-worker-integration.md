@@ -290,6 +290,25 @@ Ramag [PR #70](https://github.com/bruceblink/ramag-platform/pull/70) 的 [CI 492
 
 该切片仅证明已观测的成员不匹配会被拒绝；依赖可信启动、独占 wait 与 PID 命名空间，离散采样之间的迁移不能被证明不存在，正常退出与成员读取相交可能产生保守拒绝。未证明持续内核隔离、原子创建/加入、启动前不执行、完整树回收、跨平台生产 launcher 或真实 Worker。保持 J1-A、PAP S4-B 开放，未修改 PAP 代码或提前启动 J1-B/J3/J4。
 
+#### J1-A 原子创建作用域实验（2026-12-14）
+
+Ramag [PR #71](https://github.com/bruceblink/ramag-platform/pull/71) 的 [CI 49212625534](https://github.com/bruceblink/ramag-platform/actions/runs/49212625534) 四门禁通过，Rebase 合并为 `ff2a31bc642820db2232e64a503c04bf1095c4ff`，文件树 `6122a0f4bc4896f4fec1250f9192fa2e1275923d` 与受测候选一致；[主线 CI 49215982960](https://github.com/bruceblink/ramag-platform/actions/runs/49215982960) 在候选形成时仍在执行。
+
+新增 [atomic-cgroup-probe.c](../scripts/system-summary-test/atomic-cgroup-probe.c)。仅在显式非 root、隔离且已委派的 cgroup v2 环境运行，创建自己的新作用域并保留原目录 fd。通过 Linux clone3 同时指定 CLONE_INTO_CGROUP 与 CLONE_PIDFD，创建固定子进程和取得原 pidfd。子进程首次观察 /proc/self/cgroup 即匹配目标组，再发送固定就绪标记；父进程检查原 pidfd CLOEXEC、非消费 WNOWAIT 活性、目标组 populated 及完整唯一成员，释放私有门控后观察实际成功退出并消费 waitid，复验 ECHILD、空组和目录移除。没有 fork 后迁移回退、任意命令、Worker 或生产授权。失败清理仅限本夹具拥有的子进程，未确认回收不报告成功。
+
+负向场景传入本夹具独占的 /dev/null 非 cgroup fd；实际内核拒绝（EBADF），不存在新子进程或已安装 pidfd。首轮发现失败的 clone3 仍可能写入 pidfd 输出槽，随后内核释放保留的描述符号；该输出值不是所有权，不能关闭或作为有效句柄使用。最终夹具只在 clone3 成功后接管 pidfd，失败输出槽仅在单线程无并发 fd 分配的测试前提下检查未安装状态，保留无回退、实际 wait 与清理门禁。
+
+复跑（仅限隔离委派测试环境）：
+
+```sh
+work=$(mktemp -d)
+trap 'rm -f "$work/probe"; rmdir "$work"' EXIT
+cc -std=c17 -Wall -Wextra -Werror -Wpedantic -O2 scripts/system-summary-test/atomic-cgroup-probe.c -o "$work/probe"
+"$work/probe" --run-delegated-fixture
+```
+
+最终 Sprite Linux 6.12.119-fly、UID 1001、GCC 15.2.0：严格编译、五轮正负向 10/10、缺少显式参数及额外参数拒绝 2/2，输出 ATOMIC_CGROUP_PROBE_PASS；无残留测试组，Rustfmt、源码尺寸、日志及 diff 检查通过。未将初次失败计为通过。该实验仅验证当前环境的内核原子创建能力和原 pidfd 取得/失败契约；C 夹具独立于 Rust workspace，不接入生产 Launcher 或 CI，不修改既有 CI 触发规则。其他内核、委派权限、seccomp、冻结或不可用控制器环境可能拒绝；正常执行后的迁移限制、安装身份、最小权限、继承 FD、可信启动集成、持续隔离和完整进程树回收仍需单独验收。J1-A 与 PAP S4-B 保持开放，PAP 代码未变更，不提前启动 J1-B/J3/J4。
+
 ## 7. 计划变更与冲突控制
 
 唯一实施队列仍为 01-development-plan.md；已同步 Capability First 主线及授权协议例外，保留历史、在途维护、0.11.0 发布门禁、独立进程/存储/凭据和发布。原候选先归档、不提前执行的历史决策见合并 PR #45。完成的 J0 移出当前队列，证据保留在本节和基线说明。
