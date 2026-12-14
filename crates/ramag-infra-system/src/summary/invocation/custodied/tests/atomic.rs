@@ -76,7 +76,6 @@ fn child_body(
         {
             libc::_exit(82);
         }
-        libc::close(ready);
         let mut item = libc::pollfd {
             fd: gate,
             events: libc::POLLIN,
@@ -90,6 +89,12 @@ fn child_body(
             libc::_exit(83);
         }
         libc::close(gate);
+        // Separate proof of crossing the start gate. The parent verifies
+        // this marker independently of the capability result.
+        if libc::write(ready, b"S".as_ptr().cast(), 1) != 1 {
+            libc::_exit(85);
+        }
+        libc::close(ready);
         if libc::write(output, DATA.as_ptr().cast(), DATA.len()) != DATA.len() as isize {
             libc::_exit(84);
         }
@@ -104,7 +109,8 @@ struct AtomicFixture {
     original: Option<OwnedFd>,
     stdout: Option<File>,
     stderr: Option<File>,
-    gate: File,
+    gate: Option<File>,
+    ready: File,
 }
 
 impl Drop for AtomicFixture {
@@ -186,15 +192,16 @@ impl AtomicFixture {
         }
         // SAFETY: successful clone3 transferred the original pidfd.
         let original = unsafe { OwnedFd::from_raw_fd(raw_pidfd) };
-        let fixture = Self {
+        let mut fixture = Self {
             pid: u32::try_from(child)?,
             original: Some(original),
             stdout: Some(File::from(stdout_read)),
             stderr: Some(File::from(stderr_read)),
-            gate: File::from(gate_write),
+            gate: Some(File::from(gate_write)),
+            ready: File::from(ready_read),
         };
         let mut poll = [rustix::event::PollFd::new(
-            &ready_read,
+            &fixture.ready,
             rustix::event::PollFlags::IN,
         )];
         let timeout = rustix::event::Timespec {
@@ -206,7 +213,7 @@ impl AtomicFixture {
         }
         let mut marker = [0u8; 1];
         use std::io::Read;
-        File::from(ready_read).read_exact(&mut marker)?;
+        fixture.ready.read_exact(&mut marker)?;
         if marker != *b"R" {
             return Err("fixed child readiness invalid".into());
         }
@@ -229,21 +236,66 @@ impl AtomicFixture {
     }
 }
 
+#[derive(Clone, Copy)]
+enum StartCase {
+    Success,
+    Cancel,
+    Revoke,
+    ExpireGrant,
+    ExpireDeadline,
+    Busy,
+    LoseCustody,
+}
+
+impl StartCase {
+    fn rejection(self) -> Option<InvocationError> {
+        match self {
+            Self::Success => None,
+            Self::Cancel => Some(InvocationError::CancelledInFlight),
+            Self::Revoke => Some(InvocationError::Denied),
+            Self::ExpireGrant => Some(InvocationError::GrantExpired),
+            Self::ExpireDeadline => Some(InvocationError::DeadlineInFlight),
+            Self::Busy => Some(InvocationError::Busy),
+            Self::LoseCustody => Some(InvocationError::CustodyUnavailable),
+        }
+    }
+}
+
 fn finish(
     permit: CustodiedFixturePermit<'_>,
     mut fixture: AtomicFixture,
-    cancellation: &Cancellation,
-    cancel: bool,
+    case: StartCase,
+    peer: &mut Option<UnixStream>,
 ) -> TestResult<(Result<Vec<u8>, InvocationError>, OwnedFd)> {
-    let CustodiedFixturePermit { permit, fence } = permit;
+    let CustodiedFixturePermit { mut permit, fence } = permit;
     let (owner, observer) = fixture.adopt()?;
+    // Ensure the fixed child is still gated, and verify membership before
+    // changing policy. The release method must not reuse this observation.
     ok(permit.bind_live_child(&owner, fence))?;
     ok(permit.observe_bound_child(&owner, fence))?;
-    if cancel {
-        cancellation.cancel();
+    match case {
+        StartCase::Success | StartCase::Busy => {}
+        StartCase::Cancel => permit.cancellation.cancel(),
+        StartCase::Revoke => ok(permit.session.revoke())?,
+        StartCase::ExpireGrant => {
+            let mut lease = ok(lock_available(&permit.session.lease))?;
+            lease.as_mut().ok_or("fixture lease missing")?.expires = Instant::now();
+        }
+        StartCase::ExpireDeadline => permit.deadline = Instant::now(),
+        StartCase::LoseCustody => drop(peer.take()),
+    }
+    let gate = fixture.gate.take().ok_or("gate already consumed")?;
+    let rejection = if matches!(case, StartCase::Busy) {
+        let held = ok(lock_available(&permit.session.lease))?;
+        let result = permit.release_fixture_gate(&owner, fence, gate).err();
+        drop(held);
+        result
     } else {
-        use std::io::Write;
-        fixture.gate.write_all(b"G")?;
+        permit.release_fixture_gate(&owner, fence, gate).err()
+    };
+    // Retain the original owner for every rejection, including failed
+    // policy checks. Only an actual wait may complete the cleanup.
+    if rejection.is_none() {
         let deadline = Instant::now() + Duration::from_secs(2);
         loop {
             match waitid(
@@ -259,16 +311,36 @@ fn finish(
             }
         }
     }
-    let result = permit.run_owned_child_with(owner, Some(fence), None);
+    let result = permit.run_owned_child_with(owner, Some(fence), rejection);
+    verify_reaped(&observer);
+    assert_eq!(rejection, case.rejection());
+    // Independent fixed marker: on rejection the child never crossed the
+    // gate, even if the collector would suppress its result afterwards.
+    use std::io::Read;
+    let flags = rustix::fs::fcntl_getfl(&fixture.ready)?;
+    rustix::fs::fcntl_setfl(&fixture.ready, flags | OFlags::NONBLOCK)?;
+    let mut markers = Vec::new();
+    Read::by_ref(&mut fixture.ready)
+        .take(2)
+        .read_to_end(&mut markers)?;
+    assert_eq!(
+        markers,
+        if rejection.is_none() {
+            b"S".as_slice()
+        } else {
+            b"".as_slice()
+        }
+    );
     Ok((result, observer))
 }
 
 #[test]
 #[ignore = "requires explicit non-root delegated cgroup v2 and clone3"]
 fn atomic_creation_original_pidfd_enters_rust_collector() -> TestResult {
-    for cancel in [false, true] {
+    for case in [StartCase::Success, StartCase::Cancel] {
         let group = Group::new()?;
-        let (mut fence, _peer) = group.fence()?;
+        let (mut fence, peer) = group.fence()?;
+        let mut peer = Some(peer);
         let mut session = LocalSummarySession::new(NonZeroU64::MIN);
         let grant = ok(session.issue_local_grant(Duration::from_secs(10)))?;
         let cancellation = Cancellation::default();
@@ -276,10 +348,10 @@ fn atomic_creation_original_pidfd_enters_rust_collector() -> TestResult {
             ok(session.admit_custodied_fixture(&grant, REQUEST, &cancellation, &mut fence))?;
         ok(permit.checkpoint())?;
         let fixture = AtomicFixture::spawn(&group, permit.fence)?;
-        let (result, observer) = finish(permit, fixture, &cancellation, cancel)?;
+        let (result, observer) = finish(permit, fixture, case, &mut peer)?;
         verify_reaped(&observer);
-        if cancel {
-            assert_eq!(result, Err(InvocationError::CancelledInFlight));
+        if let Some(error) = case.rejection() {
+            assert_eq!(result, Err(error));
         } else {
             let actual: serde_json::Value = serde_json::from_slice(&ok(result)?)?;
             assert_eq!(actual, serde_json::from_slice::<serde_json::Value>(DATA)?);
@@ -329,5 +401,53 @@ fn failed_atomic_handoff_returns_the_original_owned_pidfd() -> TestResult {
     verify_reaped(&observer);
     assert_eq!(ok(fence.observe())?.occupancy, Occupancy::EmptyObserved);
     stdfs::remove_dir(&group.0)?;
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires explicit non-root delegated cgroup v2 and clone3"]
+fn atomic_gate_rechecks_policy_and_custody_before_payload() -> TestResult {
+    for case in [
+        StartCase::Revoke,
+        StartCase::ExpireGrant,
+        StartCase::ExpireDeadline,
+        StartCase::Busy,
+        StartCase::LoseCustody,
+    ] {
+        let group = Group::new()?;
+        let (mut fence, peer) = group.fence()?;
+        let mut peer = Some(peer);
+        let mut session = LocalSummarySession::new(NonZeroU64::MIN);
+        let grant = ok(session.issue_local_grant(Duration::from_secs(10)))?;
+        let cancellation = Cancellation::default();
+        let mut permit =
+            ok(session.admit_custodied_fixture(&grant, REQUEST, &cancellation, &mut fence))?;
+        ok(permit.checkpoint())?;
+        let fixture = AtomicFixture::spawn(&group, permit.fence)?;
+        let (result, observer) = finish(permit, fixture, case, &mut peer)?;
+        verify_reaped(&observer);
+        assert_eq!(result.err(), case.rejection());
+        assert_eq!(
+            ok(session.poll_retained_child_reap())?,
+            RetainedChildReap::NoRetainedOwner
+        );
+        if matches!(case, StartCase::LoseCustody) {
+            assert!(fence.is_blocked());
+            assert_eq!(
+                session.invoke(&grant, REQUEST, &cancellation),
+                Err(InvocationError::StateUnavailable)
+            );
+        }
+        if !fence.is_blocked() {
+            assert_eq!(ok(fence.observe())?.occupancy, Occupancy::EmptyObserved);
+        } else {
+            assert!(
+                stdfs::read_to_string(group.0.join("cgroup.procs"))?
+                    .trim()
+                    .is_empty()
+            );
+        }
+        stdfs::remove_dir(&group.0)?;
+    }
     Ok(())
 }

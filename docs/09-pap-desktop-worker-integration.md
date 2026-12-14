@@ -331,6 +331,18 @@ Ramag [PR #73](https://github.com/bruceblink/ramag-platform/pull/73) 的 [CI 492
 
 该切片只提供固定测试中的原始句柄移交及四端点继承关闭证据，未引入生产 clone3 Launcher 或任意 raw PID/fd 接管接口。仍依赖可信父进程、隔离委派环境、独占 wait 与匹配 PID 命名空间；子进程释放门控不等于原子授权，也未证明任意可执行文件可信、持续内核隔离、完整进程树回收、跨平台启动或真实 Worker。J1-A 与 PAP S4-B 保持开放，PAP 代码未变更，不提前进入 J1-B/J3/J4。
 
+#### J1-A 启动门控授权复核（2026-12-14）
+
+Ramag [PR #74](https://github.com/bruceblink/ramag-platform/pull/74) 的 [CI 49219800256](https://github.com/bruceblink/ramag-platform/actions/runs/49219800256) Source/Linux/macOS/Windows 四门禁通过，Rebase 合并为 `3610de2da0ec35d561896ecab7211a16830b8dc5`，文件树 `d0ad1cbd8f6a4e0c27359547bb554d666f6ab19f` 与受测候选一致；[主线 CI 49222142953](https://github.com/bruceblink/ramag-platform/actions/runs/49222142953) 在新候选形成时仍在执行。
+
+新增测试专用 [start_gate.rs](../crates/ramag-infra-system/src/summary/invocation/custodied/start_gate.rs)，固定子进程已创建、完成继承 fd 关闭并就绪后，释放其私有门控前重新核验原 pidfd 对应活子进程、保管及 cgroup 成员身份。共享授权检查提取 checked_lease，普通检查在返回时立即释放锁；固定测试门控使用同一授权互斥锁完成一次非阻塞、固定单字节写入并释放锁，因而与 revoke 对同一授权锁的操作有明确顺序。门控写端单次消费，不重试、不发送任意负载。拒绝由原 Owner 进入既有回收链，实际 wait 才能完成回收；未确认回收时仍保留既有失败语义。并未增加生产启动入口或改变公开请求合同。
+
+[真实原子夹具](../crates/ramag-infra-system/src/summary/invocation/custodied/tests/atomic.rs) 在就绪标记之外增加独立载荷开始标记，证明门控拒绝不是仅隐藏结果。覆盖正常释放、就绪后取消、撤销、授权过期、执行期限耗尽、授权锁占用、保管失效，以及原失败移交回归。期限与过期测试在固定夹具内部设置到期值，锁占用采用确定性持锁；六种门控拒绝均返回对应错误、没有载荷开始标记、完成原 pidfd 的实际 wait，并移除空作用域。保管失效继续禁用会话。正常释放验证固定结果和开始标记，保留既有实际回收与发布校验。
+
+最终 Sprite Linux 6.12.119-fly / Rust stable 1.100.1：常规库 249 passed / 0 failed / 19 ignored，真实 cgroup 专项五轮 45/45（每轮九个测试，含多场景门控用例），原进程边界集成 3/3；严格 Clippy、Rustfmt、源码尺寸、日志及 diff 检查通过，无残留测试作用域。Cargo.lock 不变。初次编译 Read/Write 的 by_ref 方法重名已修正，最终复验通过。
+
+仅证明固定测试门控及授权撤销与控制字节写入的互斥锁排序。取消标志、期限、保管、成员观察与实际子进程读门控不是同一原子事务；门控之后的变化仍须执行中的策略和回收门禁处理，不承诺硬时限或持续隔离。未接入生产 Launcher、可信安装及原子生产授权，未证明完整进程树回收或跨平台执行。J1-A 与 PAP S4-B 保持开放，PAP 代码未变更，不提前进入 J1-B/J3/J4。
+
 ## 7. 计划变更与冲突控制
 
 唯一实施队列仍为 01-development-plan.md；已同步 Capability First 主线及授权协议例外，保留历史、在途维护、0.11.0 发布门禁、独立进程/存储/凭据和发布。原候选先归档、不提前执行的历史决策见合并 PR #45。完成的 J0 移出当前队列，证据保留在本节和基线说明。

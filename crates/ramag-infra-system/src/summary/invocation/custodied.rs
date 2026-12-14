@@ -148,6 +148,8 @@ impl CustodiedFixturePermit<'_> {
 }
 
 #[cfg(test)]
+mod start_gate;
+#[cfg(test)]
 mod tests;
 
 #[cfg(test)]

@@ -308,10 +308,23 @@ impl LocalSummarySession {
         clock: &impl Fn() -> Instant,
         phase: Checkpoint,
     ) -> Result<(), InvocationError> {
+        self.checked_lease(grant, cancellation, deadline, clock, phase)
+            .map(drop)
+    }
+
+    fn checked_lease(
+        &self,
+        grant: &LocalGrant,
+        cancellation: &Cancellation,
+        deadline: Instant,
+        clock: &impl Fn() -> Instant,
+        phase: Checkpoint,
+    ) -> Result<MutexGuard<'_, Option<Lease>>, InvocationError> {
         if self.disabled.load(Ordering::Acquire) {
             return Err(InvocationError::StateUnavailable);
         }
-        // The policy lock is held only for this check, never across source I/O.
+        // Ordinary checks release immediately; the fixed test start gate
+        // holds this guard only across one nonblocking control byte.
         let state = lock_available(&self.lease)?;
         let now = clock();
         let lease = state
@@ -335,7 +348,7 @@ impl LocalSummarySession {
                 Checkpoint::After => InvocationError::DeadlineAfterReturn,
             });
         }
-        Ok(())
+        Ok(state)
     }
 
     fn invoke_with(
