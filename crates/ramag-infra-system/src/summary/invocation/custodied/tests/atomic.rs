@@ -245,18 +245,36 @@ enum StartCase {
     ExpireDeadline,
     Busy,
     LoseCustody,
+    RevokeAfterRelease,
+    CancelAfterRelease,
+    ExpireGrantAfterRelease,
+    ExpireDeadlineAfterRelease,
 }
 
 impl StartCase {
     fn rejection(self) -> Option<InvocationError> {
         match self {
-            Self::Success => None,
+            Self::Success
+            | Self::RevokeAfterRelease
+            | Self::CancelAfterRelease
+            | Self::ExpireGrantAfterRelease
+            | Self::ExpireDeadlineAfterRelease => None,
             Self::Cancel => Some(InvocationError::CancelledInFlight),
             Self::Revoke => Some(InvocationError::Denied),
             Self::ExpireGrant => Some(InvocationError::GrantExpired),
             Self::ExpireDeadline => Some(InvocationError::DeadlineInFlight),
             Self::Busy => Some(InvocationError::Busy),
             Self::LoseCustody => Some(InvocationError::CustodyUnavailable),
+        }
+    }
+
+    fn collection_rejection(self) -> Option<InvocationError> {
+        match self {
+            Self::RevokeAfterRelease => Some(InvocationError::Denied),
+            Self::CancelAfterRelease => Some(InvocationError::CancelledInFlight),
+            Self::ExpireGrantAfterRelease => Some(InvocationError::GrantExpired),
+            Self::ExpireDeadlineAfterRelease => Some(InvocationError::DeadlineInFlight),
+            _ => self.rejection(),
         }
     }
 }
@@ -274,7 +292,12 @@ fn finish(
     ok(permit.bind_live_child(&owner, fence))?;
     ok(permit.observe_bound_child(&owner, fence))?;
     match case {
-        StartCase::Success | StartCase::Busy => {}
+        StartCase::Success
+        | StartCase::Busy
+        | StartCase::RevokeAfterRelease
+        | StartCase::CancelAfterRelease
+        | StartCase::ExpireGrantAfterRelease
+        | StartCase::ExpireDeadlineAfterRelease => {}
         StartCase::Cancel => permit.cancellation.cancel(),
         StartCase::Revoke => ok(permit.session.revoke())?,
         StartCase::ExpireGrant => {
@@ -311,6 +334,21 @@ fn finish(
             }
         }
     }
+    // The successful non-consuming wait above proves that the fixed child
+    // produced its output before the policy change. Do not use the gate's
+    // earlier authorization as permission to publish that output.
+    if rejection.is_none() {
+        match case {
+            StartCase::RevokeAfterRelease => ok(permit.session.revoke())?,
+            StartCase::CancelAfterRelease => permit.cancellation.cancel(),
+            StartCase::ExpireGrantAfterRelease => {
+                let mut lease = ok(lock_available(&permit.session.lease))?;
+                lease.as_mut().ok_or("fixture lease missing")?.expires = Instant::now();
+            }
+            StartCase::ExpireDeadlineAfterRelease => permit.deadline = Instant::now(),
+            _ => {}
+        }
+    }
     let result = permit.run_owned_child_with(owner, Some(fence), rejection);
     verify_reaped(&observer);
     assert_eq!(rejection, case.rejection());
@@ -331,6 +369,7 @@ fn finish(
             b"".as_slice()
         }
     );
+    assert_eq!(result.as_ref().err().copied(), case.collection_rejection());
     Ok((result, observer))
 }
 
@@ -447,6 +486,38 @@ fn atomic_gate_rechecks_policy_and_custody_before_payload() -> TestResult {
                     .is_empty()
             );
         }
+        stdfs::remove_dir(&group.0)?;
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires explicit non-root delegated cgroup v2 and clone3"]
+fn atomic_gate_post_release_policy_blocks_publication() -> TestResult {
+    for case in [
+        StartCase::RevokeAfterRelease,
+        StartCase::CancelAfterRelease,
+        StartCase::ExpireGrantAfterRelease,
+        StartCase::ExpireDeadlineAfterRelease,
+    ] {
+        let group = Group::new()?;
+        let (mut fence, peer) = group.fence()?;
+        let mut peer = Some(peer);
+        let mut session = LocalSummarySession::new(NonZeroU64::MIN);
+        let grant = ok(session.issue_local_grant(Duration::from_secs(10)))?;
+        let cancellation = Cancellation::default();
+        let mut permit =
+            ok(session.admit_custodied_fixture(&grant, REQUEST, &cancellation, &mut fence))?;
+        ok(permit.checkpoint())?;
+        let fixture = AtomicFixture::spawn(&group, permit.fence)?;
+        let (result, observer) = finish(permit, fixture, case, &mut peer)?;
+        assert_eq!(result.err(), case.collection_rejection());
+        verify_reaped(&observer);
+        assert_eq!(
+            ok(session.poll_retained_child_reap())?,
+            RetainedChildReap::NoRetainedOwner
+        );
+        assert_eq!(ok(fence.observe())?.occupancy, Occupancy::EmptyObserved);
         stdfs::remove_dir(&group.0)?;
     }
     Ok(())
