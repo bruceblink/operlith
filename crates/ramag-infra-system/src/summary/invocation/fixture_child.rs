@@ -16,6 +16,8 @@ use std::{
 
 use super::{InvocationError, MAX_RESULT_BYTES};
 
+mod pidfd_identity;
+
 const REAP_WAIT: Duration = Duration::from_secs(2);
 const POLL_INTERVAL: Duration = Duration::from_millis(2);
 const CHUNK: usize = 4096;
@@ -254,15 +256,9 @@ fn verified_pidfd(child: &Child) -> io::Result<OwnedFd> {
         .and_then(Pid::from_raw)
         .ok_or_else(|| io::Error::other("invalid direct child identity"))?;
     let fd = pidfd_open(pid, PidfdFlags::empty())?;
-    if !fcntl_getfd(&fd)?.contains(FdFlags::CLOEXEC) {
-        return Err(io::Error::other("pidfd is not close-on-exec"));
-    }
-    // Verify the descriptor refers to a waitable child of this parent.
-    // WNOWAIT retains an available exit until the owned wait below.
-    waitid(
-        WaitId::PidFd(fd.as_fd()),
-        WaitIdOptions::EXITED | WaitIdOptions::NOHANG | WaitIdOptions::NOWAIT,
-    )?;
+    // The successful kernel open transfers ownership. Verify the actual
+    // identity and waitability before it can be retained or signalled.
+    pidfd_identity::verify(&fd, child.id())?;
     Ok(fd)
 }
 
