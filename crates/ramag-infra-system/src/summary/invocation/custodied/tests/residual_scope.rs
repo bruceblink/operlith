@@ -2,10 +2,10 @@
 //! by enumerating a scope; cleanup belongs to the test's own direct child.
 use super::*;
 
-struct HeldChild(Child);
+pub(super) struct HeldChild(Child);
 
 impl HeldChild {
-    fn join(group: &Group) -> TestResult<Self> {
+    pub(super) fn join(group: &Group) -> TestResult<Self> {
         let mut held = Self(group.spawn(true)?);
         let id = held.0.id().to_string();
         let deadline = Instant::now() + Duration::from_secs(2);
@@ -22,14 +22,14 @@ impl HeldChild {
         Err("owned fixture did not join its scope".into())
     }
 
-    fn assert_live(&mut self) -> TestResult {
+    pub(super) fn assert_live(&mut self) -> TestResult {
         if self.0.try_wait()?.is_some() {
             return Err("independent fixture exited unexpectedly".into());
         }
         Ok(())
     }
 
-    fn cleanup(&mut self) -> io::Result<()> {
+    pub(super) fn cleanup(&mut self) -> io::Result<()> {
         if self.0.try_wait()?.is_none() {
             // Exclusive test-owned Child, never a PID obtained from cgroup.procs.
             self.0.kill()?;
