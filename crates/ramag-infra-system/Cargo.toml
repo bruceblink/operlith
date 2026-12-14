@@ -17,6 +17,9 @@ sysinfo = "=0.38.4"
 hmac = "=0.12.1"
 sha2.workspace = true
 
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+rustix = { version = "1", features = ["net"] }
+
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 rustix = { version = "1", features = ["event", "fs", "param", "process"] }

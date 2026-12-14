@@ -274,3 +274,5 @@ fn actual_cgroup_identity_occupancy_and_evidence_binding() -> TestResult {
     assert!(scope.observe().is_err());
     Ok(())
 }
+
+mod guardian_restart;
