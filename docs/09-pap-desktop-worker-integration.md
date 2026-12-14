@@ -377,6 +377,14 @@ Sprite Linux / Rust stable 1.100.1：常规库 249 passed / 0 failed / 22 ignore
 
 Sprite Rust stable 1.100.1：常规库 249 passed / 0 failed / 23 ignored，真实委派 cgroup 专项五轮 65/65（每轮十三项，新增专项内含四种负例及各自新授权正例），进程边界集成 3/3；严格 Clippy、Rustfmt、源码尺寸、日志与 diff 检查通过，无残留专项作用域。Cargo.lock 不变。仅固定子进程回归，不证明持续内核隔离、完整树回收、可信生产 Launcher 或任意时序的授权原子性。J1-A / S4-B 保持开放。
 
+#### J1-A 活子进程策略拒绝与残留成员隔离（2026-12-14）
+
+[PR #79](https://github.com/bruceblink/ramag-platform/pull/79) 的 [CI 49251082438](https://github.com/bruceblink/ramag-platform/actions/runs/49251082438) 四门禁全部通过，Rebase 合并为 `10da267c799247a20be6fbafa539d5c0694e0861`，受测文件树一致且远程源分支删除；[主线 CI 49259293543](https://github.com/bruceblink/ramag-platform/actions/runs/49259293543) 待确认。上一主线 CI 49249997238 四门禁成功。PAP 主线保持已验收 PR #74 基线。
+
+扩展固定活子进程回归：原子创建子进程通过授权门控并确认存活后，在同一作用域加入由测试单独持有的独立成员；分别触发取消、撤销、授权过期和执行期限耗尽。四种情况均确认原 Owner 实际回收，独立成员仍活着，原作用域仍 populated，返回 ChildScopeUnconfirmed 而非普通策略拒绝；原会话拒绝旧授权和新授权。仅独立测试所有者清理其自身子进程，随后确认作用域为空，但原会话仍拒绝调用及新授权。沿用已有 HeldChild 测试夹具，保留无残留成员的显式新授权正例以及保管失效负例。无生产代码或权限扩大。
+
+Sprite Rust stable 1.100.1：常规库 249 passed / 0 failed / 24 ignored；真实委派 cgroup 专项五轮 70/70（每轮十四项，新增专项覆盖四种策略拒绝组合）；进程边界集成 3/3；严格 Clippy、Rustfmt、源码尺寸、日志与 diff 检查通过，无残留专项作用域，Cargo.lock 不变。仅证明受控夹具内独立成员的所有权边界与会话不可恢复性，不证明任意进程树回收、持续隔离或生产 Launcher。J1-A / S4-B 保持开放。
+
 ## 7. 计划变更与冲突控制
 
 唯一实施队列仍为 01-development-plan.md；已同步 Capability First 主线及授权协议例外，保留历史、在途维护、0.11.0 发布门禁、独立进程/存储/凭据和发布。原候选先归档、不提前执行的历史决策见合并 PR #45。完成的 J0 移出当前队列，证据保留在本节和基线说明。

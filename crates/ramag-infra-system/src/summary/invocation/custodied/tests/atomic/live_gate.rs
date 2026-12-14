@@ -1,4 +1,5 @@
 //! Fixed live-child negative regression after authorized gate release.
+use super::super::residual_scope::HeldChild;
 use super::*;
 use std::io::Read;
 
@@ -39,7 +40,7 @@ fn live_payload_custody_loss_reaps_original_child() -> TestResult {
         let cancellation = Cancellation::default();
         let admitted =
             ok(session.admit_custodied_fixture(&grant, REQUEST, &cancellation, &mut fence))?;
-        let (result, observer) = run_live(admitted, &group, &mut peer, case)?;
+        let (result, observer) = run_live(admitted, &group, &mut peer, case, None)?;
         assert_eq!(result, Err(case.error()));
         assert!(peer.is_none());
         verify_reaped(&observer);
@@ -72,6 +73,7 @@ fn run_live(
     group: &Group,
     peer: &mut Option<UnixStream>,
     case: LiveRejection,
+    residual: Option<&mut Option<HeldChild>>,
 ) -> TestResult<(Result<Vec<u8>, InvocationError>, OwnedFd)> {
     let mut fixture = AtomicFixture::spawn_fixed(group, admitted.fence, true)?;
     let CustodiedFixturePermit {
@@ -106,6 +108,12 @@ fn run_live(
         )?
         .is_none()
     );
+    // The additional owner joins only after the original child has
+    // crossed the gate. Its handle remains with the outer test.
+    if let Some(slot) = residual {
+        *slot = Some(HeldChild::join(group)?);
+        assert_eq!(owner.live_pid()?, Some(fixture.pid));
+    }
     match case {
         LiveRejection::LoseCustody => drop(peer.take()),
         LiveRejection::RevokeAndLoseCustody => {
@@ -142,7 +150,7 @@ fn live_policy_rejection_requires_reap_before_fresh_authorization() -> TestResul
         let cancellation = Cancellation::default();
         let admitted =
             ok(session.admit_custodied_fixture(&grant, REQUEST, &cancellation, &mut fence))?;
-        let (result, observer) = run_live(admitted, &group, &mut peer, case)?;
+        let (result, observer) = run_live(admitted, &group, &mut peer, case, None)?;
         assert_eq!(result, Err(case.error()));
         verify_reaped(&observer);
         assert!(peer.is_some());
@@ -179,6 +187,65 @@ fn live_policy_rejection_requires_reap_before_fresh_authorization() -> TestResul
         );
         assert_eq!(ok(fence.observe())?.occupancy, Occupancy::EmptyObserved);
         stdfs::remove_dir(&next_group.0)?;
+        stdfs::remove_dir(&group.0)?;
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires explicit non-root delegated cgroup v2 and clone3"]
+fn live_policy_rejection_with_residual_member_disables_session() -> TestResult {
+    for case in [
+        LiveRejection::Cancel,
+        LiveRejection::Revoke,
+        LiveRejection::ExpireGrant,
+        LiveRejection::ExpireDeadline,
+    ] {
+        let group = Group::new()?;
+        let (mut fence, peer) = group.fence()?;
+        let mut peer = Some(peer);
+        let mut session = LocalSummarySession::new(NonZeroU64::MIN);
+        let grant = ok(session.issue_local_grant(Duration::from_secs(10)))?;
+        let cancellation = Cancellation::default();
+        let admitted =
+            ok(session.admit_custodied_fixture(&grant, REQUEST, &cancellation, &mut fence))?;
+        let mut residual = None;
+        let (result, observer) = run_live(admitted, &group, &mut peer, case, Some(&mut residual))?;
+        // The original owner has reaped its child, but the final scope
+        // check must not confuse that with full resource reclamation.
+        assert_eq!(result, Err(InvocationError::ChildScopeUnconfirmed));
+        verify_reaped(&observer);
+        assert!(peer.is_some());
+        assert!(!fence.is_blocked());
+        assert_eq!(
+            ok(session.poll_retained_child_reap())?,
+            RetainedChildReap::NoRetainedOwner
+        );
+        let mut residual = residual.ok_or("independent owner missing")?;
+        residual.assert_live()?;
+        assert_eq!(ok(fence.observe())?.occupancy, Occupancy::Populated);
+        let fresh_cancel = Cancellation::default();
+        assert_eq!(
+            session.invoke(&grant, REQUEST, &fresh_cancel),
+            Err(InvocationError::StateUnavailable)
+        );
+        assert_eq!(
+            session.issue_local_grant(Duration::from_secs(1)).err(),
+            Some(InvocationError::StateUnavailable)
+        );
+
+        // Only the independent test owner may clean up its own child.
+        // Empty scope afterwards is not authority to reactivate the session.
+        residual.cleanup()?;
+        assert_eq!(ok(fence.observe())?.occupancy, Occupancy::EmptyObserved);
+        assert_eq!(
+            session.invoke(&grant, REQUEST, &fresh_cancel),
+            Err(InvocationError::StateUnavailable)
+        );
+        assert_eq!(
+            session.issue_local_grant(Duration::from_secs(1)).err(),
+            Some(InvocationError::StateUnavailable)
+        );
         stdfs::remove_dir(&group.0)?;
     }
     Ok(())
