@@ -358,3 +358,41 @@ fn abandoned_isolated_permit_disables_session_even_after_grant_replacement()
     ));
     Ok(())
 }
+
+#[test]
+fn pap_synthetic_contract_cannot_enter_the_local_summary_sampler() -> Result<(), InvocationError> {
+    let (session, grant) = granted()?;
+    let cancel = Cancellation::default();
+    let reads = Cell::new(0);
+    // PAP S3's canonical arguments are [2,2], not a Ramag request.
+    // Even an actual local grant cannot alias synthetic capability IDs.
+    let wrong: &[(&[u8], InvocationError)] = &[
+        (&[2, 2], InvocationError::InvalidRequest),
+        (br#"{"capability":"system.get_metrics","version":1,"resource":"synthetic:system","resource_generation":7,"params":{}}"#, InvocationError::Denied),
+        (br#"{"capability":"system.get_metrics","version":1,"resource":"local:system-summary","resource_generation":7,"params":{}}"#, InvocationError::Denied),
+        (br#"{"capability":"ramag.system.get_metrics","version":1,"resource":"synthetic:system","resource_generation":7,"params":{}}"#, InvocationError::Denied),
+        (br#"{"capability":"ramag.git.status","version":1,"resource":"local:system-summary","resource_generation":7,"params":{}}"#, InvocationError::Denied),
+    ];
+    for (request, error) in wrong {
+        assert_eq!(
+            session.invoke_with(&grant, request, &cancel, Instant::now, |_| {
+                reads.set(reads.get() + 1);
+                summary()
+            }),
+            Err(*error),
+        );
+        assert_eq!(
+            session
+                .admit_isolated_fixture(&grant, request, &cancel)
+                .err(),
+            Some(*error)
+        );
+    }
+    assert_eq!(reads.get(), 0);
+    assert!(
+        session
+            .invoke_with(&grant, VALID, &cancel, Instant::now, |_| summary())
+            .is_ok()
+    );
+    Ok(())
+}

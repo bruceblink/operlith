@@ -253,6 +253,15 @@ Sprite Linux 6.12.119-fly、非 root 委派 cgroup v2、Rust stable 1.100.1：�
 
 此为活保管者的瞬时连续性观察和失效阻断，不是原子授权检查、生产 IPC 身份认证、完整进程树回收、冷启动所有权证明或跨系统重启持久保管；仍需可信 bootstrap、独立密钥/历史下限与实际生产启动/撤销/结果发布集成。当前保留所有不确定历史，不处置未知 pending，不关闭 J1-A。
 
+
+#### J1-A 本地保管连续性与 PAP 合成边界联合回归候选（2026-12-14）
+
+保管者失效候选 [PR #67](https://github.com/bruceblink/ramag-platform/pull/67) 的 CI 49195929908 待最终验收；#66 主线后置 CI 49194720410 已四门禁通过。新增 [CustodiedFixturePermit](../crates/ramag-infra-system/src/summary/invocation/custodied.rs)，由明确的 trusted-local LocalSummarySession 准入持有既有独占许可与原 CustodyFence 借用。先核对资源代次与本地 grant/request，准入、启动前要求空作用域且有效保管；执行中检查保管与原授权，原内部 Owner 保留直接 child/pidfd、输出预算、实际 wait 与双流 EOF。完成时只读核验空作用域和保管状态，严格解码、有限重编码、最终复核保管与授权后才返回。失效或未确认 scope 禁用当前会话，不把直接 child 回收当作整树回收，不生成新授权、不从历史重开 PID 或执行路径。既有无此 fence 的 trusted-local 夹具接口仍保留；该窄路径不是生产 Worker 的唯一控制链。保管连续性检查非原子，可信 host 仍须独立证明原始句柄与固定 child 的归属，不能替代授权撤销原子性、可信生产安装或实际内核资源回收。
+
+联合边界回归对应 PAP ADR 0009 与 PAP 主线 `7f96ac52e44eb25c66dd4f0471ac220137113063`：PAP S3 `system.get_metrics` 使用 `synthetic:system` 和 canonical bytes [2,2]，不允许别名到 Ramag `ramag.system.get_metrics`、`local:system-summary` 和严格 JSON 本地请求；反向混淆同样拒绝。Ramag 测试在有效本地 grant 下验证这些混合 ID/资源/编码及 `ramag.git.status` 均被拒绝、不进入采集或占用执行槽。PAP 侧独立补充真实本地 route/原始请求及两条合成授权入口的负向测试，保持 source: synthetic 和未执行生命周期；不共享内部类型、活动库、密钥、网络或生产授权。此为 J1 独立安全边界对照，不冻结 J3 Worker 协议、不进入 J4。
+
+Sprite Linux：常规库 243 passed、0 failed、11 ignored（固定 helper 和真实委派专项另有显式入口），既有进程边界集成 3/3；实际固定子进程正常返回及静默通道断开两个场景各连续三轮，6/6；失效场景不返回数据，实际直接 child 回收，后续授权与执行拒绝，无残留测试组。严格 Clippy、Rustfmt、源码尺寸、日志及 diff 检查通过。首次源文件超长经模块拆分修复，首轮 25/25.0 JSON 比较预期对齐原有类型后复验通过。未证明生产启动、全树回收、独立防回滚锚点、PAP/Worker 连接或结果出站。J1-A 与 PAP S4-B 保持开放。
+
 ## 7. 计划变更与冲突控制
 
 唯一实施队列仍为 01-development-plan.md；已同步 Capability First 主线及授权协议例外，保留历史、在途维护、0.11.0 发布门禁、独立进程/存储/凭据和发布。原候选先归档、不提前执行的历史决策见合并 PR #45。完成的 J0 移出当前队列，证据保留在本节和基线说明。

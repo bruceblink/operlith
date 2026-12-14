@@ -2,7 +2,7 @@
 //! Only a trusted local fixture owns the session and may issue/revoke grants.
 //! The synchronous sampler is not interruptible: budget/cancel checks suppress
 //! late results after return, not a hard execution deadline.
-use super::{LinuxSummarySampler, SystemSummary};
+use super::{LinuxSummarySampler, SystemSummary, scope_recovery::kernel::custody::CustodyFence};
 use serde::{
     Deserialize, Deserializer,
     de::{self, MapAccess, Visitor},
@@ -25,6 +25,8 @@ pub const MAX_RESULT_BYTES: usize = 64 * 1024;
 pub const MAX_INVOCATION_TIME: Duration = Duration::from_secs(5);
 const MAX_GRANT_TIME: Duration = Duration::from_secs(60);
 
+mod custodied;
+pub use custodied::CustodiedFixturePermit;
 mod fixture_child;
 mod worker_result;
 use fixture_child::{Outcome, Owner, StopReason};
@@ -49,6 +51,7 @@ pub enum InvocationError {
     WorkerIo,
     ChildUnreclaimed,
     ChildScopeUnconfirmed,
+    CustodyUnavailable,
     OutputLimit,
     SerializationFailed,
     StateUnavailable,
@@ -404,11 +407,44 @@ impl IsolatedFixturePermit<'_> {
         self.run_owned_child(Owner::new(child))
     }
 
-    fn run_owned_child(self, mut owner: Owner) -> Result<Vec<u8>, InvocationError> {
-        match owner.run_guarded(|| self.checkpoint().err().map(StopReason::Policy)) {
-            Outcome::Completed(bytes) if owner.reaped() => self.finish_reaped(&bytes),
+    fn run_owned_child(self, owner: Owner) -> Result<Vec<u8>, InvocationError> {
+        self.run_owned_child_with(owner, None)
+    }
+
+    fn run_owned_child_with(
+        self,
+        mut owner: Owner,
+        mut fence: Option<&mut CustodyFence>,
+    ) -> Result<Vec<u8>, InvocationError> {
+        let outcome = owner.run_guarded(|| {
+            // A custody failure is checked even when a local grant has
+            // also been revoked. The direct-child owner remains responsible
+            // for its original pidfd and bounded cleanup.
+            if let Some(fence) = fence.as_deref_mut()
+                && let Err(error) = self.check_custody(fence, false)
+            {
+                return Some(StopReason::Policy(error));
+            }
+            self.checkpoint().err().map(StopReason::Policy)
+        });
+        match outcome {
+            Outcome::Completed(bytes) if owner.reaped() => {
+                if let Some(fence) = fence {
+                    self.finish_custodied_reaped(&bytes, fence)
+                } else {
+                    self.finish_reaped(&bytes)
+                }
+            }
             Outcome::Stopped(reason) if owner.reaped() => {
-                self.discard_reaped();
+                if let Some(fence) = fence {
+                    // Preserve a previously observed custody failure as
+                    // the rejection reason. Do not require another signal.
+                    let custody = self.check_custody(fence, true);
+                    self.discard_reaped();
+                    custody?;
+                } else {
+                    self.discard_reaped();
+                }
                 Err(match reason {
                     StopReason::Policy(error) => error,
                     StopReason::OutputLimit => InvocationError::OutputLimit,
@@ -434,8 +470,27 @@ impl IsolatedFixturePermit<'_> {
     }
 
     // Private completion: only the internal owner or unit tests can invoke.
-    fn finish_reaped(mut self, bytes: &[u8]) -> Result<Vec<u8>, InvocationError> {
+    fn finish_reaped(self, bytes: &[u8]) -> Result<Vec<u8>, InvocationError> {
+        self.finish_reaped_with(bytes, None)
+    }
+
+    fn finish_custodied_reaped(
+        self,
+        bytes: &[u8],
+        fence: &mut CustodyFence,
+    ) -> Result<Vec<u8>, InvocationError> {
+        self.finish_reaped_with(bytes, Some(fence))
+    }
+
+    fn finish_reaped_with(
+        mut self,
+        bytes: &[u8],
+        mut fence: Option<&mut CustodyFence>,
+    ) -> Result<Vec<u8>, InvocationError> {
         self.finalized = true;
+        if let Some(fence) = fence.as_deref_mut() {
+            self.check_custody(fence, true)?;
+        }
         self.session.check(
             self.grant,
             self.cancellation,
@@ -445,6 +500,11 @@ impl IsolatedFixturePermit<'_> {
         )?;
         let summary = worker_result::decode(bytes)?;
         let encoded = encode(&summary)?;
+        if let Some(fence) = fence {
+            self.check_custody(fence, true)?;
+        }
+        // Recheck the local grant after the last custody observation.
+        // A later change cannot retract already returned bytes.
         self.session.check(
             self.grant,
             self.cancellation,
