@@ -8,6 +8,7 @@ use serde::{
 };
 use std::{fmt, marker::PhantomData, num::NonZeroU64};
 
+pub mod kernel;
 pub mod store;
 
 pub const MAX_JOURNAL_BYTES: usize = 32 * 1024;
