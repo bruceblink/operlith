@@ -353,6 +353,14 @@ Sprite Linux / Rust stable 1.100.1 验证：常规库 249 passed / 0 failed / 20
 
 仅验证固定门控成功后、结果收集前的授权状态变化；不能据此宣称任意时序的取消、撤销、到期与返回原子化，也不证明生产 Launcher、可信安装、持续隔离或完整进程树回收。PAP S4-B 保持开放，PAP 不增加协议、授权或运行时依赖；J1-A 保持开放，不提前进入 J1-B/J3/J4。
 
+#### J1-A 门控释放后的保管失效（2026-12-14）
+
+[PR #76](https://github.com/bruceblink/ramag-platform/pull/76) 的 [CI 49234033395](https://github.com/bruceblink/ramag-platform/actions/runs/49234033395) 四门禁成功，Rebase 合并为 `806aacbc86933e681e2f340cac04f88418cc6188`，合并树 `05555abcab84e38a4dcc8e8cff308b134ad441f9` 与受测树一致，远程源分支已删除。[主线 CI 49239355083](https://github.com/bruceblink/ramag-platform/actions/runs/49239355083) 在本候选形成时仍执行中。PAP [PR #73](https://github.com/bruceblink/personal-agent-platform/pull/73) 已 Rebase 合并为 `fc9d1414f030adb4154957fbe7bc34244bbef83e`，Rust 与 Desktop 适用 PR 门禁通过；[主线特权验收](https://github.com/bruceblink/personal-agent-platform/actions/runs/49239369933) 尚待确认。
+
+新增真实固定原子夹具 `atomic_gate_post_release_custody_loss_disables_session`，在门控释放、独立载荷开始并正常退出（原 pidfd 非消费 wait）后、结果收集前关闭保管对端；分别覆盖仅保管失效、撤销与保管失效同时可观测两种情形。均拒绝结果并返回 CustodyUnavailable，原 Owner 实际 wait 回收，未保留 Owner；原 fence 保持阻断，旧授权调用与新授权申请均拒绝。直接读取测试 cgroup 的空成员列表仅作为物理清理证据，不恢复保管或会话。保留其他门控前后回归。修正测试注释，区分门控拒绝与后续收集拒绝的载荷开始标记。
+
+Sprite Linux / Rust stable 1.100.1：常规库 249 passed / 0 failed / 21 ignored，真实委派 cgroup 专项五轮 55/55（每轮十一项），进程边界集成 3/3，严格 Clippy、Rustfmt、源码尺寸、日志与 diff 检查通过；无残留专项作用域，Cargo.lock 不变。该切片只验证已退出固定直接子进程的确定性收集前状态，不证明执行中持续保管、完整进程树回收、真实 Worker 或生产 Launcher。不改变 PAP 运行接口，J1-A / S4-B 保持开放，不提前进入 J1-B/J3/J4。
+
 ## 7. 计划变更与冲突控制
 
 唯一实施队列仍为 01-development-plan.md；已同步 Capability First 主线及授权协议例外，保留历史、在途维护、0.11.0 发布门禁、独立进程/存储/凭据和发布。原候选先归档、不提前执行的历史决策见合并 PR #45。完成的 J0 移出当前队列，证据保留在本节和基线说明。
