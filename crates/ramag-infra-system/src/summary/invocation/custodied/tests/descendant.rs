@@ -19,9 +19,9 @@ os.close(fd)
 wait_marker('go')
 pid = os.fork()
 if pid == 0:
-    if mode not in ('stdout', 'both'):
+    if mode not in ('stdout', 'both', 'kill'):
         os.close(1)
-    if mode not in ('stderr', 'both'):
+    if mode not in ('stderr', 'both', 'kill'):
         os.close(2)
     with open(os.path.join(root, 'ready.tmp'), 'x') as f:
         f.write(str(os.getpid()))
@@ -29,6 +29,8 @@ if pid == 0:
     wait_marker('release')
     os._exit(0)
 wait_marker('ready')
+if mode == 'kill':
+    wait_marker('release')
 if mode == 'positive':
     _, status = os.waitpid(pid, 0)
     if status != 0:
@@ -90,7 +92,7 @@ impl Drop for Control {
 #[test]
 #[ignore = "requires explicit non-root delegated cgroup v2 and fork/subreaper"]
 fn actual_descendant_exit_and_dual_eof_gate_publication() -> TestResult {
-    for mode in ["positive", "closed", "stdout", "stderr", "both"] {
+    for mode in ["positive", "closed", "stdout", "stderr", "both", "kill"] {
         let mut runner = Command::new(std::env::current_exe()?)
             .args([
                 "--exact",
@@ -125,13 +127,24 @@ fn actual_descendant_exit_and_dual_eof_gate_publication() -> TestResult {
 #[ignore = "dedicated isolated subreaper; invoked by fixed parent fixture"]
 fn descendant_runner() -> TestResult {
     let mode = std::env::var("RAMAG_REAL_DESCENDANT_CASE")?;
-    if !["positive", "closed", "stdout", "stderr", "both"].contains(&mode.as_str()) {
+    if !["positive", "closed", "stdout", "stderr", "both", "kill"].contains(&mode.as_str()) {
         return Err("invalid fixed descendant mode".into());
     }
     let group = Group::new()?;
     ok(set_child_subreaper(Pid::from_raw(1)))?;
     let control = Control::new()?;
+    // Retain a separate original handle to this fresh test-owned scope.
+    // The production fence remains read-only and never receives kill authority.
+    let scope_dir = fs::open(
+        &group.0,
+        OFlags::PATH | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        Mode::empty(),
+    )?;
     let (mut fence, _peer) = group.fence()?;
+    assert_eq!(
+        ok(identify_new_scope(&scope_dir, [3; 16], NonZeroU64::MIN))?,
+        fence.identity()
+    );
     let mut session = LocalSummarySession::new(NonZeroU64::MIN);
     let grant = ok(session.issue_local_grant(Duration::from_secs(10)))?;
     let cancellation = Cancellation::default();
@@ -146,11 +159,17 @@ fn descendant_runner() -> TestResult {
             .arg(&mode),
     )?;
     let observer = membership::observe_child(&mut child)?;
-    let (result, descendant) = collect(admitted, child, &observer, &control, &mode)?;
+    let direct = child.id();
+    let (result, descendant) = collect(admitted, child, &observer, &control, &scope_dir, &mode)?;
     verify_reaped(&observer);
     if mode == "positive" {
         let actual: serde_json::Value = serde_json::from_slice(&ok(result)?)?;
         assert_eq!(actual, serde_json::from_slice::<serde_json::Value>(DATA)?);
+        assert_eq!(ok(fence.observe())?.occupancy, Occupancy::EmptyObserved);
+    } else if mode == "kill" {
+        assert_eq!(result, Err(InvocationError::WorkerFailed));
+        assert_ne!(direct, descendant.as_raw_nonzero().get() as u32);
+        wait_adopted(descendant, Some(libc::SIGKILL))?;
         assert_eq!(ok(fence.observe())?.occupancy, Occupancy::EmptyObserved);
     } else {
         assert_eq!(result, Err(InvocationError::ChildScopeUnconfirmed));
@@ -177,7 +196,7 @@ fn descendant_runner() -> TestResult {
         );
         assert_disabled(&mut session, &grant);
         control.release("release")?;
-        wait_adopted(descendant)?;
+        wait_adopted(descendant, None)?;
         assert_eq!(ok(fence.observe())?.occupancy, Occupancy::EmptyObserved);
         assert_disabled(&mut session, &grant);
     }
@@ -198,9 +217,11 @@ fn collect(
     child: Child,
     observer: &impl AsFd,
     control: &Control,
+    scope_dir: &std::os::fd::OwnedFd,
     mode: &str,
 ) -> TestResult<(Result<Vec<u8>, InvocationError>, Pid)> {
     let CustodiedFixturePermit { mut permit, fence } = admitted;
+    let direct = child.id();
     let owner = Owner::new(child);
     ok(permit.bind_live_child(&owner, fence))?;
     ok(permit.observe_bound_child(&owner, fence))?;
@@ -208,6 +229,8 @@ fn collect(
     let descendant = control.ready()?;
     if mode == "positive" {
         control.release("release")?;
+    } else if mode == "kill" {
+        kill_fixture_scope(scope_dir, fence, direct, descendant)?;
     }
     let deadline = Instant::now() + Duration::from_secs(2);
     loop {
@@ -215,7 +238,11 @@ fn collect(
             WaitId::PidFd(observer.as_fd()),
             WaitIdOptions::EXITED | WaitIdOptions::NOHANG | WaitIdOptions::NOWAIT,
         )? {
-            assert_eq!(status.exit_status(), Some(0));
+            if mode == "kill" {
+                assert_eq!(status.terminating_signal(), Some(libc::SIGKILL));
+            } else {
+                assert_eq!(status.exit_status(), Some(0));
+            }
             break;
         }
         if Instant::now() >= deadline {
@@ -223,9 +250,24 @@ fn collect(
         }
         std::thread::sleep(Duration::from_millis(2));
     }
+    if mode == "kill" {
+        // The kernel group is empty only once both actual writers have exited.
+        // This observation is not descendant wait evidence; the isolated
+        // runner still performs its own adopted-child wait below.
+        let deadline = Instant::now() + Duration::from_secs(2);
+        loop {
+            if ok(fence.observe())?.occupancy == Occupancy::EmptyObserved {
+                break;
+            }
+            if Instant::now() >= deadline {
+                return Err("killed scope remained populated".into());
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
     assert_eq!(
         ok(fence.observe())?.occupancy,
-        if mode == "positive" {
+        if mode == "positive" || mode == "kill" {
             Occupancy::EmptyObserved
         } else {
             Occupancy::Populated
@@ -238,13 +280,60 @@ fn collect(
     ))
 }
 
-fn wait_adopted(expected: Pid) -> TestResult {
+// This helper is test-only and operates on a fresh private group whose
+// only members are the fixed direct child and its single fixed descendant.
+// No path or PID supplied by a request can select a target.
+fn kill_fixture_scope(
+    dir: &std::os::fd::OwnedFd,
+    fence: &mut CustodyFence,
+    direct: u32,
+    descendant: Pid,
+) -> TestResult {
+    assert_eq!(
+        ok(identify_new_scope(dir, [3; 16], NonZeroU64::MIN))?,
+        fence.identity()
+    );
+    assert_eq!(ok(fence.observe())?.occupancy, Occupancy::Populated);
+    let members = fs::openat(
+        dir,
+        "cgroup.procs",
+        OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        Mode::empty(),
+    )?;
+    use std::io::Read;
+    let mut contents = String::new();
+    stdfs::File::from(members)
+        .take(8192)
+        .read_to_string(&mut contents)?;
+    let mut actual = contents
+        .lines()
+        .map(str::parse::<u32>)
+        .collect::<Result<Vec<_>, _>>()?;
+    actual.sort_unstable();
+    let mut expected = [direct, descendant.as_raw_nonzero().get() as u32];
+    expected.sort_unstable();
+    assert_eq!(actual, expected);
+    let kill = fs::openat(
+        dir,
+        "cgroup.kill",
+        OFlags::WRONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        Mode::empty(),
+    )?;
+    assert_eq!(rustix::io::write(&kill, b"1")?, 1);
+    Ok(())
+}
+
+fn wait_adopted(expected: Pid, signal: Option<i32>) -> TestResult {
     let deadline = Instant::now() + Duration::from_secs(2);
     loop {
         match waitpid(None, WaitOptions::NOHANG) {
             Ok(Some((pid, status))) => {
                 assert_eq!(pid, expected);
-                assert_eq!(status.exit_status(), Some(0));
+                if let Some(signal) = signal {
+                    assert_eq!(status.terminating_signal(), Some(signal));
+                } else {
+                    assert_eq!(status.exit_status(), Some(0));
+                }
                 return Ok(());
             }
             Ok(None) | Err(Errno::INTR) if Instant::now() < deadline => {

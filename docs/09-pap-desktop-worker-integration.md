@@ -440,6 +440,18 @@ Sprite Linux 6.12.119-fly / Rust 1.100.1 / UID 1001：五轮非 root 隔离委�
 
 边界：受控固定直接 Child 先自行加入、再 fork 真实单层后代，不是生产原子可信启动，不证明任意多层树、迁移逃逸、完整资源回收权限或真实 Worker 发布。保留 J1-A/S4-B 开放状态，不修改生产代码、依赖或权限。
 
+#### J1-A 私有作用域整组终止与实际 wait 验证（2026-12-15）
+
+候选基于 [PR #96](https://github.com/bruceblink/ramag-platform/pull/96) head `dfef00c1e42c3802a147c9abd68f7c367e2608e9`、受测树 `cadc1defd5aacb3306478a6f93c105afadacbf44`；PR #96 的 [CI 49544047663](https://github.com/bruceblink/ramag-platform/actions/runs/49544047663) 四门禁成功，Rebase 合并为 `e8007aa035f36a8663ff775827e77fe37f7f38d3`，回读主线文件树一致，旧远端分支已清理；#95 后置 CI 49543791219 四项成功。
+
+新增真实单层进程树终止场景。专用非 root subreaper 持有新建私有 cgroup 原目录描述符，固定直接 Child 及其单层后代保持活跃且均持有输出写端。该测试在信号前独立核验原目录身份、占用及恰有两个预期成员。仅通过原目录描述符相对打开 `cgroup.kill`，写入 1。PID 只用于成员一致性核验，不用于选取信号目标或重开进程句柄。
+
+原直接 Child 的原 pidfd WNOWAIT 核验 SIGKILL，随后由原 Owner 消费实际 wait；等待作用域空，检查双流关闭，执行结果为 WorkerFailed，不允许发布部分输出。专用 subreaper 再消费唯一收养的后代 wait，核对 SIGKILL 与准备 marker 身份、没有待 wait 子进程、空组可移除。作用域空、信号成功均不单独作为实际回收证据。
+
+Sprite 非 root 隔离委派 cgroup v2 五轮，30/30 实际场景（既有 25 项与新增 5 项），常规库 251 passed / 71 ignored，集成 4/4，Clippy 严格全目标、Rustfmt、源码尺寸、日志规范、diff 检查通过，Cargo.lock 不变。未发现残留测试组或控制目录。验收证据目录 `/home/sprite/workspace/ramag-j1-owned-scope-kill-logs-20261215`。
+
+边界：仅验证可信固定夹具内的单层进程树整组终止，不能证明生产 cgroup 独占、迁移逃逸防护、多层嵌套、真实 Worker 可信启动或跨进程/重启后完整授权回收。不提供生产 cgroup.kill 接口、不修改生产权限及持久化状态，不将本测试 wait 推广为 Guardian 回收或新 grant 的证据。J1-A/S4-B 仍然开放。
+
 #### J1-A 保管者故障与原始句柄丢失失败关闭候选（2026-12-14）
 
 [PR #66](https://github.com/bruceblink/ramag-platform/pull/66) 的 [CI 49186907865](https://github.com/bruceblink/ramag-platform/actions/runs/49186907865) 四门禁通过，Rebase 合并为 `7111ed8f9435f07e78278429882a8661b5f38552`，合并树一致。#65 后置 CI 49186863066 四门禁通过。新增 Linux-only [CustodyFence 与 GuardedRecovery](../crates/ramag-infra-system/src/summary/scope_recovery/kernel/custody.rs)，为受信任 bootstrap 提供窄恢复准入候选，不注册 capability，不装配生产执行器。
