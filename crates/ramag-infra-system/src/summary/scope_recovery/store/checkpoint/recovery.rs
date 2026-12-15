@@ -70,8 +70,11 @@ pub struct CheckpointRepair {
 #[cfg(test)]
 #[derive(Clone, Copy)]
 pub(in crate::summary::scope_recovery) enum RepairPause {
+    Created,
+    Written,
     FileSynced,
     Renamed,
+    DirectorySynced,
 }
 
 impl CheckpointRepair {
@@ -151,8 +154,11 @@ impl CheckpointRepair {
         hook: impl FnOnce() -> Result<(), StoreError>,
     ) -> Result<RepairOutcome, RepairError> {
         let target_phase = match pause {
+            RepairPause::Created => PersistPhase::Created,
+            RepairPause::Written => PersistPhase::Written,
             RepairPause::FileSynced => PersistPhase::FileSynced,
             RepairPause::Renamed => PersistPhase::Renamed,
+            RepairPause::DirectorySynced => PersistPhase::DirectorySynced,
         };
         let mut hook = Some(hook);
         self.complete_with(|phase| {

@@ -380,8 +380,7 @@ fn loss_runner() -> TestResult {
                 durable,
                 cut.boundary,
                 repair_pause.ok_or("missing repair pause")?,
-            )?;
-            None
+            )?
         }
         Boundary::Durable => None,
         Boundary::JournalGap => {

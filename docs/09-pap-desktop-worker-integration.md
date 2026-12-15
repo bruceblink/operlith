@@ -376,6 +376,20 @@ Sprite Linux Rust stable 1.100.1：250 passed / 0 failed / 63 ignored，进程�
 
 边界：修复过程中受控真实进程崩溃，不证明设备掉电、冷启动、全交错或生产可信权限；未覆盖修复自身 Created/Written/DirectorySynced 暂停及后续再次重试交错。下一步补齐这些修复阶段，并继续验证生产可信启动/IPC、授权和结果发布、整树回收与双流 EOF。仅 cfg(test) 入口、测试和文档，J1-A/S4-B 保持开放，不启动 J1-B/J3/J4。
 
+
+#### J1-A 修复持久化边界补齐（2026-12-15）
+
+[PR #91](https://github.com/bruceblink/ramag-platform/pull/91) 精确受测树 `13a7d1e6dda821394650b008f6b969a686ade8d4` 经 [CI 49496110946](https://github.com/bruceblink/ramag-platform/actions/runs/49496110946) 四项原样通过，Rebase 合并为 `8c196315a9b3b5d456e41f15b4127e5de0324311`，合并树一致、旧远端分支已清理。#90 合并后 CI 49495800673 四项成功；#91 合并后 [CI 49506654083](https://github.com/bruceblink/ramag-platform/actions/runs/49506654083) 已启动。本切片已对齐合并主线，须独立通过 CI。
+
+- 扩展 cfg(test) RepairPause 至 Created、Written、DirectorySynced，实际执行既有 CheckpointRepair，未增加生产修复路径。Created/Written 仅适用于 JournalGap；已有精确 pending 的 AnchorPending 不会重新创建或写入。
+- 原 Guardian/custodian 并发失效后，首个独立修复进程在指定真实存储阶段暂停并 SIGKILL；实际 Journal 锁排他、wait/EOF、无新增确认、原 worker populated、精确 Journal 不变均复核。
+- Created 保留空 pending 与旧认证 anchor；普通 reopen 及旧/精确目标修复拒绝，不删除或提升未知证据。Written 保留完整且与独立批准目标相同的 pending；仅 fresh CheckpointRepair 重同步并提升确切字节。
+- DirectorySynced 已完成文件与目录同步而未报告完成；JournalGap/AnchorPending 各覆盖，独立重试返回 AlreadyMatched，旧目标仍拒绝。最终替代进程无原保管句柄；populated/empty 都不获得回收权，收养 wait 只用于测试清理。
+
+Sprite Linux Rust stable 1.100.1，新增 40/40 与原修复再中断 40/40（每项五轮，RecoveryClaimed/ReapPending 两子场景）、早期 Checkpoint 20/20、rename 20/20、Journal pending 30/30。常规 250 passed / 67 ignored、集成 4/4，严格 Clippy、Rustfmt、源码尺寸、日志规范、diff 检查通过，Cargo.lock 不变，隔离非 root cgroup 无残留。证据目录 `/tmp/ramag-repair-all-stages-20261215`，包含 build.log、isolated.log、cargo-tests.log、clippy.log。
+
+边界：填补明确的修复阶段受控进程中断组合，不证明实际断电、冷启动、全部调度交错或持续隔离；不能将本地同步记录解释为真实数据出站、生产授权或整树回收证明。J1-A/S4-B 保持开放，不启动 J1-B/J3/J4。
+
 #### J1-A 保管者故障与原始句柄丢失失败关闭候选（2026-12-14）
 
 [PR #66](https://github.com/bruceblink/ramag-platform/pull/66) 的 [CI 49186907865](https://github.com/bruceblink/ramag-platform/actions/runs/49186907865) 四门禁通过，Rebase 合并为 `7111ed8f9435f07e78278429882a8661b5f38552`，合并树一致。#65 后置 CI 49186863066 四门禁通过。新增 Linux-only [CustodyFence 与 GuardedRecovery](../crates/ramag-infra-system/src/summary/scope_recovery/kernel/custody.rs)，为受信任 bootstrap 提供窄恢复准入候选，不注册 capability，不装配生产执行器。

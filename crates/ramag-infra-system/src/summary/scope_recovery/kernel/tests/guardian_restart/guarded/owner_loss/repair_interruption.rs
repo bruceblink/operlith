@@ -50,19 +50,65 @@ fn actual_repair_reinterruption_pending_renamed() -> TestResult {
     )
 }
 
+#[test]
+#[ignore = "requires non-root isolated cgroup v2, pidfd and SCM_RIGHTS"]
+fn actual_repair_reinterruption_gap_created() -> TestResult {
+    run_cases_with_repair(
+        Boundary::JournalGap,
+        Order::ConcurrentCrash,
+        Some(RepairPause::Created),
+    )
+}
+
+#[test]
+#[ignore = "requires non-root isolated cgroup v2, pidfd and SCM_RIGHTS"]
+fn actual_repair_reinterruption_gap_written() -> TestResult {
+    run_cases_with_repair(
+        Boundary::JournalGap,
+        Order::ConcurrentCrash,
+        Some(RepairPause::Written),
+    )
+}
+
+#[test]
+#[ignore = "requires non-root isolated cgroup v2, pidfd and SCM_RIGHTS"]
+fn actual_repair_reinterruption_gap_directory_synced() -> TestResult {
+    run_cases_with_repair(
+        Boundary::JournalGap,
+        Order::ConcurrentCrash,
+        Some(RepairPause::DirectorySynced),
+    )
+}
+
+#[test]
+#[ignore = "requires non-root isolated cgroup v2, pidfd and SCM_RIGHTS"]
+fn actual_repair_reinterruption_pending_directory_synced() -> TestResult {
+    run_cases_with_repair(
+        Boundary::AnchorPending,
+        Order::ConcurrentCrash,
+        Some(RepairPause::DirectorySynced),
+    )
+}
+
 pub(super) fn label(pause: Option<RepairPause>) -> &'static str {
     match pause {
         None => "none",
+        Some(RepairPause::Created) => "created",
+        Some(RepairPause::Written) => "written",
         Some(RepairPause::FileSynced) => "file-synced",
         Some(RepairPause::Renamed) => "renamed",
+        Some(RepairPause::DirectorySynced) => "directory-synced",
     }
 }
 
 pub(super) fn parse(label: &str) -> TestResult<Option<RepairPause>> {
     match label {
         "none" => Ok(None),
+        "created" => Ok(Some(RepairPause::Created)),
+        "written" => Ok(Some(RepairPause::Written)),
         "file-synced" => Ok(Some(RepairPause::FileSynced)),
         "renamed" => Ok(Some(RepairPause::Renamed)),
+        "directory-synced" => Ok(Some(RepairPause::DirectorySynced)),
         _ => Err("unknown repair pause".into()),
     }
 }
@@ -101,7 +147,7 @@ pub(super) fn run(
     target: &VerifiedCheckpoint,
     boundary: Boundary,
     pause: RepairPause,
-) -> TestResult {
+) -> TestResult<Option<pending_evidence::RetainedPending>> {
     let identity = before.identity();
     let anchor = stores.anchor().join("scope-checkpoint.auth");
     let pending = stores.anchor().join("scope-checkpoint.next");
@@ -111,7 +157,14 @@ pub(super) fn run(
     assert_eq!(stdfs::read(&anchor)?, before.envelope());
     match boundary {
         Boundary::JournalGap => assert!(!pending.exists()),
-        Boundary::AnchorPending => assert_eq!(stdfs::read(&pending)?, target.envelope()),
+        Boundary::AnchorPending => {
+            // A pre-existing pending file is resynced, not created or written.
+            assert!(!matches!(
+                pause,
+                RepairPause::Created | RepairPause::Written
+            ));
+            assert_eq!(stdfs::read(&pending)?, target.envelope());
+        }
         _ => return Err("invalid initial repair boundary".into()),
     }
     assert_eq!(ok(observer.observe())?.occupancy, Occupancy::Populated);
@@ -132,8 +185,16 @@ pub(super) fn run(
     assert_eq!(ok(observer.observe())?.occupancy, Occupancy::Populated);
     assert_eq!(ok(JournalStore::inspect(&stores.journal()))?, files);
 
+    // A second interrupted repair can create an empty pending file. It
+    // is evidence, not an exact approved target. Keep it and exercise
+    // both independent replacement states without attempting promotion.
+    if matches!(pause, RepairPause::Created) {
+        anchor_early::assert_empty_preserved(&stores.0, identity, before, target)?;
+        return Ok(Some(pending_evidence::RetainedPending::EmptyAnchor));
+    }
     let (visible, retry, marker) = match pause {
-        RepairPause::FileSynced => {
+        RepairPause::Created => unreachable!(),
+        RepairPause::Written | RepairPause::FileSynced => {
             assert_eq!(stdfs::read(&pending)?, target.envelope());
             assert_eq!(
                 CheckpointStore::reopen(
@@ -148,7 +209,7 @@ pub(super) fn run(
             );
             (before, "finish-pending", FINISHED_PENDING)
         }
-        RepairPause::Renamed => {
+        RepairPause::Renamed | RepairPause::DirectorySynced => {
             assert!(!pending.exists());
             exact_checkpoint(stores, identity, target)?;
             (target, "finish-matched", FINISHED_MATCHED)
@@ -170,8 +231,11 @@ pub(super) fn run(
     assert_eq!(ok(JournalStore::inspect(&stores.journal()))?, files);
     assert_eq!(stdfs::read(&anchor)?, visible.envelope());
     match pause {
-        RepairPause::FileSynced => assert_eq!(stdfs::read(&pending)?, target.envelope()),
-        RepairPause::Renamed => assert!(!pending.exists()),
+        RepairPause::Created => unreachable!(),
+        RepairPause::Written | RepairPause::FileSynced => {
+            assert_eq!(stdfs::read(&pending)?, target.envelope());
+        }
+        RepairPause::Renamed | RepairPause::DirectorySynced => assert!(!pending.exists()),
     }
     // A fresh process acquires new locks, revalidates independent exact
     // approval and synchronizes the remaining files before responding.
@@ -182,7 +246,8 @@ pub(super) fn run(
     assert_eq!(stdfs::read(anchor)?, target.envelope());
     assert!(!pending.exists());
     assert_eq!(ok(observer.observe())?.occupancy, Occupancy::Populated);
-    exact_checkpoint(stores, identity, target)
+    exact_checkpoint(stores, identity, target)?;
+    Ok(None)
 }
 
 #[test]
