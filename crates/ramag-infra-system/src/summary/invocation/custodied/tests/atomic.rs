@@ -560,3 +560,5 @@ fn atomic_gate_post_release_policy_blocks_publication() -> TestResult {
 mod post_release_custody;
 
 mod live_gate;
+
+mod dual_eof;

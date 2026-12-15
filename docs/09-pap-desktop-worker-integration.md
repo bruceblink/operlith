@@ -404,6 +404,16 @@ Sprite Linux Rust stable 1.100.1：五轮新增档案保全 50/50（包含于修
 
 边界：合成密钥及独立预期记录仅用于固定夹具，不证明生产密钥/历史下限独立防回滚、档案新鲜度、真实冷启动或物理断电。依然不证明生产可信安装/IPC、整体进程树回收、双流 EOF 或未确认记录处置授权。后续应验证可信启动/保管者集成和授权及结果发布，保留所有不确定记录，不启动 J1-B/J3/J4。
 
+#### J1-A 原子启动后双流 EOF 独立回归（2026-12-15）
+
+依赖 [PR #93](https://github.com/bruceblink/ramag-platform/pull/93) 固定树 `ce4cb7e2ecc2bfa93a3fbb844fab0efd4c7bc2ed`，其 [CI 49514417015](https://github.com/bruceblink/ramag-platform/actions/runs/49514417015) 四门禁成功，Rebase 合并为 `f0219fbabebad2d4ed9fd161ef5cb2de6597a86a`，回读受测树一致、旧远端分支已清理；#92 后置 CI 49513987217 的 macOS 取消，Source/Linux/Windows 成功；#93 后置 [CI 49526067337](https://github.com/bruceblink/ramag-platform/actions/runs/49526067337) 待验收。
+
+固定 clone3 夹具使用原始 pidfd、原作用域、可信本地授权门控和实际收集路径。测试仅在父进程私有 /proc/self/fd 重新打开自己的 stdout/stderr 管道写端，证明原直接子进程正常退出、空作用域且保管有效后，分别保持 stdout、stderr 或两者开放，直至收集期限到达。三个负例均返回 ChildScopeUnconfirmed，原 pidfd 经实际 wait 回收，保留 Owner 只允许确认直接子进程回收，释放写端前后均拒绝原授权和新授权。两独立写端均释放的正例返回符合原样本的完整 JSON。未改变生产代码、依赖、权限或信号目标。
+
+Sprite Linux 6.12.119-fly / Rust 1.100.1 / UID 1001：五轮真实隔离委派 cgroup 专项 5/5，四组合每轮共 20/20（正例 5、负例 15）；常规库 250 passed / 69 ignored，集成 4/4，严格全目标 Clippy、Rustfmt、源码尺寸、日志规范和 diff 检查通过，Cargo.lock 不变，无残留测试作用域。首次编译的借用生命周期错误已修复；首次精确名称筛选运行了零测试，不计入验收。复跑显式核对完整测试名称和五次实际执行记录。证据目录 `/home/sprite/workspace/ramag-j1-atomic-dual-eof-logs-20261215`。
+
+边界：仅证明固定原子启动路径在外部写端未关闭时不会误发布。未启动后代进程或进行跨进程 FD 传输，不证明完整后代树回收或生产可信 launcher/IPC。此处无生产权限变化；J1-A/S4-B 保持开放。
+
 #### J1-A 保管者故障与原始句柄丢失失败关闭候选（2026-12-14）
 
 [PR #66](https://github.com/bruceblink/ramag-platform/pull/66) 的 [CI 49186907865](https://github.com/bruceblink/ramag-platform/actions/runs/49186907865) 四门禁通过，Rebase 合并为 `7111ed8f9435f07e78278429882a8661b5f38552`，合并树一致。#65 后置 CI 49186863066 四门禁通过。新增 Linux-only [CustodyFence 与 GuardedRecovery](../crates/ramag-infra-system/src/summary/scope_recovery/kernel/custody.rs)，为受信任 bootstrap 提供窄恢复准入候选，不注册 capability，不装配生产执行器。
