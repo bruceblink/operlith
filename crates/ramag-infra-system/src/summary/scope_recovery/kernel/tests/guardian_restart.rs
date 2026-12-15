@@ -19,16 +19,14 @@ use crate::summary::scope_recovery::{
 use rustix::{
     io::{Errno, fcntl_dupfd_cloexec},
     net::{AddressFamily, SocketFlags, SocketType, socketpair},
-    process::{Pid, PidfdFlags, WaitId, WaitIdOptions, pidfd_open, waitid},
+    process::{WaitId, WaitIdOptions, waitid},
 };
-use std::{
-    io::{Read, Write},
-    os::fd::AsFd,
-    os::unix::process::ExitStatusExt,
-    process::ExitStatus,
-};
+use std::{os::fd::AsFd, os::unix::process::ExitStatusExt, process::ExitStatus};
 
 mod channel;
+mod guarded;
+mod worker;
+use worker::{assert_live, launch_worker, reap_owned_worker};
 const KEY: [u8; 32] = [0x71; 32]; // Synthetic fixture key only.
 const HANDOFF: &[u8] = b"guardian-fixture-v1";
 const CLAIMED: &[u8] = b"new-epoch-confirmed";
@@ -194,6 +192,67 @@ fn exact_checkpoint(
     Ok(())
 }
 
+fn repair_gap(
+    stores: &PrivateStores,
+    identity: ScopeIdentity,
+    floor: &VerifiedCheckpoint,
+    confirmed_before_gap: &VerifiedCheckpoint,
+    first_expected: &VerifiedCheckpoint,
+) -> TestResult {
+    // The first Guardian durably appended the expected event without
+    // advancing its checkpoint. A fresh writer cannot attach to the gap.
+    let anchor = ok(CheckpointStore::reopen(
+        &stores.anchor(),
+        &stores.journal(),
+        &KEY,
+        identity,
+        floor.envelope(),
+    ))?;
+    assert_eq!(
+        anchor.confirmed().envelope(),
+        confirmed_before_gap.envelope()
+    );
+    let journal = ok(JournalStore::reopen_authenticated(
+        &stores.journal(),
+        identity,
+        anchor.confirmed(),
+    ))?;
+    assert_eq!(journal.checkpoint_bytes(), first_expected.history());
+    assert_eq!(
+        CoordinatedJournal::attach(journal, anchor).err(),
+        Some(CoordinationError::HistoriesDiffer),
+    );
+    // Do not sign local bytes. The custodian computed and authorized
+    // the exact next event independently before the child ran, and
+    // observed the journal-only synchronization handshake and death.
+    // An old approved target cannot bless the new on-disk history.
+    assert_eq!(
+        CheckpointRepair::open(
+            &stores.journal(),
+            &stores.anchor(),
+            &KEY,
+            identity,
+            confirmed_before_gap.envelope(),
+            confirmed_before_gap.envelope(),
+        )
+        .err(),
+        Some(RepairError::JournalDoesNotMatchTarget),
+    );
+    let repair = ok(CheckpointRepair::open(
+        &stores.journal(),
+        &stores.anchor(),
+        &KEY,
+        identity,
+        confirmed_before_gap.envelope(),
+        first_expected.envelope(),
+    ))?;
+    assert_eq!(
+        ok(repair.complete())?,
+        RepairOutcome::InstalledConfirmedCheckpoint
+    );
+    Ok(())
+}
+
 /// The parent explicitly runs this ignored fixture on a non-root delegated
 /// cgroup host. The worker is a fixed, single process, not arbitrary code
 /// or a general subtree. The parent retains its Child, pidfd and group fd.
@@ -265,29 +324,7 @@ fn run_restart(point: RestartPoint) -> TestResult {
         identity,
     ))?;
     assert_eq!(ok(scope.observe())?.occupancy, Occupancy::EmptyObserved);
-    fixture.child = Some(Command::new("/usr/bin/python3")
-        .args(["-I", "-S", "-c",
-            "import sys,select; f=open(sys.argv[1],'w'); f.write('0\\n'); f.close(); sys.stdout.write('ready\\n'); sys.stdout.flush(); sys.exit(0 if select.select([sys.stdin],[],[],20)[0] and sys.stdin.buffer.read(1)==b'X' else 88)"])
-        .arg(fixture.path.join("cgroup.procs")).env_clear()
-        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?);
-    let worker = fixture.child.as_mut().ok_or("fixture worker missing")?;
-    let pid = Pid::from_raw(i32::try_from(worker.id())?).ok_or("invalid fixture child")?;
-    let pidfd = ok(pidfd_open(pid, PidfdFlags::empty()))?;
-    let deadline = Instant::now() + Duration::from_secs(3);
-    while ok(scope.observe())?.occupancy != Occupancy::Populated {
-        if Instant::now() >= deadline {
-            return Err("fixture never populated".into());
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    assert!(!channel::ready(&pidfd, 0)?);
-    assert!(matches!(
-        waitid(
-            WaitId::PidFd(pidfd.as_fd()),
-            WaitIdOptions::EXITED | WaitIdOptions::NOHANG | WaitIdOptions::NOWAIT
-        ),
-        Ok(None)
-    ));
+    let pidfd = launch_worker(&mut fixture, &scope)?;
     let journal = ok(JournalStore::initialize(&stores.journal(), identity, nz(1)))?;
     let anchor = ok(CheckpointStore::initialize(
         &stores.anchor(),
@@ -322,62 +359,16 @@ fn run_restart(point: RestartPoint) -> TestResult {
     // Kill only the freshly created fixture Guardian, not a recorded PID.
     first.child.kill()?;
     assert_eq!(first.wait()?.signal(), Some(libc::SIGKILL));
-    assert_eq!(ok(scope.observe())?.occupancy, Occupancy::Populated);
-    assert!(!channel::ready(&pidfd, 0)?);
+    assert_live(&scope, &pidfd)?;
     if point.has_gap() {
-        // The first Guardian durably appended the expected event without
-        // advancing its checkpoint. A fresh writer cannot attach to the gap.
-        let anchor = ok(CheckpointStore::reopen(
-            &stores.anchor(),
-            &stores.journal(),
-            &KEY,
+        repair_gap(
+            &stores,
             identity,
-            floor.envelope(),
-        ))?;
-        assert_eq!(
-            anchor.confirmed().envelope(),
-            confirmed_before_gap.envelope()
-        );
-        let journal = ok(JournalStore::reopen_authenticated(
-            &stores.journal(),
-            identity,
-            anchor.confirmed(),
-        ))?;
-        assert_eq!(journal.checkpoint_bytes(), first_expected.history());
-        assert_eq!(
-            CoordinatedJournal::attach(journal, anchor).err(),
-            Some(CoordinationError::HistoriesDiffer),
-        );
-        // Do not sign local bytes. The custodian computed and authorized
-        // the exact next event independently before the child ran, and
-        // observed the journal-only synchronization handshake and death.
-        // An old approved target cannot bless the new on-disk history.
-        assert_eq!(
-            CheckpointRepair::open(
-                &stores.journal(),
-                &stores.anchor(),
-                &KEY,
-                identity,
-                confirmed_before_gap.envelope(),
-                confirmed_before_gap.envelope(),
-            )
-            .err(),
-            Some(RepairError::JournalDoesNotMatchTarget),
-        );
-        let repair = ok(CheckpointRepair::open(
-            &stores.journal(),
-            &stores.anchor(),
-            &KEY,
-            identity,
-            confirmed_before_gap.envelope(),
-            first_expected.envelope(),
-        ))?;
-        assert_eq!(
-            ok(repair.complete())?,
-            RepairOutcome::InstalledConfirmedCheckpoint
-        );
-        assert_eq!(ok(scope.observe())?.occupancy, Occupancy::Populated);
-        assert!(!channel::ready(&pidfd, 0)?);
+            &floor,
+            confirmed_before_gap,
+            first_expected,
+        )?;
+        assert_live(&scope, &pidfd)?;
     }
     exact_checkpoint(&stores, identity, first_expected)?;
     let first_model = ok(ScopeJournal::decode(first_expected.history(), identity))?;
@@ -425,35 +416,9 @@ fn run_restart(point: RestartPoint) -> TestResult {
     let mut second = Guardian::spawn(&stores, replacement_phase, &group, &pidfd)?;
     channel::receive(&second.socket, CLAIMED, 0)?;
     // Replacement sees the same live scope, but does not inherit wait.
-    assert_eq!(ok(scope.observe())?.occupancy, Occupancy::Populated);
-    assert!(!channel::ready(&pidfd, 0)?);
+    assert_live(&scope, &pidfd)?;
     // Custodian alone consumes the actual direct-child exit and both EOFs.
-    worker
-        .stdin
-        .take()
-        .ok_or("fixture input missing")?
-        .write_all(b"X")?;
-    assert!(wait_child(worker)?.success());
-    assert!(channel::ready(&pidfd, 0)?);
-    assert_not_wait_owner(&pidfd);
-    let mut stdout = Vec::new();
-    worker
-        .stdout
-        .take()
-        .ok_or("fixture stdout missing")?
-        .take(16)
-        .read_to_end(&mut stdout)?;
-    let mut stderr = Vec::new();
-    worker
-        .stderr
-        .take()
-        .ok_or("fixture stderr missing")?
-        .take(16)
-        .read_to_end(&mut stderr)?;
-    assert_eq!(stdout, b"ready\n");
-    assert!(stderr.is_empty());
-    fixture.child = None;
-    assert_eq!(ok(scope.observe())?.occupancy, Occupancy::EmptyObserved);
+    reap_owned_worker(&mut fixture, &scope, &pidfd)?;
     channel::send(&second.socket, REAPED, &[])?;
     channel::receive(&second.socket, FINISHED, 0)?;
     assert!(second.wait()?.success());
@@ -476,6 +441,9 @@ fn run_restart(point: RestartPoint) -> TestResult {
 fn guardian_child() -> TestResult {
     let root = PathBuf::from(std::env::var_os("RAMAG_GUARDIAN_TEST_ROOT").ok_or("root required")?);
     let phase = std::env::var("RAMAG_GUARDIAN_TEST_PHASE")?;
+    if phase.starts_with("guarded_") {
+        return guarded::guardian_child(&root, &phase);
+    }
     let (old_epoch, old_revision) = match phase.as_str() {
         "first" | "first_gap" | "first_pending" | "first_pending_gap" => (nz(1), nz(2)),
         "replacement" => (nz(2), nz(3)),
