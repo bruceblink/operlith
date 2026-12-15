@@ -13,6 +13,7 @@ mod concurrent;
 mod journal_pending;
 mod pending_evidence;
 mod rename;
+mod repair_interruption;
 mod reverse;
 
 const RUNNER: &str =
@@ -270,11 +271,23 @@ fn run_cases(gap: bool, order: Order) -> TestResult {
 }
 
 fn run_boundary_cases(boundary: Boundary, order: Order) -> TestResult {
+    run_cases_with_repair(boundary, order, None)
+}
+
+fn run_cases_with_repair(
+    boundary: Boundary,
+    order: Order,
+    repair_pause: Option<repair_interruption::RepairPause>,
+) -> TestResult {
     for pending in [false, true] {
         let mut runner = ChildGuard(
             helper(RUNNER)?
                 .env("RAMAG_OWNER_LOSS_PHASE", Cut { pending, boundary }.phase())
                 .env("RAMAG_OWNER_LOSS_ORDER", order.name())
+                .env(
+                    "RAMAG_OWNER_LOSS_REPAIR",
+                    repair_interruption::label(repair_pause),
+                )
                 .stdin(Stdio::null())
                 .spawn()?,
         );
@@ -301,6 +314,7 @@ fn run_boundary_cases(boundary: Boundary, order: Order) -> TestResult {
 fn loss_runner() -> TestResult {
     let cut = Cut::parse(&std::env::var("RAMAG_OWNER_LOSS_PHASE")?)?;
     let order = Order::parse(&std::env::var("RAMAG_OWNER_LOSS_ORDER")?)?;
+    let repair_pause = repair_interruption::parse(&std::env::var("RAMAG_OWNER_LOSS_REPAIR")?)?;
     ok(set_child_subreaper(Pid::from_raw(1)))?;
     let fixture = Fixture::new()?;
     let stores = PrivateStores::new()?;
@@ -340,6 +354,15 @@ fn loss_runner() -> TestResult {
         None
     };
     let durable = pending.as_ref().unwrap_or(&claim);
+    let before = if cut.pending { &claim } else { &floor };
+    if repair_pause.is_some() {
+        assert!(matches!(order, Order::ConcurrentCrash));
+        assert!(matches!(
+            cut.boundary,
+            Boundary::JournalGap | Boundary::AnchorPending
+        ));
+        repair_interruption::write_approval(&stores, before, durable)?;
+    }
 
     match order {
         Order::GuardianFirst => guardian_first_loss(&stores, cut, &fixture.path, &observer)?,
@@ -348,8 +371,18 @@ fn loss_runner() -> TestResult {
         }
     }
 
-    let before = if cut.pending { &claim } else { &floor };
     let pending_stage = match cut.boundary {
+        Boundary::JournalGap | Boundary::AnchorPending if repair_pause.is_some() => {
+            repair_interruption::run(
+                &stores,
+                &observer,
+                before,
+                durable,
+                cut.boundary,
+                repair_pause.ok_or("missing repair pause")?,
+            )?;
+            None
+        }
         Boundary::Durable => None,
         Boundary::JournalGap => {
             repair_gap(&stores, identity, &floor, before, durable)?;

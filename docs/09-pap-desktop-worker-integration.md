@@ -362,6 +362,20 @@ Sprite Linux Rust stable 1.100.1：250 passed / 0 failed / 58 ignored，进程�
 
 边界：受控实际进程崩溃，不证明物理掉电持久性、冷启动、全部交错或生产启动可信链。下一步验证 CheckpointRepair 自身再次中断与原保管失效组合，继续核查生产 IPC/授权、整树回收及双流 EOF。未引入生产接口或自动证据处置；J1-A/S4-B 保持开放，不启动 J1-B/J3/J4。
 
+#### J1-A CheckpointRepair 再次中断与原保管失效（2026-12-15）
+
+[PR #89](https://github.com/bruceblink/ramag-platform/pull/89) 四项 CI 成功、Rebase 合并为 `64abd9d663e9a0986f00eea7dfb3f717683ff132`，合并树一致、远端分支已清理。[主线 CI 49493279792](https://github.com/bruceblink/ramag-platform/actions/runs/49493279792) Source/Linux/Windows 成功、macOS 已取消。[PR #90](https://github.com/bruceblink/ramag-platform/pull/90) 精确受测树 `e005bfb190a266b3c5bc46be594e4c2952df63e9` 的 [CI 49493473851](https://github.com/bruceblink/ramag-platform/actions/runs/49493473851) 四项成功，Rebase 合并为 `2807d64fefedfd6b738f24a565036ee9f015dde9`，合并树一致、原分支已清理；[主线 CI 49495800673](https://github.com/bruceblink/ramag-platform/actions/runs/49495800673) 已创建。本切片已对齐合并主线，需独立通过 CI。
+
+- 新增 `guardian_restart/guarded/owner_loss/repair_interruption.rs` 四专项：原 Guardian/custodian 并发 SIGKILL 后的 JournalGap、AnchorPending 两种真实状态，各在独立 CheckpointRepair 的 FileSynced 或 Renamed 暂停并 SIGKILL；每项覆盖 RecoveryClaimed/ReapPending，共八场景。
+- 事前独立计算并保留 floor/target 批准文件，两个修复孩子仅收到私有控制 socket 与固定夹具批准路径，无 scope fd、worker/custodian pidfd、lifeline 或原进程管道。首个修复进程暂停时 JournalStore::inspect 返回 Locked，证明原锁实际持有；SIGKILL wait、控制 EOF 无新增确认，原 worker populated；后续 inspect 重新获锁且 Journal 字节精确不变。
+- FileSynced 时旧正式 anchor 不变、完整 pending 匹配独立目标，普通 Checkpoint reopen PendingWrite；Renamed 时新正式 anchor 匹配目标、pending 不存在，可读不证明目录 fsync 已完成；两者旧目标修复均 JournalDoesNotMatchTarget，证据保持原样。
+- 第二独立修复进程重新取得存储锁并复验事前独立批准的目标，显式重新同步文件与目录；FileSynced 的恢复返回 CompletedConfirmedPendingCheckpoint，Renamed 的恢复返回 AlreadyMatched。父进程验证实际成功退出、精确 Journal/anchor、无 pending、原 worker 仍 populated；修复没有恢复 custody。
+- 后续新独立替代者在 populated/empty 阶段仍只获 scope 观测 fd，MissingHandle 拒绝、精确历史 ReconcileOutstanding，未 claim 的 ReclamationObserved 拒绝、无新增历史；实际收养 wait 仅测试清理。
+
+Sprite Linux Rust stable 1.100.1：250 passed / 0 failed / 63 ignored，进程集成 4/4；新增四专项五轮 20/20 即 40/40 场景，原早期 Checkpoint 20/20、rename 20/20、Journal pending 30/30、并发 30/30、反向 30/30、正向 20/20、原十七种 Guardian 85/85、原实际 custodian 退出 1/1（3 子场景），首轮新增另 8/8；非 root 隔离 cgroup 无残留。严格全目标 Clippy、Rustfmt、源码尺寸、日志、diff 通过，Cargo.lock 不变。 本轮重新构建定向测试二进制，独立非 root cgroup 复验新增 8/8、早期 Checkpoint 4/4，测试组清理完成；格式、源码尺寸、日志规范及 diff 复检通过。
+
+边界：修复过程中受控真实进程崩溃，不证明设备掉电、冷启动、全交错或生产可信权限；未覆盖修复自身 Created/Written/DirectorySynced 暂停及后续再次重试交错。下一步补齐这些修复阶段，并继续验证生产可信启动/IPC、授权和结果发布、整树回收与双流 EOF。仅 cfg(test) 入口、测试和文档，J1-A/S4-B 保持开放，不启动 J1-B/J3/J4。
+
 #### J1-A 保管者故障与原始句柄丢失失败关闭候选（2026-12-14）
 
 [PR #66](https://github.com/bruceblink/ramag-platform/pull/66) 的 [CI 49186907865](https://github.com/bruceblink/ramag-platform/actions/runs/49186907865) 四门禁通过，Rebase 合并为 `7111ed8f9435f07e78278429882a8661b5f38552`，合并树一致。#65 后置 CI 49186863066 四门禁通过。新增 Linux-only [CustodyFence 与 GuardedRecovery](../crates/ramag-infra-system/src/summary/scope_recovery/kernel/custody.rs)，为受信任 bootstrap 提供窄恢复准入候选，不注册 capability，不装配生产执行器。

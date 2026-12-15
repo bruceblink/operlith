@@ -65,6 +65,15 @@ pub struct CheckpointRepair {
     blocked: bool,
 }
 
+// Test-only admission to an actual repair persistence boundary. Not an
+// externally callable recovery policy or a second production commit path.
+#[cfg(test)]
+#[derive(Clone, Copy)]
+pub(in crate::summary::scope_recovery) enum RepairPause {
+    FileSynced,
+    Renamed,
+}
+
 impl CheckpointRepair {
     /// The target must be independently confirmed, not just a local
     /// authenticated record; minimum is the independently trusted floor.
@@ -133,6 +142,27 @@ impl CheckpointRepair {
     /// ownership and independent kernel checks.
     pub fn complete(mut self) -> Result<RepairOutcome, RepairError> {
         self.complete_with(|_| Ok(()))
+    }
+
+    #[cfg(test)]
+    pub(in crate::summary::scope_recovery) fn test_complete_paused(
+        mut self,
+        pause: RepairPause,
+        hook: impl FnOnce() -> Result<(), StoreError>,
+    ) -> Result<RepairOutcome, RepairError> {
+        let target_phase = match pause {
+            RepairPause::FileSynced => PersistPhase::FileSynced,
+            RepairPause::Renamed => PersistPhase::Renamed,
+        };
+        let mut hook = Some(hook);
+        self.complete_with(|phase| {
+            if phase == target_phase
+                && let Some(hook) = hook.take()
+            {
+                return hook();
+            }
+            Ok(())
+        })
     }
 
     fn complete_with(
