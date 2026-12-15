@@ -8,6 +8,7 @@ use std::mem::ManuallyDrop;
 
 mod concurrent;
 mod journal_pending;
+mod rename;
 mod reverse;
 
 const RUNNER: &str =
@@ -24,6 +25,8 @@ enum Boundary {
     JournalGap,
     AnchorPending,
     JournalPending(PendingJournalPhase),
+    JournalRenamed,
+    AnchorRenamed,
 }
 
 #[derive(Clone, Copy)]
@@ -40,6 +43,10 @@ impl Cut {
             (true, Boundary::JournalGap) => "guarded_fault_pending_gap",
             (false, Boundary::AnchorPending) => "guarded_fault_claim_anchor_pending",
             (true, Boundary::AnchorPending) => "guarded_fault_pending_anchor_pending",
+            (false, Boundary::JournalRenamed) => "guarded_fault_claim_journal_renamed",
+            (true, Boundary::JournalRenamed) => "guarded_fault_pending_journal_renamed",
+            (false, Boundary::AnchorRenamed) => "guarded_fault_claim_anchor_renamed",
+            (true, Boundary::AnchorRenamed) => "guarded_fault_pending_anchor_renamed",
             (false, Boundary::JournalPending(PendingJournalPhase::Created)) => {
                 "guarded_fault_claim_journal_created"
             }
@@ -66,6 +73,8 @@ impl Cut {
             Boundary::JournalGap => GAP_DURABLE,
             Boundary::AnchorPending => fault::ANCHOR_PENDING_DURABLE,
             Boundary::JournalPending(stage) => fault::journal_pending_marker(stage),
+            Boundary::JournalRenamed => fault::JOURNAL_RENAMED,
+            Boundary::AnchorRenamed => fault::ANCHOR_RENAMED,
         }
     }
     fn parse(phase: &str) -> TestResult<Self> {
@@ -76,6 +85,10 @@ impl Cut {
             "guarded_fault_pending_gap" => (true, Boundary::JournalGap),
             "guarded_fault_claim_anchor_pending" => (false, Boundary::AnchorPending),
             "guarded_fault_pending_anchor_pending" => (true, Boundary::AnchorPending),
+            "guarded_fault_claim_journal_renamed" => (false, Boundary::JournalRenamed),
+            "guarded_fault_pending_journal_renamed" => (true, Boundary::JournalRenamed),
+            "guarded_fault_claim_anchor_renamed" => (false, Boundary::AnchorRenamed),
+            "guarded_fault_pending_anchor_renamed" => (true, Boundary::AnchorRenamed),
             "guarded_fault_claim_journal_created" => (
                 false,
                 Boundary::JournalPending(PendingJournalPhase::Created),
@@ -314,6 +327,14 @@ fn loss_runner() -> TestResult {
         }
         Boundary::AnchorPending => {
             concurrent::repair_pending_anchor(&stores, identity, &floor, before, durable)?;
+            None
+        }
+        Boundary::JournalRenamed => {
+            rename::repair_renamed(&stores, identity, &floor, before, durable, false)?;
+            None
+        }
+        Boundary::AnchorRenamed => {
+            rename::repair_renamed(&stores, identity, &floor, before, durable, true)?;
             None
         }
         Boundary::JournalPending(stage) => {
