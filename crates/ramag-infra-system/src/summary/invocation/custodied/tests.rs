@@ -190,3 +190,5 @@ mod residual_scope;
 mod membership;
 
 mod atomic;
+
+mod descendant;

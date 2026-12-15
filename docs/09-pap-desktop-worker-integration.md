@@ -426,6 +426,20 @@ Sprite Linux / Rust 1.100.1 / 非 root UID 1001：最新加固后重跑五轮真
 
 边界：仅验证受控测试中同 UID 不同直接发送进程的区分，依赖原 Child 尚未消费 wait、可信启动者、匹配 PID 命名空间与非特权环境；非生产 IPC、非双向认证、非特权对手防护，不证明收到的任意工作进程句柄归属或后代树完整回收，不修改生产接口及其权限。J1-A/S4-B 继续开放。
 
+#### J1-A 真实单层后代进程与双流 EOF 发布边界（2026-12-15）
+
+固定依赖 [PR #95](https://github.com/bruceblink/ramag-platform/pull/95) 文件树 `643a3aefd63652d40e33e46ad1197088d494fa87`，[CI 49533879168](https://github.com/bruceblink/ramag-platform/actions/runs/49533879168) 四门禁成功，Rebase 合并为 `8edd7c07be63e81196f30567c42470718a458649`，回读受测树一致、旧远端分支已清理；#94 后置 CI 49533549225 四项成功，#95 后置 [CI 49543791219](https://github.com/bruceblink/ramag-platform/actions/runs/49543791219) 待验收。
+
+相较父进程模拟保留管道写端，本测试启动实际单层 fork 后代。每个模式运行在新的专用 subreaper 测试进程内，固定 Python 直接子进程先加入私有 cgroup，经原 Owner 的 pidfd 与成员观测后才释放固定启动 marker。后代在同一作用域继承真实输出管道，按模式关闭写端并留下准备 marker，受独立测试控制文件与有限期限约束。marker PID 仅用于核对 cgroup.procs 与实际 wait 返回身份，绝不作为信号或 wait 的选取参数。
+
+- 正例：直接 Child 先由自身实际 wait 后代，随后正常退出；原 Owner 实际 wait、空作用域和双 EOF 之后才返回有界合法 JSON。
+- 四负例：原直接 Child 正常退出，但真实后代保持 populated；分别关闭双流、保留 stdout、保留 stderr、保留双写端，全部 ChildScopeUnconfirmed。双流关闭负例通过空作用域门禁拒绝，其他三例通过双流关闭未确认拒绝并保留 Owner 的直接回收观测。原授权与新授权均拒绝。
+- 负例由专用测试 subreaper 释放并实际 wait 唯一已收养后代，核验身份与正常退出、作用域空、无待 wait 子进程；原会话仍不可再次授权。没有生产整组信号、生产 subreaper 改动或后代控制授权。
+
+Sprite Linux 6.12.119-fly / Rust 1.100.1 / UID 1001：五轮非 root 隔离委派 cgroup 5/5 外层、25/25 实际独立后代场景（5 正、20 负），常规库 251 passed / 71 ignored，集成 4/4，严格全目标 Clippy、Rustfmt、源码尺寸、日志规范、diff 检查通过，Cargo.lock 不变，无残留测试作用域。首次 rustix API 类型和方法编译错误已修复，未计为通过。证据目录 `/home/sprite/workspace/ramag-j1-real-descendant-eof-logs-20261215`。
+
+边界：受控固定直接 Child 先自行加入、再 fork 真实单层后代，不是生产原子可信启动，不证明任意多层树、迁移逃逸、完整资源回收权限或真实 Worker 发布。保留 J1-A/S4-B 开放状态，不修改生产代码、依赖或权限。
+
 #### J1-A 保管者故障与原始句柄丢失失败关闭候选（2026-12-14）
 
 [PR #66](https://github.com/bruceblink/ramag-platform/pull/66) 的 [CI 49186907865](https://github.com/bruceblink/ramag-platform/actions/runs/49186907865) 四门禁通过，Rebase 合并为 `7111ed8f9435f07e78278429882a8661b5f38552`，合并树一致。#65 后置 CI 49186863066 四门禁通过。新增 Linux-only [CustodyFence 与 GuardedRecovery](../crates/ramag-infra-system/src/summary/scope_recovery/kernel/custody.rs)，为受信任 bootstrap 提供窄恢复准入候选，不注册 capability，不装配生产执行器。
