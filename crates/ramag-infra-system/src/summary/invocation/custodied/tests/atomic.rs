@@ -37,82 +37,8 @@ fn pipe() -> io::Result<(OwnedFd, OwnedFd)> {
     Ok(unsafe { (OwnedFd::from_raw_fd(fds[0]), OwnedFd::from_raw_fd(fds[1])) })
 }
 
-fn close_ranges(mut keep: [RawFd; 4]) -> TestResult<[(u32, u32); 5]> {
-    keep.sort_unstable();
-    if keep[0] < 3 || keep.windows(2).any(|pair| pair[0] == pair[1]) {
-        return Err("fixture pipe descriptors not distinct above stdio".into());
-    }
-    let mut ranges = [(1, 0); 5];
-    let mut start = 0;
-    for (index, fd) in keep.into_iter().enumerate() {
-        let fd = u32::try_from(fd)?;
-        if start < fd {
-            ranges[index] = (start, fd - 1);
-        }
-        start = fd + 1;
-    }
-    ranges[4] = (start, u32::MAX);
-    Ok(ranges)
-}
-
-fn child_body(
-    ranges: [(u32, u32); 5],
-    gate: RawFd,
-    ready: RawFd,
-    output: RawFd,
-    scope: RawFd,
-    hold_after_start: bool,
-) -> ! {
-    // SAFETY: fork-like clone3 returns into this fixed code in the child.
-    // All ranges and raw handles were prepared in the parent; only raw
-    // syscalls and fixed-size stack data are used before _exit.
-    unsafe {
-        for (start, end) in ranges {
-            if start <= end && libc::syscall(libc::SYS_close_range, start, end, 0u32) != 0 {
-                libc::_exit(81);
-            }
-        }
-        if libc::fcntl(scope, libc::F_GETFD) != -1
-            || libc::write(ready, b"R".as_ptr().cast(), 1) != 1
-        {
-            libc::_exit(82);
-        }
-        let mut item = libc::pollfd {
-            fd: gate,
-            events: libc::POLLIN,
-            revents: 0,
-        };
-        let mut marker = 0u8;
-        if libc::poll(&mut item, 1, 3000) != 1
-            || libc::read(gate, (&mut marker as *mut u8).cast(), 1) != 1
-            || marker != b'G'
-        {
-            libc::_exit(83);
-        }
-        libc::close(gate);
-        // Separate proof of crossing the start gate. The parent verifies
-        // this marker independently of the capability result.
-        if libc::write(ready, b"S".as_ptr().cast(), 1) != 1 {
-            libc::_exit(85);
-        }
-        libc::close(ready);
-        // A separate fixed negative fixture stays alive after the start
-        // marker until the retained owner stops it. No new command input.
-        if hold_after_start {
-            let mut item = libc::pollfd {
-                fd: -1,
-                events: 0,
-                revents: 0,
-            };
-            libc::poll(&mut item, 1, 3000);
-            libc::_exit(86);
-        }
-        if libc::write(output, DATA.as_ptr().cast(), DATA.len()) != DATA.len() as isize {
-            libc::_exit(84);
-        }
-        libc::_exit(0);
-    }
-}
+mod child;
+use child::{Payload, child_body, close_ranges};
 
 // Only created from a successful clone3 syscall; never use an output slot
 // from a failed call. The temporary guard owns cleanup until adoption.
@@ -154,6 +80,15 @@ impl AtomicFixture {
         fence: &CustodyFence,
         hold_after_start: bool,
     ) -> TestResult<Self> {
+        Self::spawn_with(group, fence, hold_after_start, None)
+    }
+
+    fn spawn_with(
+        group: &Group,
+        fence: &CustodyFence,
+        hold_after_start: bool,
+        executable: Option<&OwnedFd>,
+    ) -> TestResult<Self> {
         let scope = fs::open(
             &group.0,
             OFlags::PATH | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
@@ -169,7 +104,16 @@ impl AtomicFixture {
         let ready = ready_write.as_raw_fd();
         let output = stdout_write.as_raw_fd();
         let scope_fd = scope.as_raw_fd();
-        let ranges = close_ranges([gate, ready, output, stderr_write.as_raw_fd()])?;
+        let stderr = stderr_write.as_raw_fd();
+        let mut keep = vec![gate, ready, output, stderr];
+        let payload = if let Some(executable) = executable {
+            let executable = executable.as_raw_fd();
+            keep.push(executable);
+            Payload::Sample { executable, stderr }
+        } else {
+            Payload::Fixed { hold_after_start }
+        };
+        let ranges = close_ranges(&mut keep)?;
         let mut raw_pidfd = -1i32;
         let args = CloneArgs {
             flags: CLONE_INTO_CGROUP | libc::CLONE_PIDFD as u64,
@@ -182,7 +126,7 @@ impl AtomicFixture {
         // no CLONE_VM or CLONE_FILES. The child never returns to Rust.
         let child = unsafe { libc::syscall(libc::SYS_clone3, &args, size_of::<CloneArgs>()) };
         if child == 0 {
-            child_body(ranges, gate, ready, output, scope_fd, hold_after_start);
+            child_body(ranges, gate, ready, output, scope_fd, payload);
         }
         if child < 0 {
             // The kernel may have written raw_pidfd even though creation
@@ -562,3 +506,5 @@ mod post_release_custody;
 mod live_gate;
 
 mod dual_eof;
+
+mod real_sample;
