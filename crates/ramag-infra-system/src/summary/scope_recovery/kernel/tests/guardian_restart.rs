@@ -5,7 +5,7 @@
 //! This is not production custody or recovery from loss of every owner.
 use super::*;
 use crate::summary::scope_recovery::{
-    JournalError, RecordedState, ScopeEvent, ScopeJournal,
+    JournalError, RecordedState, RecoveryRequirement, ScopeEvent, ScopeJournal,
     store::{
         JournalStore, StoreError,
         checkpoint::{
@@ -33,6 +33,7 @@ const KEY: [u8; 32] = [0x71; 32]; // Synthetic fixture key only.
 const HANDOFF: &[u8] = b"guardian-fixture-v1";
 const CLAIMED: &[u8] = b"new-epoch-confirmed";
 const GAP_DURABLE: &[u8] = b"journal-only-durable";
+const PENDING_CONFIRMED: &[u8] = b"pending-reap-confirmed";
 const REAPED: &[u8] = b"custodian-consumed-wait";
 const FINISHED: &[u8] = b"fixture-reclamation-recorded";
 
@@ -176,16 +177,11 @@ fn confirm(pair: &mut CoordinatedJournal<'_>, event: ScopeEvent) -> TestResult {
         event,
     ))
 }
-fn expected_claim(previous: &VerifiedCheckpoint) -> TestResult<VerifiedCheckpoint> {
-    // Independent expected model, not a signature of recovered disk bytes.
-    let identity = previous.identity();
-    let mut model = ok(ScopeJournal::decode(previous.history(), identity))?;
-    ok(model.append(
-        identity,
-        previous.owner_epoch(),
-        previous.revision(),
-        ScopeEvent::RecoveryClaimed,
-    ))?;
+fn expected_event(model: &mut ScopeJournal, event: ScopeEvent) -> TestResult<VerifiedCheckpoint> {
+    // Build an independent expected history from Prepared. Never sign
+    // recovered disk bytes or bypass the replay-required claim gate.
+    let identity = model.identity();
+    ok(model.append(identity, model.owner_epoch(), model.revision(), event))?;
     ok(seal_confirmed(&KEY, identity, &ok(model.encode())?))
 }
 fn exact_checkpoint(
@@ -204,16 +200,62 @@ fn exact_checkpoint(
 #[test]
 #[ignore = "requires explicit non-root delegated cgroup and pidfd/SCM_RIGHTS support"]
 fn actual_guardian_restart_with_retained_custodian_and_new_epoch() -> TestResult {
-    run_restart(false)
+    run_restart(RestartPoint::Claim)
 }
 
 #[test]
 #[ignore = "requires explicit non-root delegated cgroup and pidfd/SCM_RIGHTS support"]
 fn actual_guardian_restart_after_journal_only_commit_requires_repair() -> TestResult {
-    run_restart(true)
+    run_restart(RestartPoint::ClaimGap)
 }
 
-fn run_restart(interrupt_commit: bool) -> TestResult {
+#[test]
+#[ignore = "requires explicit non-root delegated cgroup and pidfd/SCM_RIGHTS support"]
+fn actual_guardian_restart_after_pending_reap_requires_fresh_claim() -> TestResult {
+    run_restart(RestartPoint::Pending)
+}
+
+#[test]
+#[ignore = "requires explicit non-root delegated cgroup and pidfd/SCM_RIGHTS support"]
+fn actual_guardian_restart_after_pending_reap_journal_gap_requires_repair() -> TestResult {
+    run_restart(RestartPoint::PendingGap)
+}
+
+#[derive(Clone, Copy)]
+enum RestartPoint {
+    Claim,
+    ClaimGap,
+    Pending,
+    PendingGap,
+}
+
+impl RestartPoint {
+    fn first_phase(self) -> &'static str {
+        match self {
+            Self::Claim => "first",
+            Self::ClaimGap => "first_gap",
+            Self::Pending => "first_pending",
+            Self::PendingGap => "first_pending_gap",
+        }
+    }
+    fn has_pending(self) -> bool {
+        matches!(self, Self::Pending | Self::PendingGap)
+    }
+    fn has_gap(self) -> bool {
+        matches!(self, Self::ClaimGap | Self::PendingGap)
+    }
+    fn first_marker(self) -> &'static [u8] {
+        if self.has_gap() {
+            GAP_DURABLE
+        } else if self.has_pending() {
+            PENDING_CONFIRMED
+        } else {
+            CLAIMED
+        }
+    }
+}
+
+fn run_restart(point: RestartPoint) -> TestResult {
     let mut fixture = Fixture::new()?;
     let stores = PrivateStores::new()?;
     let group = open_dir(&fixture.path)?;
@@ -264,30 +306,27 @@ fn run_restart(interrupt_commit: bool) -> TestResult {
     )?;
     stdfs::write(stores.0.join("trusted-floor"), floor.envelope())?;
 
-    let epoch2 = expected_claim(&floor)?;
-    let first_phase = if interrupt_commit {
-        "first_gap"
+    let mut expected = ok(ScopeJournal::prepare(identity, nz(1)))?;
+    let expected_floor = expected_event(&mut expected, ScopeEvent::Started)?;
+    assert_eq!(expected_floor.envelope(), floor.envelope());
+    let claim = expected_event(&mut expected, ScopeEvent::RecoveryClaimed)?;
+    let pending = if point.has_pending() {
+        Some(expected_event(&mut expected, ScopeEvent::ReapPending)?)
     } else {
-        "first"
+        None
     };
-    let mut first = Guardian::spawn(&stores, first_phase, &group, &pidfd)?;
-    channel::receive(
-        &first.socket,
-        if interrupt_commit {
-            GAP_DURABLE
-        } else {
-            CLAIMED
-        },
-        0,
-    )?;
+    let confirmed_before_gap = if point.has_pending() { &claim } else { &floor };
+    let first_expected = pending.as_ref().unwrap_or(&claim);
+    let mut first = Guardian::spawn(&stores, point.first_phase(), &group, &pidfd)?;
+    channel::receive(&first.socket, point.first_marker(), 0)?;
     // Kill only the freshly created fixture Guardian, not a recorded PID.
     first.child.kill()?;
     assert_eq!(first.wait()?.signal(), Some(libc::SIGKILL));
     assert_eq!(ok(scope.observe())?.occupancy, Occupancy::Populated);
     assert!(!channel::ready(&pidfd, 0)?);
-    if interrupt_commit {
-        // The first Guardian has durably appended its claim but did not
-        // update the checkpoint. A fresh writer cannot attach to the gap.
+    if point.has_gap() {
+        // The first Guardian durably appended the expected event without
+        // advancing its checkpoint. A fresh writer cannot attach to the gap.
         let anchor = ok(CheckpointStore::reopen(
             &stores.anchor(),
             &stores.journal(),
@@ -295,19 +334,22 @@ fn run_restart(interrupt_commit: bool) -> TestResult {
             identity,
             floor.envelope(),
         ))?;
-        assert_eq!(anchor.confirmed().envelope(), floor.envelope());
+        assert_eq!(
+            anchor.confirmed().envelope(),
+            confirmed_before_gap.envelope()
+        );
         let journal = ok(JournalStore::reopen_authenticated(
             &stores.journal(),
             identity,
             anchor.confirmed(),
         ))?;
-        assert_eq!(journal.checkpoint_bytes(), epoch2.history());
+        assert_eq!(journal.checkpoint_bytes(), first_expected.history());
         assert_eq!(
             CoordinatedJournal::attach(journal, anchor).err(),
             Some(CoordinationError::HistoriesDiffer),
         );
         // Do not sign local bytes. The custodian computed and authorized
-        // the exact next claim independently before the child ran, and
+        // the exact next event independently before the child ran, and
         // observed the journal-only synchronization handshake and death.
         // An old approved target cannot bless the new on-disk history.
         assert_eq!(
@@ -316,8 +358,8 @@ fn run_restart(interrupt_commit: bool) -> TestResult {
                 &stores.anchor(),
                 &KEY,
                 identity,
-                floor.envelope(),
-                floor.envelope(),
+                confirmed_before_gap.envelope(),
+                confirmed_before_gap.envelope(),
             )
             .err(),
             Some(RepairError::JournalDoesNotMatchTarget),
@@ -327,8 +369,8 @@ fn run_restart(interrupt_commit: bool) -> TestResult {
             &stores.anchor(),
             &KEY,
             identity,
-            floor.envelope(),
-            epoch2.envelope(),
+            confirmed_before_gap.envelope(),
+            first_expected.envelope(),
         ))?;
         assert_eq!(
             ok(repair.complete())?,
@@ -337,12 +379,50 @@ fn run_restart(interrupt_commit: bool) -> TestResult {
         assert_eq!(ok(scope.observe())?.occupancy, Occupancy::Populated);
         assert!(!channel::ready(&pidfd, 0)?);
     }
-    exact_checkpoint(&stores, identity, &epoch2)?;
+    exact_checkpoint(&stores, identity, first_expected)?;
+    let first_model = ok(ScopeJournal::decode(first_expected.history(), identity))?;
+    assert_eq!(
+        first_model.recorded_state(),
+        if point.has_pending() {
+            RecordedState::PendingReap
+        } else {
+            RecordedState::Unknown
+        }
+    );
+    assert_eq!(
+        first_model.recovery_requirement(),
+        RecoveryRequirement::ReconcileOutstanding
+    );
     // The surviving custodian advances its independent expected floor.
-    stdfs::write(stores.0.join("trusted-floor"), epoch2.envelope())?;
+    stdfs::write(stores.0.join("trusted-floor"), first_expected.envelope())?;
 
-    let epoch3 = expected_claim(&epoch2)?;
-    let mut second = Guardian::spawn(&stores, "replacement", &group, &pidfd)?;
+    {
+        // A durable pending history (even repaired and authenticated) is
+        // not authority to complete the previous owner's reclamation.
+        let mut reopened = open_pair(&stores.0, identity, first_expected.envelope())?;
+        assert_eq!(
+            reopened.commit_confirmed(
+                identity,
+                first_expected.owner_epoch(),
+                first_expected.revision(),
+                ScopeEvent::ReclamationObserved,
+            ),
+            Err(CoordinationError::Journal(StoreError::Journal(
+                JournalError::RecoveryClaimRequired
+            )))
+        );
+        assert_eq!(
+            reopened.last_confirmed().envelope(),
+            first_expected.envelope()
+        );
+    }
+    let epoch3 = expected_event(&mut expected, ScopeEvent::RecoveryClaimed)?;
+    let replacement_phase = if point.has_pending() {
+        "replacement_pending"
+    } else {
+        "replacement"
+    };
+    let mut second = Guardian::spawn(&stores, replacement_phase, &group, &pidfd)?;
     channel::receive(&second.socket, CLAIMED, 0)?;
     // Replacement sees the same live scope, but does not inherit wait.
     assert_eq!(ok(scope.observe())?.occupancy, Occupancy::Populated);
@@ -377,13 +457,8 @@ fn run_restart(interrupt_commit: bool) -> TestResult {
     channel::send(&second.socket, REAPED, &[])?;
     channel::receive(&second.socket, FINISHED, 0)?;
     assert!(second.wait()?.success());
-    // Build the expected terminal history independently from the initial state.
-    let mut expected = ok(ScopeJournal::prepare(identity, nz(1)))?;
-    ok(expected.append(identity, nz(1), nz(1), ScopeEvent::Started))?;
-    ok(expected.append(identity, nz(1), nz(2), ScopeEvent::RecoveryClaimed))?;
-    ok(expected.append(identity, nz(2), nz(3), ScopeEvent::RecoveryClaimed))?;
-    ok(expected.append(identity, nz(3), nz(4), ScopeEvent::ReclamationObserved))?;
-    let terminal = ok(seal_confirmed(&KEY, identity, &ok(expected.encode())?))?;
+    // Build the terminal expectation independently of any recovered bytes.
+    let terminal = expected_event(&mut expected, ScopeEvent::ReclamationObserved)?;
     assert!(terminal.history().starts_with(epoch3.history()));
     exact_checkpoint(&stores, identity, &terminal)?;
     assert_eq!(
@@ -402,8 +477,9 @@ fn guardian_child() -> TestResult {
     let root = PathBuf::from(std::env::var_os("RAMAG_GUARDIAN_TEST_ROOT").ok_or("root required")?);
     let phase = std::env::var("RAMAG_GUARDIAN_TEST_PHASE")?;
     let (old_epoch, old_revision) = match phase.as_str() {
-        "first" | "first_gap" => (nz(1), nz(2)),
+        "first" | "first_gap" | "first_pending" | "first_pending_gap" => (nz(1), nz(2)),
         "replacement" => (nz(2), nz(3)),
+        "replacement_pending" => (nz(2), nz(4)),
         _ => return Err("unknown fixture phase".into()),
     };
     let identity: ScopeIdentity =
@@ -417,11 +493,11 @@ fn guardian_child() -> TestResult {
     assert_eq!(ok(scope.observe())?.occupancy, Occupancy::Populated);
     assert!(!channel::ready(&pidfd, 0)?);
     assert_not_wait_owner(&pidfd);
-    if phase == "first_gap" {
+    if matches!(phase.as_str(), "first_gap" | "first_pending_gap") {
         // Test-only deliberate fault between the two durable stores.
         // Hold both locks; do not use the ordinary coordinated writer
         // because it intentionally provides no journal-only success.
-        let anchor = ok(CheckpointStore::reopen(
+        let mut anchor = ok(CheckpointStore::reopen(
             &root.join("anchor"),
             &root.join("journal"),
             &KEY,
@@ -442,6 +518,14 @@ fn guardian_child() -> TestResult {
             old_revision,
             ScopeEvent::RecoveryClaimed,
         ))?;
+        if phase == "first_pending_gap" {
+            // Finish the claim first. Interrupt only the following pending
+            // observation, while this same journal writer retains its epoch.
+            ok(anchor.advance_confirmed(journal.checkpoint_bytes()))?;
+            assert_eq!(ok(scope.observe())?.occupancy, Occupancy::Populated);
+            assert!(!channel::ready(&pidfd, 0)?);
+            ok(journal.append(identity, nz(2), nz(3), ScopeEvent::ReapPending))?;
+        }
         // A journal-only acknowledgement is a fault-injection marker,
         // not an authorization or a completed coordinated commit.
         channel::send(&socket, GAP_DURABLE, &[])?;
@@ -467,8 +551,18 @@ fn guardian_child() -> TestResult {
             JournalError::StaleOwner
         )))
     );
-    channel::send(&socket, CLAIMED, &[])?;
-    if phase == "first" {
+    if phase == "first_pending" {
+        assert_eq!(ok(scope.observe())?.occupancy, Occupancy::Populated);
+        assert!(!channel::ready(&pidfd, 0)?);
+        confirm(&mut pair, ScopeEvent::ReapPending)?;
+        assert_eq!(pair.last_confirmed().revision(), nz(4));
+        channel::send(&socket, PENDING_CONFIRMED, &[])?;
+    } else {
+        assert_eq!(ok(scope.observe())?.occupancy, Occupancy::Populated);
+        assert!(!channel::ready(&pidfd, 0)?);
+        channel::send(&socket, CLAIMED, &[])?;
+    }
+    if matches!(phase.as_str(), "first" | "first_pending") {
         // Parent must actually kill this process, not simulate a return.
         channel::receive(&socket, b"never-sent", 0)?;
         return Err("first Guardian unexpectedly survived".into());

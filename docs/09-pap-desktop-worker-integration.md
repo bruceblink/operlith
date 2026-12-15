@@ -241,6 +241,14 @@ Sprite Linux 6.12.119-fly、UID 1001 委派 cgroup v2、Rust stable 1.100.1：�
 不证明 custodian 自身故障或所有 owner 同时退出后的资源所有权，不证明跨机器重启、防止 mount/inode 复用、任意进程树、生产 IPC 对端认证、独立密钥及可信历史下限持久保存、断电或未知 pending 的处置。测试密钥和可信最低历史仅为本地合成夹具；pidfd 可转移观测能力不等于转移父子进程 wait 权。下一步明确句柄丢失后的失败关闭与实际保管者生命周期，不能把认证档案、空组观测或固定消息当作真实生产授权。不关闭 J1-A。
 
 
+#### J1-A 待回收记录后的 Guardian 异常退出与缺口恢复（2026-12-15）
+
+Ramag [PR #81](https://github.com/bruceblink/ramag-platform/pull/81) 的 [CI 49313865120](https://github.com/bruceblink/ramag-platform/actions/runs/49313865120) 四门禁全部通过，Rebase 合并为 `43bb504a1c8db4eedabf313c3eaf5371319fbb9e`，实际合并树 `579b80619d3cef11febc6010a098f3dca99a5eb1` 与受测本地候选一致；[main CI 49455709599](https://github.com/bruceblink/ramag-platform/actions/runs/49455709599) 在候选形成时待回读。PAP [PR #76](https://github.com/bruceblink/personal-agent-platform/pull/76) 已合并为 `db8389bd4706b727a64fba157bc70a243f32a387`，完整提交补丁一致；[main Rust CI 49423742068](https://github.com/bruceblink/personal-agent-platform/actions/runs/49423742068) 五项通过，[特权作业](https://github.com/bruceblink/personal-agent-platform/actions/runs/49423742068/job/152130569211) 实际出现 PAP_SYNTHETIC_REJECTION_REAP=PASS，含错误 inode 拒绝、直接子进程实际回收、输出排空和正向自然退出。两个已合并远端分支均已不存在。本独立候选已无冲突 Rebase 到上述 Ramag 合并主线，前次整合预检树与 Rebase 后更新记录前的树一致。
+
+沿用真实委派 cgroup v2、独立存活 custodian 与既有私有 SCM_RIGHTS 夹具，增加两个测试：第一 Guardian 实际提交 RecoveryClaimed 并在确认作用域仍 populated、原 worker pidfd 活跃后提交 ReapPending；另一场景在同一持锁实例完成 claim 的双存储提交，随后仅同步待回收日志、不推进 checkpoint。两种场景都由独占测试父进程实际终止自己创建的 Guardian 并回收，原 worker 仍存活。日志缺口禁止直接 attach，拒绝旧确认目标；只允许使用故障前独立构造的精确目标进行现有前向修复。回读精确历史必须为 PendingReap / ReconcileOutstanding，重放后未重新 claim 时拒绝追加 ReclamationObserved。替代 Guardian 接收原 fd、推进 owner epoch 并拒绝旧 owner；仅由原 custodian 实际消费直接 worker 退出、确认双流 EOF 和空作用域并通过固定通道报告后，才由替代 Guardian 记录夹具回收观察。独立预期模型从 Prepared 开始生成各阶段精确检查点，不从未知磁盘后缀签名。保留原 RecoveryClaimed 完整提交与日志缺口两种测试。
+
+Sprite Linux / Rust stable 1.100.1 整合复验：真实 Guardian 重启四种专项连续五轮共 20/20（含两个新增待回收场景共 10/10）；PR #81 的 GuardedRecovery 待回收专项独立五轮 5/5（15 个时序子场景）；常规库 249 passed / 0 failed / 27 ignored；进程边界集成 3/3；严格 Clippy、Rustfmt、源码尺寸、日志、diff 检查通过，无残留专项 cgroup，Cargo.lock 不变。测试 oracle 使用独立内存模型，不跳过重放 claim 约束。本候选只增加既有存储原语和固定夹具的组合回归，GuardedRecovery 专项与 Guardian 重启夹具分别验证，不证明二者已在生产运行时端到端装配，也不证明生产 custodian/Guardian、持续保管、完整进程树、所有 owner 同时退出或真实重启后的可信恢复；不扩大生产权限、不开放真实 Worker、不关闭 J1-A/S4-B。
+
 #### J1-A 保管者故障与原始句柄丢失失败关闭候选（2026-12-14）
 
 [PR #66](https://github.com/bruceblink/ramag-platform/pull/66) 的 [CI 49186907865](https://github.com/bruceblink/ramag-platform/actions/runs/49186907865) 四门禁通过，Rebase 合并为 `7111ed8f9435f07e78278429882a8661b5f38552`，合并树一致。#65 后置 CI 49186863066 四门禁通过。新增 Linux-only [CustodyFence 与 GuardedRecovery](../crates/ramag-infra-system/src/summary/scope_recovery/kernel/custody.rs)，为受信任 bootstrap 提供窄恢复准入候选，不注册 capability，不装配生产执行器。
