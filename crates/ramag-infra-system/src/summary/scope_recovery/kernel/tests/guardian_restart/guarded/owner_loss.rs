@@ -9,6 +9,7 @@ use rustix::process::{Pid, set_child_subreaper};
 use std::mem::ManuallyDrop;
 
 mod anchor_early;
+mod archive_evidence;
 mod concurrent;
 mod journal_pending;
 mod pending_evidence;
@@ -413,6 +414,7 @@ fn loss_runner() -> TestResult {
         // Independently generated test expectation, not approval to discard
         // or install unknown pending bytes.
         stdfs::write(stores.0.join("expected-pending-target"), durable.envelope())?;
+        archive_evidence::capture(&stores, &observer, stage, before, durable)?;
         before
     } else {
         exact_checkpoint(&stores, identity, durable)?;
@@ -554,6 +556,7 @@ fn replacement_child() -> TestResult {
     };
     assert_eq!(ok(scope.observe())?.occupancy, occupancy);
     let expected = ok(verify(&KEY, identity, &floor))?;
+    archive_evidence::verify_replacement(&root, &scope, pending_stage, &expected, occupancy)?;
     let (unrelated_reader, _unrelated_peer) = UnixStream::pair()?;
     assert!(matches!(
         CustodyFence::bind(Some(scope), None, Some(unrelated_reader)),
