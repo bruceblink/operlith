@@ -293,6 +293,20 @@ impl<'a> GuardedRecovery<'a> {
         self.pair.test_pause_after_journal_sync(hook);
     }
 
+    // Pause the actual guarded journal append before rename at one of
+    // the pending-file boundaries; not present in production builds.
+    #[cfg(test)]
+    pub(super) fn test_pause_at_journal_pending(
+        &mut self,
+        phase: crate::summary::scope_recovery::store::checkpoint::coordination::PendingJournalPhase,
+        hook: impl FnOnce() -> Result<(), crate::summary::scope_recovery::store::StoreError>
+        + Send
+        + Sync
+        + 'static,
+    ) {
+        self.pair.test_pause_at_journal_pending(phase, hook);
+    }
+
     // Pause an actual guarded event at the authenticated pending
     // checkpoint file fsync, prior to rename. Test builds only.
     #[cfg(test)]

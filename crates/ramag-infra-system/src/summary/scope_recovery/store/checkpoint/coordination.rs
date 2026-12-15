@@ -40,9 +40,17 @@ impl From<CheckpointError> for CoordinationError {
 type CommitPauseHook = Box<dyn FnOnce() -> Result<(), StoreError> + Send + Sync>;
 
 #[cfg(test)]
+#[derive(Clone, Copy)]
+pub(in crate::summary::scope_recovery) enum PendingJournalPhase {
+    Created,
+    Written,
+    FileSynced,
+}
+
+#[cfg(test)]
 enum CommitPausePoint {
-    JournalDirectorySynced,
-    AnchorFileSynced,
+    Journal(PersistPhase),
+    Anchor(PersistPhase),
 }
 
 /// Owns both cooperating directory locks. Does not expose either mutable
@@ -139,7 +147,28 @@ impl<'a> CoordinatedJournal<'a> {
         hook: impl FnOnce() -> Result<(), StoreError> + Send + Sync + 'static,
     ) {
         assert!(self.commit_pause.is_none());
-        self.commit_pause = Some((CommitPausePoint::JournalDirectorySynced, Box::new(hook)));
+        self.commit_pause = Some((
+            CommitPausePoint::Journal(PersistPhase::DirectorySynced),
+            Box::new(hook),
+        ));
+    }
+
+    // A real append may be interrupted before rename. The old journal
+    // and checkpoint must remain authoritative; no approval is inferred
+    // from the uncommitted pending bytes. Test-only one-shot hook.
+    #[cfg(test)]
+    pub(in crate::summary::scope_recovery) fn test_pause_at_journal_pending(
+        &mut self,
+        phase: PendingJournalPhase,
+        hook: impl FnOnce() -> Result<(), StoreError> + Send + Sync + 'static,
+    ) {
+        let phase = match phase {
+            PendingJournalPhase::Created => PersistPhase::Created,
+            PendingJournalPhase::Written => PersistPhase::Written,
+            PendingJournalPhase::FileSynced => PersistPhase::FileSynced,
+        };
+        assert!(self.commit_pause.is_none());
+        self.commit_pause = Some((CommitPausePoint::Journal(phase), Box::new(hook)));
     }
 
     // The pending authenticated checkpoint has been file-synced but
@@ -150,7 +179,10 @@ impl<'a> CoordinatedJournal<'a> {
         hook: impl FnOnce() -> Result<(), StoreError> + Send + Sync + 'static,
     ) {
         assert!(self.commit_pause.is_none());
-        self.commit_pause = Some((CommitPausePoint::AnchorFileSynced, Box::new(hook)));
+        self.commit_pause = Some((
+            CommitPausePoint::Anchor(PersistPhase::FileSynced),
+            Box::new(hook),
+        ));
     }
 
     /// Record exactly one caller-confirmed event. Validate identity,
@@ -167,9 +199,9 @@ impl<'a> CoordinatedJournal<'a> {
     ) -> Result<(), CoordinationError> {
         #[cfg(test)]
         if let Some((point, hook)) = self.commit_pause.take() {
-            let (mut journal_hook, mut anchor_hook) = match point {
-                CommitPausePoint::JournalDirectorySynced => (Some(hook), None),
-                CommitPausePoint::AnchorFileSynced => (None, Some(hook)),
+            let (journal_target, anchor_target, mut journal_hook, mut anchor_hook) = match point {
+                CommitPausePoint::Journal(phase) => (Some(phase), None, Some(hook), None),
+                CommitPausePoint::Anchor(phase) => (None, Some(phase), None, Some(hook)),
             };
             return self.commit_with(
                 identity,
@@ -177,7 +209,7 @@ impl<'a> CoordinatedJournal<'a> {
                 revision,
                 event,
                 |phase| {
-                    if phase == PersistPhase::DirectorySynced
+                    if Some(phase) == journal_target
                         && let Some(hook) = journal_hook.take()
                     {
                         return hook();
@@ -185,7 +217,7 @@ impl<'a> CoordinatedJournal<'a> {
                     Ok(())
                 },
                 |phase| {
-                    if phase == PersistPhase::FileSynced
+                    if Some(phase) == anchor_target
                         && let Some(hook) = anchor_hook.take()
                     {
                         return hook();

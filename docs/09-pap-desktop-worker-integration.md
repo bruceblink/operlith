@@ -321,6 +321,20 @@ Sprite Linux Rust stable 1.100.1：250 passed / 0 failed / 51 ignored，进程�
 
 边界：并发注入不声称两进程死亡时间完全相同或覆盖所有调度交错；Guardian 处于受控暂停点，尚未验证解除暂停与并发故障之间所有竞态、journal 临时文件中断、设备掉电、整机重启、生产可信 IPC/授权、完整进程树回收或双流 EOF。仅测试与文档，J1-A/S4-B 仍开放，不提前开始 J1-B/J3/J4。
 
+#### J1-A Journal 临时记录与双进程并发失效（2026-12-15）
+
+基于 [PR #87](https://github.com/bruceblink/ramag-platform/pull/87) 精确候选树 `6e8d7549d0f459538f937c87e874c302d024b597` 四项 CI 均成功，Rebase 合并为 `c053ffc8694336cc2ffbc5d00dbfcf830063b21a`，合并树一致、远端分支已清理；本切片已对齐合并主线，须独立通过 CI。
+
+- 新增 `guardian_restart/guarded/owner_loss/journal_pending.rs`，对 RecoveryClaimed 和 ReapPending 分别在真实 Journal append 的 Created、Written、FileSynced 暂停点注入双进程并发终止，共六场景。三个点都在 rename 前。仅 cfg(test) 的协调器实例局部单次 hook 选择实际 persist 阶段，不改变正式构建提交行为。
+- 沿用原四描述符直接移交以及双线程屏障 SIGKILL；两个调用完成前不 wait 任一，分别实际等待两原进程退出，Guardian 控制通道 EOF 且无新增确认，原 worker 仍 populated。runner 未得到原 worker/custody 句柄。
+- 独立预计算 old/target 历史并核对：正式 Journal 内容等于旧锚历史、正式认证 anchor 精确不变、pending anchor 不存在；Created 时临时 Journal 为空且 PendingRelation::Invalid；Written/FileSynced 时临时内容与独立目标完全一致，PendingRelation::SingleUnconfirmedAppend；三种场景 committed 均 MatchesCheckpoint。
+- 普通可写 JournalStore::reopen_authenticated 使用旧锚或独立下一目标均被 PendingWrite 拒绝；CheckpointRepair::open 使用旧目标或独立下一目标均被 UnexpectedJournalPending 拒绝，即使完整临时字节已 file-sync，也不能当作已提交事件提升。没有自动删除、签名、提升、回滚或处置 pending 的路径。只读取并验证原字节，独立目标仅是测试期望，不是批准 pending promotion。
+- 新独立替代进程在原 worker populated 和收养 wait 后 empty 两阶段都只接收一个 scope 观测 fd，拒绝缺失保管；重复核对全部磁盘证据、旧历史 ReconcileOutstanding、未 claim 的 ReclamationObserved 拒绝。原 worker 由 dedicated test subreaper 实际收养 wait，仅清理测试资源。
+
+Sprite Linux Rust stable 1.100.1：250 passed / 0 failed / 54 ignored，进程集成 4/4；新增三专项五轮 15/15 即 30/30 场景，原并发三专项五轮 15/15 即 30/30、反向三专项 15/15 即 30/30、正向两专项 10/10 即 20/20、原十七种 Guardian 五轮 85/85、原实际 custodian 退出 1/1（3 子场景）；首轮新增另 6/6，原并发/反向各 6/6、正向 4/4。隔离 cgroup 无残留；严格全目标 Clippy、Rustfmt、源码尺寸、日志、diff 通过，Cargo.lock 不变。
+
+边界：Written 后可见完整字节不是掉电持久性，FileSynced 不证明未 rename 的目录项持久性；仅受控真实进程崩溃并保留磁盘证据，尚未验证两存储 rename 到目录 fsync 之间的并发故障、设备掉电、整机重启、生产认证 IPC 与可信安装、完整进程树回收或全部交错。没有引入 Journal pending 清理/提升 API；J1-A/S4-B 保持开放，不提前进入 J1-B/J3/J4。
+
 #### J1-A 保管者故障与原始句柄丢失失败关闭候选（2026-12-14）
 
 [PR #66](https://github.com/bruceblink/ramag-platform/pull/66) 的 [CI 49186907865](https://github.com/bruceblink/ramag-platform/actions/runs/49186907865) 四门禁通过，Rebase 合并为 `7111ed8f9435f07e78278429882a8661b5f38552`，合并树一致。#65 后置 CI 49186863066 四门禁通过。新增 Linux-only [CustodyFence 与 GuardedRecovery](../crates/ramag-infra-system/src/summary/scope_recovery/kernel/custody.rs)，为受信任 bootstrap 提供窄恢复准入候选，不注册 capability，不装配生产执行器。
