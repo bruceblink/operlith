@@ -36,6 +36,9 @@ impl From<CheckpointError> for CoordinationError {
     }
 }
 
+#[cfg(test)]
+type JournalSyncHook = Box<dyn FnOnce() -> Result<(), StoreError> + Send + Sync>;
+
 /// Owns both cooperating directory locks. Does not expose either mutable
 /// store, so this instance cannot acknowledge a journal-only write. The
 /// caller must supply trusted directories, key and minimum history, and
@@ -44,6 +47,8 @@ pub struct CoordinatedJournal<'a> {
     journal: JournalStore,
     checkpoint: CheckpointStore<'a>,
     blocked: bool,
+    #[cfg(test)]
+    journal_sync_hook: Option<JournalSyncHook>,
 }
 
 impl<'a> CoordinatedJournal<'a> {
@@ -59,6 +64,8 @@ impl<'a> CoordinatedJournal<'a> {
             journal,
             checkpoint,
             blocked: false,
+            #[cfg(test)]
+            journal_sync_hook: None,
         };
         pair.check_pair()?;
         Ok(pair)
@@ -117,6 +124,18 @@ impl<'a> CoordinatedJournal<'a> {
         Ok(())
     }
 
+    // Instance-local, one-shot test injection at actual journal directory
+    // fsync, before returning from append or advancing the checkpoint.
+    // Neither this field nor this entry point exists in production.
+    #[cfg(test)]
+    pub(in crate::summary::scope_recovery) fn test_pause_after_journal_sync(
+        &mut self,
+        hook: impl FnOnce() -> Result<(), StoreError> + Send + Sync + 'static,
+    ) {
+        assert!(self.journal_sync_hook.is_none());
+        self.journal_sync_hook = Some(Box::new(hook));
+    }
+
     /// Record exactly one caller-confirmed event. Validate identity,
     /// epoch, revision and transition before any write. Sync the journal
     /// first, then authenticate and sync the exact new snapshot. Return
@@ -129,6 +148,25 @@ impl<'a> CoordinatedJournal<'a> {
         revision: NonZeroU64,
         event: ScopeEvent,
     ) -> Result<(), CoordinationError> {
+        #[cfg(test)]
+        if let Some(hook) = self.journal_sync_hook.take() {
+            let mut hook = Some(hook);
+            return self.commit_with(
+                identity,
+                epoch,
+                revision,
+                event,
+                |phase| {
+                    if phase == PersistPhase::DirectorySynced
+                        && let Some(hook) = hook.take()
+                    {
+                        return hook();
+                    }
+                    Ok(())
+                },
+                |_| Ok(()),
+            );
+        }
         self.commit_with(identity, epoch, revision, event, |_| Ok(()), |_| Ok(()))
     }
 

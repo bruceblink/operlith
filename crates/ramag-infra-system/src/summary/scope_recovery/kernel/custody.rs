@@ -280,6 +280,32 @@ impl<'a> GuardedRecovery<'a> {
         self.claim_with(identity, old_epoch, old_revision, || {})
     }
 
+    // Arm the existing coordination fault seam for one real event.
+    // No production API can install this callback.
+    #[cfg(test)]
+    pub(super) fn test_pause_after_journal_sync(
+        &mut self,
+        hook: impl FnOnce() -> Result<(), crate::summary::scope_recovery::store::StoreError>
+        + Send
+        + Sync
+        + 'static,
+    ) {
+        self.pair.test_pause_after_journal_sync(hook);
+    }
+
+    // Explicit test-only pause after both stores have committed, before
+    // the post-commit custody check and the caller-visible confirmation.
+    #[cfg(test)]
+    pub(super) fn test_claim_after_commit(
+        &mut self,
+        identity: ScopeIdentity,
+        old_epoch: NonZeroU64,
+        old_revision: NonZeroU64,
+        after_commit: impl FnOnce(),
+    ) -> Result<NonZeroU64, RecoveryFenceError> {
+        self.claim_with(identity, old_epoch, old_revision, after_commit)
+    }
+
     fn claim_with(
         &mut self,
         identity: ScopeIdentity,
@@ -326,6 +352,14 @@ impl<'a> GuardedRecovery<'a> {
     /// Returns the acknowledged revision, not a lease or a current snapshot.
     pub fn record_reap_pending(&mut self) -> Result<NonZeroU64, RecoveryFenceError> {
         self.record_reap_pending_with(|| {})
+    }
+
+    #[cfg(test)]
+    pub(super) fn test_pending_after_commit(
+        &mut self,
+        after_commit: impl FnOnce(),
+    ) -> Result<NonZeroU64, RecoveryFenceError> {
+        self.record_reap_pending_with(after_commit)
     }
 
     fn record_reap_pending_with(

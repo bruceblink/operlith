@@ -268,6 +268,20 @@ PR #82 独立测试修复：既有非阻塞授权检查使用 lease.try_lock，�
 
 Sprite Linux Rust stable 1.100.1：普通库 250 passed / 0 failed / 32 ignored；进程边界集成 4/4；真实九种 Guardian 回归五轮 45/45（新增五种 25/25、已有四种 20/20），既有 GuardedRecovery 待回收专项五轮 5/5（15 个子场景），既有真实 custodian 退出专项 1/1（3 个子场景），无残留专项 cgroup；Rustfmt、严格全目标 Clippy、源码尺寸、日志、diff 检查通过，无 Cargo.lock 变更。仅固定测试与验收文档，不新增生产调用、回收、信号或授权接口。此证据依赖可信测试 bootstrap、亲缘关系、独立存活 custodian 与其保留原句柄、合成密钥及独立预期历史；不证明生产可信安装/IPC、持续保管、任意进程树回收、所有 owner 同时退出或冷启动历史可信恢复，不证明 GuardedRecovery 所有双存储故障点已在真实跨进程重启组合中覆盖。保持 J1-A / S4-B 开放，真实 Worker 与 J1-B / J3 / J4 不提前启用。
 
+
+#### J1-A 跨进程持久化中断与保管失效（2026-12-15）
+
+[PR #82 主线 CI 49462619518](https://github.com/bruceblink/ramag-platform/actions/runs/49462619518) 四项全部成功，既有 Linux 撤销并发测试失败已由修复后的合并提交复验。当前 [PR #83](https://github.com/bruceblink/ramag-platform/pull/83) 固定 head `523a87b809f8e6ad75d58ab3a56a53ff71a56a08` 的 [CI 49463616860](https://github.com/bruceblink/ramag-platform/actions/runs/49463616860) 四项成功，Rebase 合并为 `f085224d700024322e223405c99fcde7b5ebcd24`，合并树 `e83b6efeb4a628600f6c46dc330a25485759c429` 与受测候选完全一致，远端分支已清理。以下本地独立组合验证已对齐合并主线，测试代码及 Cargo.lock 与受测预检树完全一致。
+
+新增固定 `guardian_restart/guarded/fault.rs` 八个真实跨进程专项。沿用同一原 custodian、原四个描述符、唯一静默对端及严格控制消息，分别对 RecoveryClaimed 和 ReapPending 的两个持久化边界施加可确定观测的故障：
+
+- **双存储已确认写入、最终 custody 复核前**：仅通过 cfg(test) 包装调用原 claim_with/record_reap_pending_with 已有提交后回调，在 Guardian 进程内部发出 durable（非 ack）标记并阻塞于独立私有包通道。分别关闭唯一对端后直接实际 SIGKILL、关闭对端后恢复最终复核并确认 LifelineUnavailable 和实例永久 Unavailable 后实际 SIGKILL、保持原 lifeline 对端且直接实际 SIGKILL 作正向对照。两类事件各三种，共六种场景。实际回读独立预计算的精确历史：失效场景无恢复新 claim/pending；原保管存活才允许替代 Guardian 重新 claim 新 epoch 并确认新的 populated 观察。
+- **日志目录 fsync 完成、checkpoint 尚未推进**：新增仅 cfg(test) 的协调器实例局部一次性钩子，调用已存在的 commit_with 阶段回调，在真实 JournalStore 的 DirectorySynced 阶段发出 journal-only durable 标记并阻塞。首次 Guardian 直接调用正常 GuardedRecovery::claim 或 record_reap_pending，在标记后关闭原 lifeline 唯一对端并实际 SIGKILL。两个真实场景分别核对旧 anchor 和完整新 journal，拒绝 HistoriesDiffer 和旧修复目标；仅凭测试 custodian 事先独立计算、明确批准的精确目标完成前向修复。修复是历史维护，不恢复保管，替代 Guardian 持原句柄仍因 LifelineUnavailable 拒绝 bind。钩子只存在测试构建，也不会在超时/异常时继续成功提交。既有 #83 的直接存储故障注入场景继续保留。
+
+所有八种情况均验证原 worker 在 Guardian 崩溃、保管失效、修复及替代者结果之后仍实际存活；原 custodian 独占真实 wait、双流 EOF、空作用域。重新打开鉴别历史记录仍为 ReconcileOutstanding，未重新 claim 的 ReclamationObserved 被拒绝，实际空组、先前 durable 标记及独立回收报告均不生成授权。保管失效在本切片特指唯一原静默对端关闭：原 custodian 本身持续存活并保留其直接 child 所有权；不等同于全部所有者消失或完整进程树回收。
+
+Sprite Linux Rust stable 1.100.1：预检库 250 passed / 0 failed / 40 ignored；进程边界集成 4/4；真实非 root 委派 cgroup v2 中十七种 Guardian 回归五轮 85/85，其中新增八种 40/40、既有九种 45/45，既有 GuardedRecovery 待回收观察五轮 5/5（15 个子场景），既有真实 custodian 退出专项 1/1（3 个子场景），无残留 cgroup；Rustfmt、严格全目标 Clippy、源码尺寸、日志和 diff 检查通过，Cargo.lock 不变。实际 fsync 成功和进程 SIGKILL 并不等同于断电、存储设备掉电持久性、全系统重启或冷启动恢复；尚未覆盖双存储的全部中间故障点、全部 owner 同时退出、生产可信安装/IPC、持续保管、任意进程树。本候选独立 PR 的远端门禁及合并树验收仍待完成。J1-A / S4-B 保持开放，真实 Worker 与 J1-B / J3 / J4 不提前启用。
+
 #### J1-A 保管者故障与原始句柄丢失失败关闭候选（2026-12-14）
 
 [PR #66](https://github.com/bruceblink/ramag-platform/pull/66) 的 [CI 49186907865](https://github.com/bruceblink/ramag-platform/actions/runs/49186907865) 四门禁通过，Rebase 合并为 `7111ed8f9435f07e78278429882a8661b5f38552`，合并树一致。#65 后置 CI 49186863066 四门禁通过。新增 Linux-only [CustodyFence 与 GuardedRecovery](../crates/ramag-infra-system/src/summary/scope_recovery/kernel/custody.rs)，为受信任 bootstrap 提供窄恢复准入候选，不注册 capability，不装配生产执行器。

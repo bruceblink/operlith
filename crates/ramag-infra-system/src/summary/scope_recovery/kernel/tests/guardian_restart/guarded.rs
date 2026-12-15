@@ -10,6 +10,8 @@ use crate::summary::scope_recovery::kernel::custody::{
 use rustix::process::{PidfdFlags, getpid, pidfd_open};
 use std::os::unix::net::UnixStream;
 
+mod fault;
+
 const CUSTODY: &[u8] = b"original-custody-handles";
 const CONTINUE: &[u8] = b"continue-guarded-observation";
 const BLOCKED: &[u8] = b"guarded-observation-blocked";
@@ -245,14 +247,17 @@ fn run(case: Case) -> TestResult {
     Ok(())
 }
 
-pub(super) fn guardian_child(root: &Path, phase: &str) -> TestResult {
-    let (epoch, revision) = match phase {
-        "guarded_first_pending" => (nz(1), nz(2)),
-        "guarded_replacement" | "guarded_lost_before" | "guarded_lost_after" | "guarded_stale" => {
-            (nz(2), nz(4))
-        }
-        _ => return Err("unknown guarded fixture phase".into()),
-    };
+struct Handoff {
+    identity: ScopeIdentity,
+    floor: Vec<u8>,
+    socket: std::io::Stdin,
+    worker: OwnedFd,
+    scope: ObservedScope,
+    custodian: OwnedFd,
+    reader: UnixStream,
+}
+
+fn receive_handoff(root: &Path) -> TestResult<Handoff> {
     let identity: ScopeIdentity =
         serde_json::from_slice(&stdfs::read(root.join("expected-identity"))?)?;
     let floor = stdfs::read(root.join("trusted-floor"))?;
@@ -270,11 +275,44 @@ pub(super) fn guardian_child(root: &Path, phase: &str) -> TestResult {
     assert!(!channel::ready(&custodian, 0)?);
     assert_not_wait_owner(&custodian);
 
+    Ok(Handoff {
+        identity,
+        floor,
+        socket,
+        worker,
+        scope,
+        custodian,
+        reader,
+    })
+}
+
+pub(super) fn guardian_child(root: &Path, phase: &str) -> TestResult {
+    if phase.starts_with("guarded_fault_") {
+        return fault::guardian_child(root, phase);
+    }
+    let (epoch, revision) = match phase {
+        "guarded_first_pending" => (nz(1), nz(2)),
+        "guarded_replacement_claim" | "guarded_lost_before_claim" => (nz(2), nz(3)),
+        "guarded_replacement" | "guarded_lost_before" | "guarded_lost_after" | "guarded_stale" => {
+            (nz(2), nz(4))
+        }
+        _ => return Err("unknown guarded fixture phase".into()),
+    };
+    let Handoff {
+        identity,
+        floor,
+        socket,
+        worker,
+        scope,
+        custodian,
+        reader,
+    } = receive_handoff(root)?;
+
     let pair = open_pair(root, identity, &floor)?;
     assert_eq!(pair.last_confirmed().owner_epoch(), epoch);
     assert_eq!(pair.last_confirmed().revision(), revision);
     let fence = CustodyFence::bind(Some(scope), Some(custodian), Some(reader));
-    if phase == "guarded_lost_before" {
+    if matches!(phase, "guarded_lost_before" | "guarded_lost_before_claim") {
         assert!(matches!(fence, Err(CustodyError::LifelineUnavailable)));
         assert_eq!(pair.last_confirmed().envelope(), floor);
         channel::send(&socket, BLOCKED, &[])?;
