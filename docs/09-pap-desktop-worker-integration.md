@@ -458,6 +458,12 @@ Sprite 非 root 隔离委派 cgroup v2 五轮，30/30 实际场景（既有 25 �
 
 复验前先在同一 Cargo target 目录构建 `cargo build --locked -p ramag-infra-system --example system_summary_process_probe`，随后在显式非 root 隔离委派 cgroup v2 中运行 `cargo test --locked -p ramag-infra-system --lib atomic_real_summary_obeys_authorization_and_publication -- --ignored --test-threads=1`。测试只信任本地构建的固定二进制，不提供生产安装完整性、签名校验或跨平台启动保证。首次实际专项因测试二进制位于 Sprite Cargo build/<crate>/<hash>/out 而非标准 deps 目录失败。修复后识别两种固定布局，其他布局拒绝，新增常规解析回归。Sprite 非 root 委派环境五轮真实场景 20/20，完整原子专项 10/10（含一次额外的四场景真实采样），常规库 252 passed / 72 ignored，集成 4/4，严格 Clippy、Rustfmt、源码尺寸、日志规范、diff 检查通过；Cargo.lock 不变，隔离组清空。原始失败与最终证据保留在 `/home/sprite/workspace/ramag-j1-atomic-real-summary-logs-20261215`。J1-A/S4-B 保持开放。
 
+#### J1-A 可信 Worker 文件身份与封存候选（2026-12-16）
+
+基于已验收 PR #98。新增 Linux-only `summary::worker_image`：可信 bootstrap 独立提供原安装目录描述符、所有者 UID 及预期 SHA-256。固定相对文件名 `ramag-system-summary-worker`；拒绝目录或文件组/其他用户可写、错误所有者、符号链接、硬链接、非普通文件、特殊执行位、无所有者执行位、空文件及超过 64 MiB。先以 O_PATH 检查，再经已验证 procfs 重开原对象，核对前后元数据。将有界内容复制到匿名文件并比对预期摘要；要求 Linux 6.3+ 可执行 memfd、CLOEXEC 和 F_SEAL_WRITE/GROW/SHRINK/EXEC/SEAL 全部成功。仅返回该对象的所有权和摘要，不启动进程，不以旧路径重新选择可执行文件；不支持的环境明确拒绝。
+
+该接口不认证外部摘要和 UID 的来源，不证明安装根、签名/版本新鲜度、ELF 可执行性、动态依赖完整性、最小权限、持续隔离或真实生产 launcher。源替换/修改后的匿名快照不受影响，不据此授权发布或恢复 grant。Sprite Linux 6.12.119-fly 非 root UID 1001：元数据拒绝常规测试 1/1，真实封存专项五轮 5/5，库全量 253 passed / 73 ignored，集成 4/4，严格 Clippy、Rustfmt、源码尺寸、日志规范和 diff 检查通过，Cargo.lock 不变，未观察到残留测试目录。原始验收证据 `/home/sprite/workspace/ramag-j1-sealed-worker-image-logs-20261216`，真实专项复验 `cargo test --locked -p ramag-infra-system --lib real_sealed_image_is_independent_of_source_and_rejects_digest_mismatch -- --ignored --test-threads=1`。J1-A/S4-B 保持开放。
+
 #### J1-A 保管者故障与原始句柄丢失失败关闭候选（2026-12-14）
 
 [PR #66](https://github.com/bruceblink/ramag-platform/pull/66) 的 [CI 49186907865](https://github.com/bruceblink/ramag-platform/actions/runs/49186907865) 四门禁通过，Rebase 合并为 `7111ed8f9435f07e78278429882a8661b5f38552`，合并树一致。#65 后置 CI 49186863066 四门禁通过。新增 Linux-only [CustodyFence 与 GuardedRecovery](../crates/ramag-infra-system/src/summary/scope_recovery/kernel/custody.rs)，为受信任 bootstrap 提供窄恢复准入候选，不注册 capability，不装配生产执行器。
