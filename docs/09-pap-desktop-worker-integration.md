@@ -282,6 +282,19 @@ Sprite Linux Rust stable 1.100.1：普通库 250 passed / 0 failed / 32 ignored�
 
 Sprite Linux Rust stable 1.100.1：预检库 250 passed / 0 failed / 40 ignored；进程边界集成 4/4；真实非 root 委派 cgroup v2 中十七种 Guardian 回归五轮 85/85，其中新增八种 40/40、既有九种 45/45，既有 GuardedRecovery 待回收观察五轮 5/5（15 个子场景），既有真实 custodian 退出专项 1/1（3 个子场景），无残留 cgroup；Rustfmt、严格全目标 Clippy、源码尺寸、日志和 diff 检查通过，Cargo.lock 不变。实际 fsync 成功和进程 SIGKILL 并不等同于断电、存储设备掉电持久性、全系统重启或冷启动恢复；尚未覆盖双存储的全部中间故障点、全部 owner 同时退出、生产可信安装/IPC、持续保管、任意进程树。本候选独立 PR 的远端门禁及合并树验收仍待完成。J1-A / S4-B 保持开放，真实 Worker 与 J1-B / J3 / J4 不提前启用。
 
+#### J1-A Guardian 与 custodian 双进程失效组合（2026-12-15）
+
+基于 [PR #84](https://github.com/bruceblink/ramag-platform/pull/84) 的精确候选树 `3e55b95a01c835112d91af9b1e29a02f4cfa07d7` 完成本地预检；四项 CI 已全部通过，Rebase 合并为 `5ea3371349f3b321727742a5529f740c70d0438c`，合并文件树一致，远端分支已删除。本候选测试代码及 Cargo.lock 与预检树一致，已对齐主线，仍需自身独立 PR 远端验收。新增 `guardian_restart/guarded/owner_loss.rs`，复用已验证的真实持久化暂停点。
+
+- 仅独立 fixture runner 设置 subreaper，不接收 worker pidfd、原静默 lifeline 任一端或 worker 管道。原 custodian 作为独立进程启动固定有限时间 worker，保有其 Child 和 pidfd、原 scope fd、自己的 pidfd、独占的 lifeline 对端，并将原观测描述符移交首次 Guardian。
+- 对 RecoveryClaimed 和 ReapPending 分别等待双存储 durable 或 journal 目录 fsync 后、checkpoint 推进前的真实内部标记。custodian 对自己创建的 Guardian 实际 SIGKILL 并 wait，确认 worker 仍活跃后只向 runner 发送无 fd 的固定控制标记。runner 实际 SIGKILL 自己创建的 custodian 并 wait，再确认 scope populated；两原进程现均退出。
+- 对日志缺口复用原修复实验，拒绝 attach 与旧目标，仅使用事前独立生成的精确目标完成显式前向修复。无缺口场景回读精确历史。新的独立替代进程只接收 scope 观测 fd，不重建原 pidfd 或 lifeline；传入无关 socket 仍因 MissingHandle 拒绝。验证 populated 阶段及测试 worker 退出后的 empty 阶段均不生成新 claim 或 ReclamationObserved，持久化历史完整不变，ReconcileOutstanding 保留。
+- 固定 worker 在私有测试释放文件出现时退出，并有有限超时，stdin/stdout/stderr 均为 null。原 worker 的 wait 由独立 runner 以实际收养关系执行业务之外的清理，不从历史 PID 推导、未向 worker 发信号、不证明原双流 EOF；不会把测试清理作为可恢复保管的依据。空 scope 后删除隔离测试组。
+
+Sprite Linux Rust stable 1.100.1：常规库 250 passed / 0 failed / 45 ignored，进程集成 4/4；两种新增专项各覆盖两个持久化子场景，五轮 10/10 专项、20/20 场景（首轮另有 4/4），原十七种 Guardian 真实专项五轮 85/85；既有真实 custodian 退出 1/1（3 子场景），无残留隔离 cgroup。Rustfmt、全目标严格 Clippy、源码尺寸、日志、diff 通过。Cargo.lock 不变。测试环境首次重复挂载 cgroup2 失败，改用私有 mount/cgroup namespace 中对新建委派组的 bind mount 后成功，未放宽非 root 隔离要求。
+
+边界：确定性顺序为 Guardian 先退出、custodian 后退出，不证明反向顺序或真正同时失效；保留 runner 的观测能力和测试专用清理通道，不宣称完整生产冷启动、全部系统进程失效、真实掉电、任意进程树回收或生产 IPC/授权。J1-A / S4-B 仍开放，禁止提前进入 J1-B / J3 / J4。
+
 #### J1-A 保管者故障与原始句柄丢失失败关闭候选（2026-12-14）
 
 [PR #66](https://github.com/bruceblink/ramag-platform/pull/66) 的 [CI 49186907865](https://github.com/bruceblink/ramag-platform/actions/runs/49186907865) 四门禁通过，Rebase 合并为 `7111ed8f9435f07e78278429882a8661b5f38552`，合并树一致。#65 后置 CI 49186863066 四门禁通过。新增 Linux-only [CustodyFence 与 GuardedRecovery](../crates/ramag-infra-system/src/summary/scope_recovery/kernel/custody.rs)，为受信任 bootstrap 提供窄恢复准入候选，不注册 capability，不装配生产执行器。

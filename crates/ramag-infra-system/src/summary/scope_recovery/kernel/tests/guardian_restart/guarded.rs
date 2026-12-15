@@ -11,6 +11,7 @@ use rustix::process::{PidfdFlags, getpid, pidfd_open};
 use std::os::unix::net::UnixStream;
 
 mod fault;
+mod owner_loss;
 
 const CUSTODY: &[u8] = b"original-custody-handles";
 const CONTINUE: &[u8] = b"continue-guarded-observation";

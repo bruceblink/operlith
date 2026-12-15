@@ -4,7 +4,7 @@
 //! authority, including when the original silent lifeline is lost.
 use super::*;
 
-const DURABLE: &[u8] = b"stores-durable-before-confirmation";
+pub(super) const DURABLE: &[u8] = b"stores-durable-before-confirmation";
 const RESUME: &[u8] = b"resume-postcommit-check";
 
 #[derive(Clone, Copy)]
