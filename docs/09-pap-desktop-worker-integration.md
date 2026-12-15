@@ -308,6 +308,19 @@ Sprite Linux Rust stable 1.100.1：常规系统库 250 passed / 0 failed / 48 ig
 
 此处覆盖两种确定性进程死亡顺序及部分确认前交错，不证明同一瞬间死亡、全部存储中间故障点、生产 IPC 身份与授权、真实设备掉电、整机重启及冷启动、完整进程树回收或原 worker 双流 EOF。仅测试与文档，J1-A / S4-B 保持开放，不提前进入 J1-B / J3 / J4。
 
+#### J1-A 双进程并发故障与持久化中断（2026-12-15）
+
+基于 [PR #86](https://github.com/bruceblink/ramag-platform/pull/86) 精确本地树 `cbcb5929f956c5681f260ea7df507532d3e88ef8` 完成独立预检；四项 CI 已全部通过，Rebase 合并为 `8530c581d15b57a06075c375516922710bfb1ba6`，合并树一致，远端分支已删除。此候选测试代码及 Cargo.lock 与受测预检树一致，已对齐主线，仍需独立 PR 远端验收。
+
+- 新增 `guardian_restart/guarded/owner_loss/concurrent.rs`，沿用直达 Guardian 的原四描述符移交和独立 subreaper runner。两条真实信号线程在同一屏障会合后分别对自己创建的原 Guardian、原 custodian 调用 SIGKILL；若第二线程创建失败，释放第一线程并使场景失败，不阻塞屏障。未等待任一进程退出即完成两个 signal 调用，再分别核验两次实际 SIGKILL wait。Guardian 控制通道 EOF 且没有任何新增确认，原 worker 仍 populated。runner 未接收原 worker/custody 句柄。
+- 对 RecoveryClaimed 与 ReapPending 分别覆盖三个真实持久化暂停点：双存储 durable 后、调用者确认前；真实 Journal 目录 fsync 后、checkpoint 尚未推进；真实认证 checkpoint pending 文件 fsync 后、rename 前。最后一个边界通过现有协调器 anchor_phase 回调实现 cfg(test) 实例局部单次 hook，正式构建不包含 hook，正式提交行为不变。
+- checkpoint pending 场景同时核验新 journal 与原先独立预计算的 target 字节一致，旧正式 anchor 和精确 pending 记录均仍在；普通 CheckpointStore::reopen 拒绝 PendingWrite，旧目标的 CheckpointRepair::open 拒绝 JournalDoesNotMatchTarget，拒绝后两 anchor 文件保持不变。仅由事前独立批准的精确 target 执行窄修复，得到 CompletedConfirmedPendingCheckpoint，重新打开的历史精确一致、pending 文件消失。日志缺口场景复用 HistoriesDiffer 与 InstalledConfirmedCheckpoint 验证。
+- 两个原进程退出后，独立替代进程在 populated 与测试 worker 退出后的 empty 阶段均只持 scope 观测 fd，拒绝缺失保管；无新 claim 或 ReclamationObserved，保持 ReconcileOutstanding。测试收养 wait 只清理固定 worker，不形成授权。
+
+Sprite Linux Rust stable 1.100.1：250 passed / 0 failed / 51 ignored，进程集成 4/4；新增并发三专项五轮 15/15 即 30/30 场景，既有反向三专项五轮 15/15 即 30/30、正向两专项五轮 10/10 即 20/20、原十七种 Guardian 五轮 85/85、原实际 custodian 退出 1/1（3 子场景）；另首轮新增 6/6、反向 6/6、正向 4/4。非 root 隔离 cgroup v2 无残留；严格全目标 Clippy、Rustfmt、源码尺寸、日志、diff 通过，Cargo.lock 不变。
+
+边界：并发注入不声称两进程死亡时间完全相同或覆盖所有调度交错；Guardian 处于受控暂停点，尚未验证解除暂停与并发故障之间所有竞态、journal 临时文件中断、设备掉电、整机重启、生产可信 IPC/授权、完整进程树回收或双流 EOF。仅测试与文档，J1-A/S4-B 仍开放，不提前开始 J1-B/J3/J4。
+
 #### J1-A 保管者故障与原始句柄丢失失败关闭候选（2026-12-14）
 
 [PR #66](https://github.com/bruceblink/ramag-platform/pull/66) 的 [CI 49186907865](https://github.com/bruceblink/ramag-platform/actions/runs/49186907865) 四门禁通过，Rebase 合并为 `7111ed8f9435f07e78278429882a8661b5f38552`，合并树一致。#65 后置 CI 49186863066 四门禁通过。新增 Linux-only [CustodyFence 与 GuardedRecovery](../crates/ramag-infra-system/src/summary/scope_recovery/kernel/custody.rs)，为受信任 bootstrap 提供窄恢复准入候选，不注册 capability，不装配生产执行器。
