@@ -361,8 +361,13 @@ fn run_restart(point: RestartPoint) -> TestResult {
     };
     let confirmed_before_gap = if point.has_pending() { &claim } else { &floor };
     let first_expected = pending.as_ref().unwrap_or(&claim);
-    let mut first = Guardian::spawn(&stores, point.first_phase(), &group, &pidfd)?;
-    channel::receive(&first.socket, point.first_marker(), 0)?;
+    let mut first = Guardian::spawn_deferred(&stores, point.first_phase())?;
+    {
+        // Set per-message credential receipt before opening the fixed handoff.
+        let sender = channel::DirectSender::bind(&first.socket, &first.child)?;
+        channel::send(&first.socket, HANDOFF, &[group.as_fd(), pidfd.as_fd()])?;
+        sender.receive(point.first_marker(), 0)?;
+    }
     // Kill only the freshly created fixture Guardian, not a recorded PID.
     first.child.kill()?;
     assert_eq!(first.wait()?.signal(), Some(libc::SIGKILL));
@@ -420,14 +425,17 @@ fn run_restart(point: RestartPoint) -> TestResult {
     } else {
         "replacement"
     };
-    let mut second = Guardian::spawn(&stores, replacement_phase, &group, &pidfd)?;
-    channel::receive(&second.socket, CLAIMED, 0)?;
+    let mut second = Guardian::spawn_deferred(&stores, replacement_phase)?;
+    let sender = channel::DirectSender::bind(&second.socket, &second.child)?;
+    channel::send(&second.socket, HANDOFF, &[group.as_fd(), pidfd.as_fd()])?;
+    sender.receive(CLAIMED, 0)?;
     // Replacement sees the same live scope, but does not inherit wait.
     assert_live(&scope, &pidfd)?;
     // Custodian alone consumes the actual direct-child exit and both EOFs.
     reap_owned_worker(&mut fixture, &scope, &pidfd)?;
     channel::send(&second.socket, REAPED, &[])?;
-    channel::receive(&second.socket, FINISHED, 0)?;
+    sender.receive(FINISHED, 0)?;
+    drop(sender);
     assert!(second.wait()?.success());
     // Build the terminal expectation independently of any recovered bytes.
     let terminal = expected_event(&mut expected, ScopeEvent::ReclamationObserved)?;

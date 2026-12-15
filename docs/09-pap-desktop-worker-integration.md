@@ -414,6 +414,18 @@ Sprite Linux 6.12.119-fly / Rust 1.100.1 / UID 1001：五轮真实隔离委派 c
 
 边界：仅证明固定原子启动路径在外部写端未关闭时不会误发布。未启动后代进程或进行跨进程 FD 传输，不证明完整后代树回收或生产可信 launcher/IPC。此处无生产权限变化；J1-A/S4-B 保持开放。
 
+#### J1-A 固定 Guardian 直接子进程的逐消息身份绑定（2026-12-15）
+
+固定依赖 [PR #94](https://github.com/bruceblink/ramag-platform/pull/94) 文件树 `de3196979f355ebe03163470d9b058268a4cf36d`，[CI 49526395061](https://github.com/bruceblink/ramag-platform/actions/runs/49526395061) 四门禁成功，Rebase 合并为 `87a0ef0443efef328b0f25c7b074889515422105`，回读受测树一致、旧远端分支已清理；#93 后置 CI 49526067337 四项成功，#94 后置 [CI 49533549225](https://github.com/bruceblink/ramag-platform/actions/runs/49533549225) 待验收。
+
+固定本地 Guardian 测试通道新增 DirectSender，仅从独占直接 Child 获取预期 PID 和原 pidfd，接收前后对原 pidfd WNOWAIT，拒绝失去独占 wait 的观测。真实 UID/GID 与子进程继承的测试身份一致。在移交 scope/worker 描述符前启用 SO_PASSCRED，严格解析内核 SCM_CREDENTIALS，核对消息发送者及既有载荷、数量、CLOEXEC 和非截断条件。终态确认允许来自已退出但未回收的原 Child，外部仍须实际 wait。传统无凭据通道仍拒绝额外凭据；未改其他夹具的发送方向或授权。
+
+绑定对象同时借用原接收 socket，后续 receive 不再接受 socket 参数，避免调用方替换接收端点。同 UID 的父进程持有重复 child socket 端点并发送匹配 marker 与 SCM_RIGHTS，验证拒绝；真实子进程在关闭 SO_PASSCRED 接收的条件下发送匹配报文也必须拒绝，重新打开 SO_PASSCRED 后，错误载荷和缺少预期 FD 均拒绝；最终真实直接子进程从同端点发送匹配载荷与描述符，核对接收描述符的设备和 inode 一致并正常退出。四个已有 Guardian 重启路径（正常 claim、claim gap、pending、pending gap）接入固定逐消息确认；其他十三个故障/保管回归保留。
+
+Sprite Linux / Rust 1.100.1 / 非 root UID 1001：最新加固后重跑五轮真实隔离委派 cgroup，共 95/95，包含 85/85 Guardian 重启测试（其中直接接入逐消息核验 20/20）及 10/10 通道测试；身份绑定用例每轮四个拒绝和一个成功，共 25/25 子场景；常规库 251 passed / 69 ignored，集成 4/4，严格全目标 Clippy、Rustfmt、源码尺寸、日志规范、diff 检查通过，Cargo.lock 不变，无残留测试作用域。证据目录 `/home/sprite/workspace/ramag-j1-credentialed-guardian-bound-logs-20261215`。
+
+边界：仅验证受控测试中同 UID 不同直接发送进程的区分，依赖原 Child 尚未消费 wait、可信启动者、匹配 PID 命名空间与非特权环境；非生产 IPC、非双向认证、非特权对手防护，不证明收到的任意工作进程句柄归属或后代树完整回收，不修改生产接口及其权限。J1-A/S4-B 继续开放。
+
 #### J1-A 保管者故障与原始句柄丢失失败关闭候选（2026-12-14）
 
 [PR #66](https://github.com/bruceblink/ramag-platform/pull/66) 的 [CI 49186907865](https://github.com/bruceblink/ramag-platform/actions/runs/49186907865) 四门禁通过，Rebase 合并为 `7111ed8f9435f07e78278429882a8661b5f38552`，合并树一致。#65 后置 CI 49186863066 四门禁通过。新增 Linux-only [CustodyFence 与 GuardedRecovery](../crates/ramag-infra-system/src/summary/scope_recovery/kernel/custody.rs)，为受信任 bootstrap 提供窄恢复准入候选，不注册 capability，不装配生产执行器。

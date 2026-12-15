@@ -7,7 +7,7 @@ use rustix::{
     io::{FdFlags, fcntl_getfd},
     net::{
         RecvAncillaryBuffer, RecvAncillaryMessage, RecvFlags, ReturnFlags, SendAncillaryBuffer,
-        SendAncillaryMessage, SendFlags, recvmsg, sendmsg,
+        SendAncillaryMessage, SendFlags, UCred, recvmsg, sendmsg,
     },
 };
 use std::{
@@ -56,11 +56,23 @@ pub(super) fn receive(
     message: &[u8],
     expected_count: usize,
 ) -> TestResult<Vec<OwnedFd>> {
+    receive_checked(fd, message, expected_count, None)
+}
+
+fn receive_checked(
+    fd: &impl AsFd,
+    message: &[u8],
+    expected_count: usize,
+    expected_sender: Option<UCred>,
+) -> TestResult<Vec<OwnedFd>> {
+    if message.is_empty() || message.len() > 64 || expected_count > 2 {
+        return Err("invalid expected fixture packet".into());
+    }
     if !ready(fd, 5)? {
         return Err("fixture channel deadline".into());
     }
     let mut payload = [0u8; 64];
-    let mut buffer = [MaybeUninit::uninit(); rustix::cmsg_space!(ScmRights(2))];
+    let mut buffer = [MaybeUninit::uninit(); rustix::cmsg_space!(ScmRights(2), ScmCredentials(1))];
     let mut control = RecvAncillaryBuffer::new(&mut buffer);
     let result = ok(recvmsg(
         fd,
@@ -69,9 +81,13 @@ pub(super) fn receive(
         RecvFlags::CMSG_CLOEXEC | RecvFlags::DONTWAIT,
     ))?;
     let mut received = Vec::new();
+    let mut sender = None;
     for ancillary in control.drain() {
         match ancillary {
             RecvAncillaryMessage::ScmRights(fds) => received.extend(fds),
+            RecvAncillaryMessage::ScmCredentials(credentials) if sender.is_none() => {
+                sender = Some(credentials);
+            }
             _ => return Err("unexpected fixture ancillary type".into()),
         }
     }
@@ -80,6 +96,7 @@ pub(super) fn receive(
         .intersects(ReturnFlags::TRUNC | ReturnFlags::CTRUNC)
         || payload.get(..result.bytes) != Some(message)
         || received.len() != expected_count
+        || sender != expected_sender
     {
         return Err("unexpected or truncated fixture packet".into());
     }
@@ -152,3 +169,6 @@ fn private_packet_requires_exact_payload_and_descriptor_count() -> TestResult {
     assert!(receive(&right, b"fixed", 0)?.is_empty());
     Ok(())
 }
+
+mod direct_sender;
+pub(super) use direct_sender::DirectSender;
