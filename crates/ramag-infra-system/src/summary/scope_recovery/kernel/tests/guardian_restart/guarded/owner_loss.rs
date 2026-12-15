@@ -2,10 +2,12 @@
 //! independent custodian. The subreaper never receives the worker pidfd
 //! or either lifeline endpoint. Its adopted wait is test cleanup only.
 use super::*;
+use crate::summary::scope_recovery::store::checkpoint::coordination::PendingJournalPhase;
 use rustix::process::{Pid, set_child_subreaper};
 use std::mem::ManuallyDrop;
 
 mod concurrent;
+mod journal_pending;
 mod reverse;
 
 const RUNNER: &str =
@@ -21,6 +23,7 @@ enum Boundary {
     Durable,
     JournalGap,
     AnchorPending,
+    JournalPending(PendingJournalPhase),
 }
 
 #[derive(Clone, Copy)]
@@ -37,6 +40,24 @@ impl Cut {
             (true, Boundary::JournalGap) => "guarded_fault_pending_gap",
             (false, Boundary::AnchorPending) => "guarded_fault_claim_anchor_pending",
             (true, Boundary::AnchorPending) => "guarded_fault_pending_anchor_pending",
+            (false, Boundary::JournalPending(PendingJournalPhase::Created)) => {
+                "guarded_fault_claim_journal_created"
+            }
+            (true, Boundary::JournalPending(PendingJournalPhase::Created)) => {
+                "guarded_fault_pending_journal_created"
+            }
+            (false, Boundary::JournalPending(PendingJournalPhase::Written)) => {
+                "guarded_fault_claim_journal_written"
+            }
+            (true, Boundary::JournalPending(PendingJournalPhase::Written)) => {
+                "guarded_fault_pending_journal_written"
+            }
+            (false, Boundary::JournalPending(PendingJournalPhase::FileSynced)) => {
+                "guarded_fault_claim_journal_file_synced"
+            }
+            (true, Boundary::JournalPending(PendingJournalPhase::FileSynced)) => {
+                "guarded_fault_pending_journal_file_synced"
+            }
         }
     }
     fn marker(self) -> &'static [u8] {
@@ -44,6 +65,7 @@ impl Cut {
             Boundary::Durable => fault::DURABLE,
             Boundary::JournalGap => GAP_DURABLE,
             Boundary::AnchorPending => fault::ANCHOR_PENDING_DURABLE,
+            Boundary::JournalPending(stage) => fault::journal_pending_marker(stage),
         }
     }
     fn parse(phase: &str) -> TestResult<Self> {
@@ -54,6 +76,28 @@ impl Cut {
             "guarded_fault_pending_gap" => (true, Boundary::JournalGap),
             "guarded_fault_claim_anchor_pending" => (false, Boundary::AnchorPending),
             "guarded_fault_pending_anchor_pending" => (true, Boundary::AnchorPending),
+            "guarded_fault_claim_journal_created" => (
+                false,
+                Boundary::JournalPending(PendingJournalPhase::Created),
+            ),
+            "guarded_fault_pending_journal_created" => {
+                (true, Boundary::JournalPending(PendingJournalPhase::Created))
+            }
+            "guarded_fault_claim_journal_written" => (
+                false,
+                Boundary::JournalPending(PendingJournalPhase::Written),
+            ),
+            "guarded_fault_pending_journal_written" => {
+                (true, Boundary::JournalPending(PendingJournalPhase::Written))
+            }
+            "guarded_fault_claim_journal_file_synced" => (
+                false,
+                Boundary::JournalPending(PendingJournalPhase::FileSynced),
+            ),
+            "guarded_fault_pending_journal_file_synced" => (
+                true,
+                Boundary::JournalPending(PendingJournalPhase::FileSynced),
+            ),
             _ => return Err("unknown owner-loss fixture phase".into()),
         };
         Ok(Self { pending, boundary })
@@ -262,24 +306,54 @@ fn loss_runner() -> TestResult {
     }
 
     let before = if cut.pending { &claim } else { &floor };
-    match cut.boundary {
-        Boundary::Durable => {}
-        Boundary::JournalGap => repair_gap(&stores, identity, &floor, before, durable)?,
-        Boundary::AnchorPending => {
-            concurrent::repair_pending_anchor(&stores, identity, &floor, before, durable)?
+    let pending_stage = match cut.boundary {
+        Boundary::Durable => None,
+        Boundary::JournalGap => {
+            repair_gap(&stores, identity, &floor, before, durable)?;
+            None
         }
-    }
-    exact_checkpoint(&stores, identity, durable)?;
-    stdfs::write(stores.0.join("trusted-floor"), durable.envelope())?;
+        Boundary::AnchorPending => {
+            concurrent::repair_pending_anchor(&stores, identity, &floor, before, durable)?;
+            None
+        }
+        Boundary::JournalPending(stage) => {
+            journal_pending::assert_preserved(&stores.0, identity, before, durable, stage)?;
+            // This separately generated envelope is a test expectation,
+            // not approval to install or discard the pending bytes.
+            stdfs::write(stores.0.join("expected-pending-target"), durable.envelope())?;
+            Some(stage)
+        }
+    };
+    let confirmed = if pending_stage.is_some() {
+        before
+    } else {
+        exact_checkpoint(&stores, identity, durable)?;
+        durable
+    };
+    stdfs::write(stores.0.join("trusted-floor"), confirmed.envelope())?;
     // Fresh process receives only an observation fd, never the dead
     // custodian's original pidfd, lifeline, worker pidfd or pipe ends.
-    check_replacement(&stores, &fixture.path, &group, "populated")?;
+    check_replacement(
+        &stores,
+        &fixture.path,
+        &group,
+        &journal_pending::replacement_phase(pending_stage, "populated"),
+    )?;
     assert_eq!(ok(observer.observe())?.occupancy, Occupancy::Populated);
     stdfs::write(stores.0.join(RELEASE), b"release")?;
     reap_adopted(true)?;
     assert_eq!(ok(observer.observe())?.occupancy, Occupancy::EmptyObserved);
-    check_replacement(&stores, &fixture.path, &group, "empty")?;
-    exact_checkpoint(&stores, identity, durable)?;
+    check_replacement(
+        &stores,
+        &fixture.path,
+        &group,
+        &journal_pending::replacement_phase(pending_stage, "empty"),
+    )?;
+    if let Some(stage) = pending_stage {
+        journal_pending::assert_preserved(&stores.0, identity, before, durable, stage)?;
+    } else {
+        exact_checkpoint(&stores, identity, durable)?;
+    }
     stdfs::remove_dir(&fixture.path)?;
     assert!(observer.observe().is_err());
     Ok(())
@@ -383,20 +457,32 @@ fn replacement_child() -> TestResult {
         fds.pop().ok_or("missing observer fd")?,
         identity,
     ))?;
-    let occupancy = match std::env::var("RAMAG_OWNER_LOSS_PHASE")?.as_str() {
+    let phase = std::env::var("RAMAG_OWNER_LOSS_PHASE")?;
+    let (pending_stage, phase) = journal_pending::parse_replacement_phase(&phase)?;
+    let occupancy = match phase {
         "populated" => Occupancy::Populated,
         "empty" => Occupancy::EmptyObserved,
         _ => return Err("unknown replacement phase".into()),
     };
     assert_eq!(ok(scope.observe())?.occupancy, occupancy);
-    let mut pair = open_pair(&root, identity, &floor)?;
     let expected = ok(verify(&KEY, identity, &floor))?;
-    assert_eq!(pair.last_confirmed().envelope(), expected.envelope());
     let (unrelated_reader, _unrelated_peer) = UnixStream::pair()?;
     assert!(matches!(
         CustodyFence::bind(Some(scope), None, Some(unrelated_reader)),
         Err(CustodyError::MissingHandle)
     ));
+    if let Some(stage) = pending_stage {
+        let target = ok(verify(
+            &KEY,
+            identity,
+            &stdfs::read(root.join("expected-pending-target"))?,
+        ))?;
+        journal_pending::assert_preserved(&root, identity, &expected, &target, stage)?;
+        channel::send(&socket, BLOCKED, &[])?;
+        return Ok(());
+    }
+    let mut pair = open_pair(&root, identity, &floor)?;
+    assert_eq!(pair.last_confirmed().envelope(), expected.envelope());
     let history = ok(ScopeJournal::decode(expected.history(), identity))?;
     assert_eq!(
         history.recovery_requirement(),

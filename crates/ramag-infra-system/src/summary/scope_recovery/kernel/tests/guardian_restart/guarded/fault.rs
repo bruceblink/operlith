@@ -3,9 +3,18 @@
 //! ownership. A durable record without acknowledgement never grants
 //! authority, including when the original silent lifeline is lost.
 use super::*;
+use crate::summary::scope_recovery::store::checkpoint::coordination::PendingJournalPhase;
 
 pub(super) const DURABLE: &[u8] = b"stores-durable-before-confirmation";
 pub(super) const ANCHOR_PENDING_DURABLE: &[u8] = b"checkpoint-pending-file-synced";
+pub(super) fn journal_pending_marker(phase: PendingJournalPhase) -> &'static [u8] {
+    match phase {
+        PendingJournalPhase::Created => b"journal-pending-created",
+        PendingJournalPhase::Written => b"journal-pending-written",
+        PendingJournalPhase::FileSynced => b"journal-pending-file-synced",
+    }
+}
+
 pub(super) const RESUME: &[u8] = b"resume-postcommit-check";
 
 #[derive(Clone, Copy)]
@@ -246,18 +255,35 @@ fn run(point: Point, cut: Cut) -> TestResult {
     Ok(())
 }
 
+enum StorageCut {
+    Durable,
+    JournalGap,
+    AnchorPending,
+    JournalPending(PendingJournalPhase),
+}
+
 pub(super) fn guardian_child(root: &Path, phase: &str) -> TestResult {
-    let (point, journal_gap, anchor_pending) = match phase {
-        "guarded_fault_claim" | "guarded_fault_claim_custodian_exit" => {
-            (Point::Claim, false, false)
-        }
+    use PendingJournalPhase as P;
+    use StorageCut as S;
+    let (point, storage_cut) = match phase {
+        "guarded_fault_claim" | "guarded_fault_claim_custodian_exit" => (Point::Claim, S::Durable),
         "guarded_fault_pending" | "guarded_fault_pending_custodian_exit" => {
-            (Point::Pending, false, false)
+            (Point::Pending, S::Durable)
         }
-        "guarded_fault_claim_gap" => (Point::Claim, true, false),
-        "guarded_fault_pending_gap" => (Point::Pending, true, false),
-        "guarded_fault_claim_anchor_pending" => (Point::Claim, false, true),
-        "guarded_fault_pending_anchor_pending" => (Point::Pending, false, true),
+        "guarded_fault_claim_gap" => (Point::Claim, S::JournalGap),
+        "guarded_fault_pending_gap" => (Point::Pending, S::JournalGap),
+        "guarded_fault_claim_anchor_pending" => (Point::Claim, S::AnchorPending),
+        "guarded_fault_pending_anchor_pending" => (Point::Pending, S::AnchorPending),
+        "guarded_fault_claim_journal_created" => (Point::Claim, S::JournalPending(P::Created)),
+        "guarded_fault_pending_journal_created" => (Point::Pending, S::JournalPending(P::Created)),
+        "guarded_fault_claim_journal_written" => (Point::Claim, S::JournalPending(P::Written)),
+        "guarded_fault_pending_journal_written" => (Point::Pending, S::JournalPending(P::Written)),
+        "guarded_fault_claim_journal_file_synced" => {
+            (Point::Claim, S::JournalPending(P::FileSynced))
+        }
+        "guarded_fault_pending_journal_file_synced" => {
+            (Point::Pending, S::JournalPending(P::FileSynced))
+        }
         _ => return Err("unknown guarded fault fixture phase".into()),
     };
     let Handoff {
@@ -289,15 +315,16 @@ pub(super) fn guardian_child(root: &Path, phase: &str) -> TestResult {
         assert!(!channel::ready(&worker, 0)?);
     }
 
-    if journal_gap || anchor_pending {
-        // Arm an instance-local seam only after the prerequisite claim.
-        // At either marker the new journal has synced; the anchor has
-        // not advanced. The second marker also proves pending-file fsync.
+    if !matches!(storage_cut, S::Durable) {
+        // Arm an instance-local seam after any prerequisite claim. The
+        // marker identifies the real storage boundary; none authorizes
+        // the interrupted event or proceeding past the pause.
         let pause_socket = ok(fcntl_dupfd_cloexec(&socket, 3))?;
-        let marker = if anchor_pending {
-            ANCHOR_PENDING_DURABLE
-        } else {
-            GAP_DURABLE
+        let marker = match storage_cut {
+            S::JournalGap => GAP_DURABLE,
+            S::AnchorPending => ANCHOR_PENDING_DURABLE,
+            S::JournalPending(stage) => journal_pending_marker(stage),
+            S::Durable => unreachable!(),
         };
         let pause = move || {
             channel::send(&pause_socket, marker, &[])
@@ -307,10 +334,11 @@ pub(super) fn guardian_child(root: &Path, phase: &str) -> TestResult {
                 .map_err(|_| StoreError::Io(std::io::ErrorKind::Interrupted))?;
             Err(StoreError::Io(std::io::ErrorKind::Interrupted))
         };
-        if anchor_pending {
-            guarded.test_pause_after_anchor_file_sync(pause);
-        } else {
-            guarded.test_pause_after_journal_sync(pause);
+        match storage_cut {
+            S::JournalGap => guarded.test_pause_after_journal_sync(pause),
+            S::AnchorPending => guarded.test_pause_after_anchor_file_sync(pause),
+            S::JournalPending(stage) => guarded.test_pause_at_journal_pending(stage, pause),
+            S::Durable => unreachable!(),
         }
         let result = match point {
             Point::Claim => guarded.claim(identity, nz(1), nz(2)),
