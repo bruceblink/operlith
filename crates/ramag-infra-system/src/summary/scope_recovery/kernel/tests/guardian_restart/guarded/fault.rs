@@ -3,7 +3,9 @@
 //! ownership. A durable record without acknowledgement never grants
 //! authority, including when the original silent lifeline is lost.
 use super::*;
-use crate::summary::scope_recovery::store::checkpoint::coordination::PendingJournalPhase;
+use crate::summary::scope_recovery::store::checkpoint::coordination::{
+    EarlyAnchorPhase, PendingJournalPhase,
+};
 
 pub(super) const DURABLE: &[u8] = b"stores-durable-before-confirmation";
 pub(super) const ANCHOR_PENDING_DURABLE: &[u8] = b"checkpoint-pending-file-synced";
@@ -12,6 +14,13 @@ pub(super) fn journal_pending_marker(phase: PendingJournalPhase) -> &'static [u8
         PendingJournalPhase::Created => b"journal-pending-created",
         PendingJournalPhase::Written => b"journal-pending-written",
         PendingJournalPhase::FileSynced => b"journal-pending-file-synced",
+    }
+}
+
+pub(super) fn early_anchor_marker(phase: EarlyAnchorPhase) -> &'static [u8] {
+    match phase {
+        EarlyAnchorPhase::Created => b"checkpoint-pending-created",
+        EarlyAnchorPhase::Written => b"checkpoint-pending-written",
     }
 }
 
@@ -262,6 +271,7 @@ enum StorageCut {
     Durable,
     JournalGap,
     AnchorPending,
+    EarlyAnchor(EarlyAnchorPhase),
     JournalPending(PendingJournalPhase),
     JournalRenamed,
     AnchorRenamed,
@@ -279,6 +289,18 @@ pub(super) fn guardian_child(root: &Path, phase: &str) -> TestResult {
         "guarded_fault_pending_gap" => (Point::Pending, S::JournalGap),
         "guarded_fault_claim_anchor_pending" => (Point::Claim, S::AnchorPending),
         "guarded_fault_pending_anchor_pending" => (Point::Pending, S::AnchorPending),
+        "guarded_fault_claim_anchor_created" => {
+            (Point::Claim, S::EarlyAnchor(EarlyAnchorPhase::Created))
+        }
+        "guarded_fault_pending_anchor_created" => {
+            (Point::Pending, S::EarlyAnchor(EarlyAnchorPhase::Created))
+        }
+        "guarded_fault_claim_anchor_written" => {
+            (Point::Claim, S::EarlyAnchor(EarlyAnchorPhase::Written))
+        }
+        "guarded_fault_pending_anchor_written" => {
+            (Point::Pending, S::EarlyAnchor(EarlyAnchorPhase::Written))
+        }
         "guarded_fault_claim_journal_renamed" => (Point::Claim, S::JournalRenamed),
         "guarded_fault_pending_journal_renamed" => (Point::Pending, S::JournalRenamed),
         "guarded_fault_claim_anchor_renamed" => (Point::Claim, S::AnchorRenamed),
@@ -332,6 +354,7 @@ pub(super) fn guardian_child(root: &Path, phase: &str) -> TestResult {
         let marker = match storage_cut {
             S::JournalGap => GAP_DURABLE,
             S::AnchorPending => ANCHOR_PENDING_DURABLE,
+            S::EarlyAnchor(stage) => early_anchor_marker(stage),
             S::JournalPending(stage) => journal_pending_marker(stage),
             S::JournalRenamed => JOURNAL_RENAMED,
             S::AnchorRenamed => ANCHOR_RENAMED,
@@ -348,6 +371,7 @@ pub(super) fn guardian_child(root: &Path, phase: &str) -> TestResult {
         match storage_cut {
             S::JournalGap => guarded.test_pause_after_journal_sync(pause),
             S::AnchorPending => guarded.test_pause_after_anchor_file_sync(pause),
+            S::EarlyAnchor(stage) => guarded.test_pause_at_early_anchor(stage, pause),
             S::JournalPending(stage) => guarded.test_pause_at_journal_pending(stage, pause),
             S::JournalRenamed => guarded.test_pause_after_rename(false, pause),
             S::AnchorRenamed => guarded.test_pause_after_rename(true, pause),
