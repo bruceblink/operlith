@@ -452,6 +452,12 @@ Sprite 非 root 隔离委派 cgroup v2 五轮，30/30 实际场景（既有 25 �
 
 边界：仅验证可信固定夹具内的单层进程树整组终止，不能证明生产 cgroup 独占、迁移逃逸防护、多层嵌套、真实 Worker 可信启动或跨进程/重启后完整授权回收。不提供生产 cgroup.kill 接口、不修改生产权限及持久化状态，不将本测试 wait 推广为 Guardian 回收或新 grant 的证据。J1-A/S4-B 仍然开放。
 
+#### J1-A 原子启动真实 CPU/内存摘要候选（2026-12-15）
+
+基于已验收合并的 PR #97，固定 Linux 测试夹具保留本地构建的 `system_summary_process_probe` 可执行文件描述符。子进程经原 cgroup 与原 pidfd 原子创建，门控释放后才以固定参数、空环境和 `execveat` 执行该描述符；关闭无关继承描述符，仅保留有界输出通道，不接受请求指定的程序、参数或路径。正例验证真实 CPU 百分比、内存用量/总量、时间戳及输出预算；负例验证门控前撤销和执行后撤销/取消拒绝发布；每个场景消费原子创建的原 pidfd 实际 wait、确认空组。既有固定合成夹具保持原语义。
+
+复验前先在同一 Cargo target 目录构建 `cargo build --locked -p ramag-infra-system --example system_summary_process_probe`，随后在显式非 root 隔离委派 cgroup v2 中运行 `cargo test --locked -p ramag-infra-system --lib atomic_real_summary_obeys_authorization_and_publication -- --ignored --test-threads=1`。测试只信任本地构建的固定二进制，不提供生产安装完整性、签名校验或跨平台启动保证。首次实际专项因测试二进制位于 Sprite Cargo build/<crate>/<hash>/out 而非标准 deps 目录失败。修复后识别两种固定布局，其他布局拒绝，新增常规解析回归。Sprite 非 root 委派环境五轮真实场景 20/20，完整原子专项 10/10（含一次额外的四场景真实采样），常规库 252 passed / 72 ignored，集成 4/4，严格 Clippy、Rustfmt、源码尺寸、日志规范、diff 检查通过；Cargo.lock 不变，隔离组清空。原始失败与最终证据保留在 `/home/sprite/workspace/ramag-j1-atomic-real-summary-logs-20261215`。J1-A/S4-B 保持开放。
+
 #### J1-A 保管者故障与原始句柄丢失失败关闭候选（2026-12-14）
 
 [PR #66](https://github.com/bruceblink/ramag-platform/pull/66) 的 [CI 49186907865](https://github.com/bruceblink/ramag-platform/actions/runs/49186907865) 四门禁通过，Rebase 合并为 `7111ed8f9435f07e78278429882a8661b5f38552`，合并树一致。#65 后置 CI 49186863066 四门禁通过。新增 Linux-only [CustodyFence 与 GuardedRecovery](../crates/ramag-infra-system/src/summary/scope_recovery/kernel/custody.rs)，为受信任 bootstrap 提供窄恢复准入候选，不注册 capability，不装配生产执行器。
