@@ -5,6 +5,7 @@ use super::*;
 use rustix::process::{Pid, set_child_subreaper};
 use std::mem::ManuallyDrop;
 
+mod concurrent;
 mod reverse;
 
 const RUNNER: &str =
@@ -16,39 +17,46 @@ const SCOPE_ONLY: &[u8] = b"observation-scope-only";
 const RELEASE: &str = "release-fixed-worker";
 
 #[derive(Clone, Copy)]
+enum Boundary {
+    Durable,
+    JournalGap,
+    AnchorPending,
+}
+
+#[derive(Clone, Copy)]
 struct Cut {
     pending: bool,
-    gap: bool,
+    boundary: Boundary,
 }
 impl Cut {
     fn phase(self) -> &'static str {
-        match (self.pending, self.gap) {
-            (false, false) => "guarded_fault_claim",
-            (true, false) => "guarded_fault_pending",
-            (false, true) => "guarded_fault_claim_gap",
-            (true, true) => "guarded_fault_pending_gap",
+        match (self.pending, self.boundary) {
+            (false, Boundary::Durable) => "guarded_fault_claim",
+            (true, Boundary::Durable) => "guarded_fault_pending",
+            (false, Boundary::JournalGap) => "guarded_fault_claim_gap",
+            (true, Boundary::JournalGap) => "guarded_fault_pending_gap",
+            (false, Boundary::AnchorPending) => "guarded_fault_claim_anchor_pending",
+            (true, Boundary::AnchorPending) => "guarded_fault_pending_anchor_pending",
+        }
+    }
+    fn marker(self) -> &'static [u8] {
+        match self.boundary {
+            Boundary::Durable => fault::DURABLE,
+            Boundary::JournalGap => GAP_DURABLE,
+            Boundary::AnchorPending => fault::ANCHOR_PENDING_DURABLE,
         }
     }
     fn parse(phase: &str) -> TestResult<Self> {
-        match phase {
-            "guarded_fault_claim" => Ok(Self {
-                pending: false,
-                gap: false,
-            }),
-            "guarded_fault_pending" => Ok(Self {
-                pending: true,
-                gap: false,
-            }),
-            "guarded_fault_claim_gap" => Ok(Self {
-                pending: false,
-                gap: true,
-            }),
-            "guarded_fault_pending_gap" => Ok(Self {
-                pending: true,
-                gap: true,
-            }),
-            _ => Err("unknown owner-loss fixture phase".into()),
-        }
+        let (pending, boundary) = match phase {
+            "guarded_fault_claim" => (false, Boundary::Durable),
+            "guarded_fault_pending" => (true, Boundary::Durable),
+            "guarded_fault_claim_gap" => (false, Boundary::JournalGap),
+            "guarded_fault_pending_gap" => (true, Boundary::JournalGap),
+            "guarded_fault_claim_anchor_pending" => (false, Boundary::AnchorPending),
+            "guarded_fault_pending_anchor_pending" => (true, Boundary::AnchorPending),
+            _ => return Err("unknown owner-loss fixture phase".into()),
+        };
+        Ok(Self { pending, boundary })
     }
 }
 struct ChildGuard(Child);
@@ -141,6 +149,7 @@ enum Order {
     GuardianFirst,
     CustodianFirstCrash,
     CustodianFirstObserve,
+    ConcurrentCrash,
 }
 impl Order {
     fn name(self) -> &'static str {
@@ -148,6 +157,7 @@ impl Order {
             Self::GuardianFirst => "guardian-first",
             Self::CustodianFirstCrash => "custodian-first-crash",
             Self::CustodianFirstObserve => "custodian-first-observe",
+            Self::ConcurrentCrash => "concurrent-crash",
         }
     }
     fn parse(name: &str) -> TestResult<Self> {
@@ -155,16 +165,28 @@ impl Order {
             "guardian-first" => Ok(Self::GuardianFirst),
             "custodian-first-crash" => Ok(Self::CustodianFirstCrash),
             "custodian-first-observe" => Ok(Self::CustodianFirstObserve),
+            "concurrent-crash" => Ok(Self::ConcurrentCrash),
             _ => Err("unknown owner-loss order".into()),
         }
     }
 }
 
 fn run_cases(gap: bool, order: Order) -> TestResult {
+    run_boundary_cases(
+        if gap {
+            Boundary::JournalGap
+        } else {
+            Boundary::Durable
+        },
+        order,
+    )
+}
+
+fn run_boundary_cases(boundary: Boundary, order: Order) -> TestResult {
     for pending in [false, true] {
         let mut runner = ChildGuard(
             helper(RUNNER)?
-                .env("RAMAG_OWNER_LOSS_PHASE", Cut { pending, gap }.phase())
+                .env("RAMAG_OWNER_LOSS_PHASE", Cut { pending, boundary }.phase())
                 .env("RAMAG_OWNER_LOSS_ORDER", order.name())
                 .stdin(Stdio::null())
                 .spawn()?,
@@ -173,7 +195,11 @@ fn run_cases(gap: bool, order: Order) -> TestResult {
         let deadline = Instant::now() + Duration::from_secs(15);
         loop {
             if let Some(status) = runner.0.try_wait()? {
-                assert!(status.success(), "owner-loss runner: {pending}/{gap}");
+                assert!(
+                    status.success(),
+                    "owner-loss runner: {pending}/{}",
+                    order.name()
+                );
                 break;
             }
             assert!(Instant::now() < deadline, "owner-loss runner deadline");
@@ -230,19 +256,18 @@ fn loss_runner() -> TestResult {
 
     match order {
         Order::GuardianFirst => guardian_first_loss(&stores, cut, &fixture.path, &observer)?,
-        Order::CustodianFirstCrash | Order::CustodianFirstObserve => {
-            reverse::custodian_first_loss(&stores, cut, order, &fixture.path, &observer)?
+        Order::CustodianFirstCrash | Order::CustodianFirstObserve | Order::ConcurrentCrash => {
+            reverse::independent_owner_loss(&stores, cut, order, &fixture.path, &observer)?
         }
     }
 
-    if cut.gap {
-        repair_gap(
-            &stores,
-            identity,
-            &floor,
-            if cut.pending { &claim } else { &floor },
-            durable,
-        )?;
+    let before = if cut.pending { &claim } else { &floor };
+    match cut.boundary {
+        Boundary::Durable => {}
+        Boundary::JournalGap => repair_gap(&stores, identity, &floor, before, durable)?,
+        Boundary::AnchorPending => {
+            concurrent::repair_pending_anchor(&stores, identity, &floor, before, durable)?
+        }
     }
     exact_checkpoint(&stores, identity, durable)?;
     stdfs::write(stores.0.join("trusted-floor"), durable.envelope())?;
@@ -334,11 +359,7 @@ fn custodian_child() -> TestResult {
         &custodian_fd,
         &reader,
     )?;
-    channel::receive(
-        &first.socket,
-        if cut.gap { GAP_DURABLE } else { fault::DURABLE },
-        0,
-    )?;
+    channel::receive(&first.socket, cut.marker(), 0)?;
     assert!(!channel::ready(&first.socket, 0)?);
     first.child.kill()?;
     assert_eq!(first.wait()?.signal(), Some(libc::SIGKILL));

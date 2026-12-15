@@ -5,6 +5,7 @@
 use super::*;
 
 pub(super) const DURABLE: &[u8] = b"stores-durable-before-confirmation";
+pub(super) const ANCHOR_PENDING_DURABLE: &[u8] = b"checkpoint-pending-file-synced";
 pub(super) const RESUME: &[u8] = b"resume-postcommit-check";
 
 #[derive(Clone, Copy)]
@@ -246,11 +247,17 @@ fn run(point: Point, cut: Cut) -> TestResult {
 }
 
 pub(super) fn guardian_child(root: &Path, phase: &str) -> TestResult {
-    let (point, journal_gap) = match phase {
-        "guarded_fault_claim" | "guarded_fault_claim_custodian_exit" => (Point::Claim, false),
-        "guarded_fault_pending" | "guarded_fault_pending_custodian_exit" => (Point::Pending, false),
-        "guarded_fault_claim_gap" => (Point::Claim, true),
-        "guarded_fault_pending_gap" => (Point::Pending, true),
+    let (point, journal_gap, anchor_pending) = match phase {
+        "guarded_fault_claim" | "guarded_fault_claim_custodian_exit" => {
+            (Point::Claim, false, false)
+        }
+        "guarded_fault_pending" | "guarded_fault_pending_custodian_exit" => {
+            (Point::Pending, false, false)
+        }
+        "guarded_fault_claim_gap" => (Point::Claim, true, false),
+        "guarded_fault_pending_gap" => (Point::Pending, true, false),
+        "guarded_fault_claim_anchor_pending" => (Point::Claim, false, true),
+        "guarded_fault_pending_anchor_pending" => (Point::Pending, false, true),
         _ => return Err("unknown guarded fault fixture phase".into()),
     };
     let Handoff {
@@ -282,24 +289,36 @@ pub(super) fn guardian_child(root: &Path, phase: &str) -> TestResult {
         assert!(!channel::ready(&worker, 0)?);
     }
 
-    if journal_gap {
-        // Arm the instance-local test seam only after any prerequisite
-        // claim, then call the real guarded API. At the marker the
-        // journal directory has been fsynced and the anchor is unchanged.
+    if journal_gap || anchor_pending {
+        // Arm an instance-local seam only after the prerequisite claim.
+        // At either marker the new journal has synced; the anchor has
+        // not advanced. The second marker also proves pending-file fsync.
         let pause_socket = ok(fcntl_dupfd_cloexec(&socket, 3))?;
-        guarded.test_pause_after_journal_sync(move || {
-            channel::send(&pause_socket, GAP_DURABLE, &[])
+        let marker = if anchor_pending {
+            ANCHOR_PENDING_DURABLE
+        } else {
+            GAP_DURABLE
+        };
+        let pause = move || {
+            channel::send(&pause_socket, marker, &[])
                 .map_err(|_| StoreError::Io(std::io::ErrorKind::BrokenPipe))?;
             // Never allow this deliberate fault to finish the commit.
             channel::receive(&pause_socket, b"never-sent", 0)
                 .map_err(|_| StoreError::Io(std::io::ErrorKind::Interrupted))?;
             Err(StoreError::Io(std::io::ErrorKind::Interrupted))
-        });
+        };
+        if anchor_pending {
+            guarded.test_pause_after_anchor_file_sync(pause);
+        } else {
+            guarded.test_pause_after_journal_sync(pause);
+        }
         let result = match point {
             Point::Claim => guarded.claim(identity, nz(1), nz(2)),
             Point::Pending => guarded.record_reap_pending(),
         };
-        return Err(format!("journal-gap Guardian unexpectedly survived: {result:?}").into());
+        return Err(
+            format!("storage-interruption Guardian unexpectedly survived: {result:?}").into(),
+        );
     }
 
     // The existing internal callbacks execute only after the normal

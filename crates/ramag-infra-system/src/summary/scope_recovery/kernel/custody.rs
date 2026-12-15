@@ -293,6 +293,19 @@ impl<'a> GuardedRecovery<'a> {
         self.pair.test_pause_after_journal_sync(hook);
     }
 
+    // Pause an actual guarded event at the authenticated pending
+    // checkpoint file fsync, prior to rename. Test builds only.
+    #[cfg(test)]
+    pub(super) fn test_pause_after_anchor_file_sync(
+        &mut self,
+        hook: impl FnOnce() -> Result<(), crate::summary::scope_recovery::store::StoreError>
+        + Send
+        + Sync
+        + 'static,
+    ) {
+        self.pair.test_pause_after_anchor_file_sync(hook);
+    }
+
     // Explicit test-only pause after both stores have committed, before
     // the post-commit custody check and the caller-visible confirmation.
     #[cfg(test)]
