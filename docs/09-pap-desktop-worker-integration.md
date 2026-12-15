@@ -251,6 +251,23 @@ Sprite Linux / Rust stable 1.100.1 整合复验：真实 Guardian 重启四种�
 
 PR #82 独立测试修复：既有非阻塞授权检查使用 lease.try_lock，撤销持锁时允许返回 Busy，释放后已撤销 grant 返回 Denied；两者均须失败关闭。原并发撤销集成测试仅允许这两种错误，并保持真实 wait / ECHILD 后置观察，新增无保留 Owner 断言，撤销线程完成后仍强制 Denied。新增持实际 lease 锁的固定活直接子进程专项（确定性 Busy、实际回收、撤销完成后拒绝），以及无并发竞争的已撤销许可移交活子进程专项（确定性 Denied、实际回收、拒绝旧 grant）。绝不接受成功结果、其他错误或未确认回收。Sprite 三项撤销回归各 50 轮共 150/150，组合 cgroup 专项复验 25/25；只改变测试与验收记录，生产授权、收集器、清理预算、CI 配置及 Cargo.lock 不变。新提交必须完成全部 CI，随后回读新主线；不以原 PR CI 通过替代该异常修复。
 
+
+#### J1-A Guardian 与 GuardedRecovery 组合恢复（2026-12-15）
+
+[PR #82](https://github.com/bruceblink/ramag-platform/pull/82) 修复后 [CI 49457802883](https://github.com/bruceblink/ramag-platform/actions/runs/49457802883) 四项通过，Rebase 合并提交 `b391c44a916bd9af3d7b736fc4f6667ad176ef00`，合并后的实际文件树 `18d3590b0cdd54874b02ee056805d849948d632c` 与受测候选完全一致，远端分支已清理。[主线 CI 49462619518](https://github.com/bruceblink/ramag-platform/actions/runs/49462619518) 在本候选形成时仍执行。PR #82 已包含主线 Busy/Denied 竞争回归修复，不能把旧 main CI 的 Linux 失败视作通过；必须回读新 main CI。
+
+新增 `guardian_restart/guarded.rs` 五个显式委派 cgroup v2 专项。独立存活 custodian 保留原 cgroup 目录 fd、直接 worker pidfd、自身 pidfd、同一原静默 UnixStream 读端与唯一对端。两个相继 Guardian 均由 custodian 明确创建，使用同一私有 SOCK_SEQPACKET 通道中的两个精确两 fd 的 SCM_RIGHTS 消息移交原始描述符，所有收到 fd 均 CLOEXEC，静默对端从不转移、不重建，握手不污染 lifeline。首次 Guardian 通过 GuardedRecovery 确认 claim 与待回收观察后，由 custodian 实际 SIGKILL 并 wait；始终只使用测试自己创建的子进程与句柄。替代 Guardian 重放经过独立预期模型鉴别的共同历史，仍需 claim，不能由历史 pending 直接取得新观察或回收权限。
+
+1. **确认 pending 后重启：** 首次 Guardian 调用 GuardedRecovery::attach、claim、record_reap_pending，得到 epoch 2/revision 4；未 claim、重复 claim 及重复 pending 观察拒绝。替代者使用同一原始句柄 claim epoch 3，再确认新的 populated 观察 revision 6。
+2. **日志缺口精确修复后重启：** 保留原直接存储故障注入，只同步日志不确认 checkpoint，首次 Guardian 实际终止；拒绝不一致 attach 与旧目标，使用故障前独立计算的精确历史完成前向修复，再由替代 Guardian 实际通过 GuardedRecovery 取得新 epoch 和 pending。此场景不宣称首次故障由 GuardedRecovery 公共 API 产生。
+3. **替代者绑定前保管失效：** 关闭唯一静默对端，即使双存储完全一致，原 reader 与原 pidfd 仍在也不得 bind，准确保留首次 pending 历史。
+4. **替代者 claim 后保管失效：** claim 成功的控制握手后关闭唯一对端，下一次 record_reap_pending 返回 LifelineUnavailable，随后观察/追加 Unavailable；保留已确认的新 claim，不补写 pending。
+5. **旧代次 claim 拒绝：** 替代者持有正确原句柄却提交旧 epoch/revision，返回 StaleOwner；用正确代次重试和后续观察均 Unavailable，持久历史不变。
+
+所有场景在 Guardian 操作及失效后仍核验 worker 实际存活；只有原 custodian 独占实际 wait、双流 EOF 与空作用域。Guardian 对原 worker pidfd 的非消费 wait 始终 ECHILD；不隐式发信号或回收其他 owner。即使真实退出、空组与固定报告已确认，GuardedRecovery 不提供 ReclamationObserved 写入；重新打开精确持久历史仍要求 ReconcileOutstanding，未重新 claim 的完成事件拒绝写入。成功与失效路径均检查预期 epoch/revision/历史及状态，不签名未知恢复数据。将既有修复与固定工作进程启动/实耗 wait 辅助代码共用，原四种未加 GuardedRecovery 的专项保持验证。
+
+Sprite Linux Rust stable 1.100.1：普通库 250 passed / 0 failed / 32 ignored；进程边界集成 4/4；真实九种 Guardian 回归五轮 45/45（新增五种 25/25、已有四种 20/20），既有 GuardedRecovery 待回收专项五轮 5/5（15 个子场景），既有真实 custodian 退出专项 1/1（3 个子场景），无残留专项 cgroup；Rustfmt、严格全目标 Clippy、源码尺寸、日志、diff 检查通过，无 Cargo.lock 变更。仅固定测试与验收文档，不新增生产调用、回收、信号或授权接口。此证据依赖可信测试 bootstrap、亲缘关系、独立存活 custodian 与其保留原句柄、合成密钥及独立预期历史；不证明生产可信安装/IPC、持续保管、任意进程树回收、所有 owner 同时退出或冷启动历史可信恢复，不证明 GuardedRecovery 所有双存储故障点已在真实跨进程重启组合中覆盖。保持 J1-A / S4-B 开放，真实 Worker 与 J1-B / J3 / J4 不提前启用。
+
 #### J1-A 保管者故障与原始句柄丢失失败关闭候选（2026-12-14）
 
 [PR #66](https://github.com/bruceblink/ramag-platform/pull/66) 的 [CI 49186907865](https://github.com/bruceblink/ramag-platform/actions/runs/49186907865) 四门禁通过，Rebase 合并为 `7111ed8f9435f07e78278429882a8661b5f38552`，合并树一致。#65 后置 CI 49186863066 四门禁通过。新增 Linux-only [CustodyFence 与 GuardedRecovery](../crates/ramag-infra-system/src/summary/scope_recovery/kernel/custody.rs)，为受信任 bootstrap 提供窄恢复准入候选，不注册 capability，不装配生产执行器。
