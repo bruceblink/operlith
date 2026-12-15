@@ -14,6 +14,7 @@ use std::{
 
 pub mod invocation;
 pub mod scope_recovery;
+pub mod worker_image;
 
 const MAX_CPU_LINE: usize = 512;
 const MAX_MEMORY_LINE: usize = 256;
