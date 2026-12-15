@@ -303,6 +303,75 @@ fn concurrent_inflight_grant_revocation_is_fail_closed() -> Result<(), Invocatio
 }
 
 #[test]
+fn held_lease_rejects_and_reaps_fixed_direct_child() -> Result<(), Box<dyn std::error::Error>> {
+    use rustix::{
+        io::Errno,
+        process::{Pid, PidfdFlags, WaitId, WaitIdOptions, pidfd_open, waitid},
+    };
+    use std::{
+        os::fd::AsFd,
+        process::{Command, Stdio},
+    };
+
+    let (session, grant) = granted().map_err(|error| format!("grant: {error:?}"))?;
+    let cancel = Cancellation::default();
+    let permit = session
+        .admit_isolated_fixture(&grant, VALID, &cancel)
+        .map_err(|error| format!("admission: {error:?}"))?;
+    assert_eq!(permit.checkpoint(), Ok(()));
+    // Hold the actual policy mutex deterministically. The fixed child is
+    // already owned by this test and never receives executable input.
+    let lease = session.lease.lock().map_err(|_| "poisoned lease")?;
+    let child = Command::new("/usr/bin/python3")
+        .args(["-I", "-S", "-c", "import time; time.sleep(15)"])
+        .env_clear()
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let fd = i32::try_from(child.id())
+        .ok()
+        .and_then(Pid::from_raw)
+        .ok_or_else(|| io::Error::other("invalid fixture pid"))
+        .and_then(|pid| pidfd_open(pid, PidfdFlags::empty()).map_err(io::Error::from));
+    let was_live = fd.as_ref().is_ok_and(|fd| {
+        matches!(
+            waitid(
+                WaitId::PidFd(fd.as_fd()),
+                WaitIdOptions::EXITED | WaitIdOptions::NOHANG | WaitIdOptions::NOWAIT
+            ),
+            Ok(None)
+        )
+    });
+    let checkpoint = permit.checkpoint();
+    let result = permit.run_child(child);
+    drop(lease);
+    // The observer never consumes the exit; the internal owner must
+    // actually reap even when its policy check cannot acquire the lock.
+    let fd = fd?;
+    assert!(matches!(
+        waitid(
+            WaitId::PidFd(fd.as_fd()),
+            WaitIdOptions::EXITED | WaitIdOptions::NOHANG | WaitIdOptions::NOWAIT
+        ),
+        Err(Errno::CHILD)
+    ));
+    assert!(was_live);
+    assert_eq!(checkpoint, Err(InvocationError::Busy));
+    assert_eq!(result, Err(InvocationError::Busy));
+    assert_eq!(
+        session.poll_retained_child_reap(),
+        Ok(RetainedChildReap::NoRetainedOwner)
+    );
+    assert_eq!(session.revoke(), Ok(()));
+    assert!(matches!(
+        session.admit_isolated_fixture(&grant, VALID, &cancel),
+        Err(InvocationError::Denied)
+    ));
+    Ok(())
+}
+
+#[test]
 fn isolated_permit_shares_slot_rechecks_and_validates_before_publication()
 -> Result<(), InvocationError> {
     let (session, grant) = granted()?;

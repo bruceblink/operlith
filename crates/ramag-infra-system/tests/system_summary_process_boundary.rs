@@ -1,8 +1,9 @@
 #![cfg(target_os = "linux")]
 // Fixed test-only child programs; the internal owner must actually consume
-// the child exit. The test uses only a post-return, non-consuming observer.
+// the child exit. The test uses non-consuming observers before and after return.
 use ramag_infra_system::summary::invocation::{
     Cancellation, InvocationError, LocalGrant, LocalSummarySession, MAX_RESULT_BYTES,
+    RetainedChildReap,
 };
 use rustix::io::Errno;
 use rustix::process::{Pid, PidfdFlags, WaitId, WaitIdOptions, pidfd_open, waitid};
@@ -170,8 +171,58 @@ fn authorized_isolated_child_rechecks_revocation_and_confirms_reap() -> TestResu
         });
         permit.run_child(child)
     });
-    assert_eq!(result, Err(InvocationError::Denied));
     verify_reap(fd?);
+    // The nonblocking policy check may observe the revocation's lease
+    // lock while it is held, or the absent grant after it is released.
+    // Both outcomes must reject the result and actually reap the child.
+    assert!(
+        matches!(result, Err(InvocationError::Busy | InvocationError::Denied)),
+        "unexpected concurrent revocation result: {result:?}"
+    );
+    assert_eq!(
+        session.poll_retained_child_reap(),
+        Ok(RetainedChildReap::NoRetainedOwner)
+    );
+    // The scoped revoker has joined successfully: no lease contention
+    // remains and the revoked grant must now be denied, not merely busy.
+    assert!(matches!(
+        session.admit_isolated_fixture(&grant, REQUEST, &cancel),
+        Err(InvocationError::Denied)
+    ));
+    Ok(())
+}
+
+#[test]
+fn completed_revocation_rejects_and_reaps_live_admitted_child() -> TestResult {
+    let (session, grant) = new_session()?;
+    let cancel = Cancellation::default();
+    let permit = session
+        .admit_isolated_fixture(&grant, REQUEST, &cancel)
+        .map_err(|e| format!("admission: {e:?}"))?;
+    let child = spawn(Fixture::Stall)?;
+    let fd = observer(&child);
+    let was_live = fd.as_ref().is_ok_and(|fd| {
+        matches!(
+            waitid(
+                WaitId::PidFd(fd.as_fd()),
+                WaitIdOptions::EXITED | WaitIdOptions::NOHANG | WaitIdOptions::NOWAIT
+            ),
+            Ok(None)
+        )
+    });
+    // No competing revoker or timing-based handoff in this case.
+    let revoked = session.revoke();
+    let checkpoint = permit.checkpoint();
+    let result = permit.run_child(child);
+    verify_reap(fd?);
+    assert!(was_live);
+    assert_eq!(revoked, Ok(()));
+    assert_eq!(checkpoint, Err(InvocationError::Denied));
+    assert_eq!(result, Err(InvocationError::Denied));
+    assert_eq!(
+        session.poll_retained_child_reap(),
+        Ok(RetainedChildReap::NoRetainedOwner)
+    );
     assert!(matches!(
         session.admit_isolated_fixture(&grant, REQUEST, &cancel),
         Err(InvocationError::Denied)
