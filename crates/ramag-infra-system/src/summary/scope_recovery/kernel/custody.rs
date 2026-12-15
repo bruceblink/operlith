@@ -307,6 +307,19 @@ impl<'a> GuardedRecovery<'a> {
         self.pair.test_pause_at_journal_pending(phase, hook);
     }
 
+    // Pause after actual journal or checkpoint rename, before directory fsync.
+    #[cfg(test)]
+    pub(super) fn test_pause_after_rename(
+        &mut self,
+        anchor: bool,
+        hook: impl FnOnce() -> Result<(), crate::summary::scope_recovery::store::StoreError>
+        + Send
+        + Sync
+        + 'static,
+    ) {
+        self.pair.test_pause_after_rename(anchor, hook);
+    }
+
     // Pause an actual guarded event at the authenticated pending
     // checkpoint file fsync, prior to rename. Test builds only.
     #[cfg(test)]

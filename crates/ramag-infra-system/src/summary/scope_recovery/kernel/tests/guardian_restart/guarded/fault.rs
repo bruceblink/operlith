@@ -15,6 +15,9 @@ pub(super) fn journal_pending_marker(phase: PendingJournalPhase) -> &'static [u8
     }
 }
 
+pub(super) const JOURNAL_RENAMED: &[u8] = b"journal-renamed-before-directory-sync";
+pub(super) const ANCHOR_RENAMED: &[u8] = b"checkpoint-renamed-before-directory-sync";
+
 pub(super) const RESUME: &[u8] = b"resume-postcommit-check";
 
 #[derive(Clone, Copy)]
@@ -260,6 +263,8 @@ enum StorageCut {
     JournalGap,
     AnchorPending,
     JournalPending(PendingJournalPhase),
+    JournalRenamed,
+    AnchorRenamed,
 }
 
 pub(super) fn guardian_child(root: &Path, phase: &str) -> TestResult {
@@ -274,6 +279,10 @@ pub(super) fn guardian_child(root: &Path, phase: &str) -> TestResult {
         "guarded_fault_pending_gap" => (Point::Pending, S::JournalGap),
         "guarded_fault_claim_anchor_pending" => (Point::Claim, S::AnchorPending),
         "guarded_fault_pending_anchor_pending" => (Point::Pending, S::AnchorPending),
+        "guarded_fault_claim_journal_renamed" => (Point::Claim, S::JournalRenamed),
+        "guarded_fault_pending_journal_renamed" => (Point::Pending, S::JournalRenamed),
+        "guarded_fault_claim_anchor_renamed" => (Point::Claim, S::AnchorRenamed),
+        "guarded_fault_pending_anchor_renamed" => (Point::Pending, S::AnchorRenamed),
         "guarded_fault_claim_journal_created" => (Point::Claim, S::JournalPending(P::Created)),
         "guarded_fault_pending_journal_created" => (Point::Pending, S::JournalPending(P::Created)),
         "guarded_fault_claim_journal_written" => (Point::Claim, S::JournalPending(P::Written)),
@@ -324,6 +333,8 @@ pub(super) fn guardian_child(root: &Path, phase: &str) -> TestResult {
             S::JournalGap => GAP_DURABLE,
             S::AnchorPending => ANCHOR_PENDING_DURABLE,
             S::JournalPending(stage) => journal_pending_marker(stage),
+            S::JournalRenamed => JOURNAL_RENAMED,
+            S::AnchorRenamed => ANCHOR_RENAMED,
             S::Durable => unreachable!(),
         };
         let pause = move || {
@@ -338,6 +349,8 @@ pub(super) fn guardian_child(root: &Path, phase: &str) -> TestResult {
             S::JournalGap => guarded.test_pause_after_journal_sync(pause),
             S::AnchorPending => guarded.test_pause_after_anchor_file_sync(pause),
             S::JournalPending(stage) => guarded.test_pause_at_journal_pending(stage, pause),
+            S::JournalRenamed => guarded.test_pause_after_rename(false, pause),
+            S::AnchorRenamed => guarded.test_pause_after_rename(true, pause),
             S::Durable => unreachable!(),
         }
         let result = match point {

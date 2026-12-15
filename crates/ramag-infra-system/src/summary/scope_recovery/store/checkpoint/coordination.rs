@@ -153,6 +153,23 @@ impl<'a> CoordinatedJournal<'a> {
         ));
     }
 
+    // Actual rename has completed but directory fsync has not started.
+    // A visible replacement is not an acknowledgement of durability.
+    #[cfg(test)]
+    pub(in crate::summary::scope_recovery) fn test_pause_after_rename(
+        &mut self,
+        anchor: bool,
+        hook: impl FnOnce() -> Result<(), StoreError> + Send + Sync + 'static,
+    ) {
+        assert!(self.commit_pause.is_none());
+        let point = if anchor {
+            CommitPausePoint::Anchor(PersistPhase::Renamed)
+        } else {
+            CommitPausePoint::Journal(PersistPhase::Renamed)
+        };
+        self.commit_pause = Some((point, Box::new(hook)));
+    }
+
     // A real append may be interrupted before rename. The old journal
     // and checkpoint must remain authoritative; no approval is inferred
     // from the uncommitted pending bytes. Test-only one-shot hook.

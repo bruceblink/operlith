@@ -206,8 +206,8 @@ fn repair_gap(
     confirmed_before_gap: &VerifiedCheckpoint,
     first_expected: &VerifiedCheckpoint,
 ) -> TestResult {
-    // The first Guardian durably appended the expected event without
-    // advancing its checkpoint. A fresh writer cannot attach to the gap.
+    // The journal replacement is visible without advancing its checkpoint.
+    // A fresh writer cannot attach to the gap; repair also syncs the journal.
     let anchor = ok(CheckpointStore::reopen(
         &stores.anchor(),
         &stores.journal(),
@@ -231,7 +231,7 @@ fn repair_gap(
     );
     // Do not sign local bytes. The custodian computed and authorized
     // the exact next event independently before the child ran, and
-    // observed the journal-only synchronization handshake and death.
+    // observed the journal-only storage boundary and death.
     // An old approved target cannot bless the new on-disk history.
     assert_eq!(
         CheckpointRepair::open(
