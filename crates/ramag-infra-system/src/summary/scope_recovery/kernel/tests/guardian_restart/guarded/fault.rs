@@ -5,7 +5,7 @@
 use super::*;
 
 pub(super) const DURABLE: &[u8] = b"stores-durable-before-confirmation";
-const RESUME: &[u8] = b"resume-postcommit-check";
+pub(super) const RESUME: &[u8] = b"resume-postcommit-check";
 
 #[derive(Clone, Copy)]
 enum Point {
@@ -247,8 +247,8 @@ fn run(point: Point, cut: Cut) -> TestResult {
 
 pub(super) fn guardian_child(root: &Path, phase: &str) -> TestResult {
     let (point, journal_gap) = match phase {
-        "guarded_fault_claim" => (Point::Claim, false),
-        "guarded_fault_pending" => (Point::Pending, false),
+        "guarded_fault_claim" | "guarded_fault_claim_custodian_exit" => (Point::Claim, false),
+        "guarded_fault_pending" | "guarded_fault_pending_custodian_exit" => (Point::Pending, false),
         "guarded_fault_claim_gap" => (Point::Claim, true),
         "guarded_fault_pending_gap" => (Point::Pending, true),
         _ => return Err("unknown guarded fault fixture phase".into()),
@@ -319,14 +319,15 @@ pub(super) fn guardian_child(root: &Path, phase: &str) -> TestResult {
         Point::Pending => guarded.test_pending_after_commit(pause),
     };
     handshake?;
-    // The parent only resumes after closing the unique original peer.
-    // Returning success instead of this error would violate the contract.
-    assert_eq!(
-        result,
-        Err(RecoveryFenceError::Custody(
-            CustodyError::LifelineUnavailable
-        ))
-    );
+    // The runner resumes only after closing the unique original peer
+    // or after actually killing and waiting for the original custodian.
+    // Neither durable record permits a successful confirmation.
+    let expected_loss = if phase.ends_with("_custodian_exit") {
+        CustodyError::CustodianExited
+    } else {
+        CustodyError::LifelineUnavailable
+    };
+    assert_eq!(result, Err(RecoveryFenceError::Custody(expected_loss)));
     assert_eq!(guarded.observe(), Err(RecoveryFenceError::Unavailable));
     assert_eq!(
         guarded.claim(identity, nz(2), nz(3)),

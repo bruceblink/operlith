@@ -295,6 +295,19 @@ Sprite Linux Rust stable 1.100.1：常规库 250 passed / 0 failed / 45 ignored�
 
 边界：确定性顺序为 Guardian 先退出、custodian 后退出，不证明反向顺序或真正同时失效；保留 runner 的观测能力和测试专用清理通道，不宣称完整生产冷启动、全部系统进程失效、真实掉电、任意进程树回收或生产 IPC/授权。J1-A / S4-B 仍开放，禁止提前进入 J1-B / J3 / J4。
 
+#### J1-A custodian 先退出与 Guardian 后续故障（2026-12-15）
+
+基于 [PR #85](https://github.com/bruceblink/ramag-platform/pull/85) 精确本地候选树 `ca8469c2edf86afb5893d0ef7bfe18eb0d25b72a` 完成独立预检；四项 CI 已全部通过，Rebase 合并为 `1847bf616118f42397d90f29e44f2bd49337e009`，文件树一致，远端分支已删除。此候选已对齐主线，测试代码及 Cargo.lock 与预检树一致，仍需独立 PR 远端验收。
+
+- 新增 `guardian_restart/guarded/owner_loss/reverse.rs`。独立 subreaper runner 分别直接创建原 custodian 与原 Guardian，保留自身的控制通道，但不接收原 worker pidfd、原 custodian pidfd 或原 lifeline。runner 只向 custodian 发送 Guardian 的私有控制端点。custodian 使用原有两条严格有界 SCM_RIGHTS 包直接向 Guardian 移交原四个描述符，随后关闭临时控制端点副本；唯一静默对端仍仅由 custodian 保留。
+- RecoveryClaimed 与 ReapPending 分别在实际双存储 durable、journal-only fsync 两种中间边界暂停。runner 确认真实标记后 SIGKILL 并 wait 原 custodian，确认 worker 仍 populated；原 Guardian 控制通道仍独立存活且无成功响应，再实际 SIGKILL 并 wait Guardian。四个场景。
+- 两种双存储 durable 确认前场景另执行实际 custodian 死亡后的最终保管复核；Guardian 必须返回 CustodianExited（区别于仅静默对端关闭的 LifelineUnavailable），后续 observe、claim、record_reap_pending 均为 Unavailable，不返回成功确认，随后 runner 终止并 wait Guardian。两个场景。
+- 复用原双失效后的独立历史计算、日志缺口 attach/旧修复目标拒绝及精确前向修复，fresh replacement 只持有原 scope 观测 fd。实际 worker 仍 populated 和随后测试清理后的 empty 均拒绝缺失保管，历史精确不变，保持 ReconcileOutstanding，不能凭空组生成 ReclamationObserved。subreaper 实际收养 wait 仅用于孤立固定测试 worker，不构成生产保管或回收证据。
+
+Sprite Linux Rust stable 1.100.1：常规系统库 250 passed / 0 failed / 48 ignored、进程集成 4/4；新增三专项各含两子场景五轮 15/15 即 30/30 子场景，原双失效两专项五轮 10/10 即 20/20 子场景，原十七种 Guardian 回归五轮 85/85，既有实际 custodian 退出 1/1（3 子场景）；另首轮新增 6/6、原双失效 4/4。非 root 隔离 cgroup v2 无残留；严格全目标 Clippy、Rustfmt、源码尺寸、日志、diff 通过，Cargo.lock 不变。
+
+此处覆盖两种确定性进程死亡顺序及部分确认前交错，不证明同一瞬间死亡、全部存储中间故障点、生产 IPC 身份与授权、真实设备掉电、整机重启及冷启动、完整进程树回收或原 worker 双流 EOF。仅测试与文档，J1-A / S4-B 保持开放，不提前进入 J1-B / J3 / J4。
+
 #### J1-A 保管者故障与原始句柄丢失失败关闭候选（2026-12-14）
 
 [PR #66](https://github.com/bruceblink/ramag-platform/pull/66) 的 [CI 49186907865](https://github.com/bruceblink/ramag-platform/actions/runs/49186907865) 四门禁通过，Rebase 合并为 `7111ed8f9435f07e78278429882a8661b5f38552`，合并树一致。#65 后置 CI 49186863066 四门禁通过。新增 Linux-only [CustodyFence 与 GuardedRecovery](../crates/ramag-infra-system/src/summary/scope_recovery/kernel/custody.rs)，为受信任 bootstrap 提供窄恢复准入候选，不注册 capability，不装配生产执行器。

@@ -82,6 +82,15 @@ impl Guardian {
         scope: &OwnedFd,
         worker: &OwnedFd,
     ) -> TestResult<Self> {
+        let guardian = Self::spawn_deferred(stores, phase)?;
+        channel::send(&guardian.socket, HANDOFF, &[scope.as_fd(), worker.as_fd()])?;
+        Ok(guardian)
+    }
+
+    // The independent custodian may send the original handles directly
+    // via a duplicate of this private control endpoint. The runner
+    // never needs to receive the worker or custody descriptors.
+    fn spawn_deferred(stores: &PrivateStores, phase: &str) -> TestResult<Self> {
         let (parent, child_socket) = ok(socketpair(
             AddressFamily::UNIX,
             SocketType::SEQPACKET,
@@ -103,13 +112,11 @@ impl Guardian {
             .stdout(Stdio::null())
             .stderr(Stdio::inherit())
             .spawn()?;
-        let guardian = Self {
+        Ok(Self {
             child,
             socket: parent,
             reaped: false,
-        };
-        channel::send(&guardian.socket, HANDOFF, &[scope.as_fd(), worker.as_fd()])?;
-        Ok(guardian)
+        })
     }
 
     fn wait(&mut self) -> TestResult<ExitStatus> {
