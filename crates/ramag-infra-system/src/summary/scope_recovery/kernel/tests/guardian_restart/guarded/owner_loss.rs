@@ -5,6 +5,8 @@ use super::*;
 use rustix::process::{Pid, set_child_subreaper};
 use std::mem::ManuallyDrop;
 
+mod reverse;
+
 const RUNNER: &str =
     "summary::scope_recovery::kernel::tests::guardian_restart::guarded::owner_loss::loss_runner";
 const CUSTODIAN_TEST: &str = "summary::scope_recovery::kernel::tests::guardian_restart::guarded::owner_loss::custodian_child";
@@ -125,20 +127,45 @@ impl Drop for AdoptedCleanup {
 #[test]
 #[ignore = "requires non-root isolated cgroup v2, pidfd and SCM_RIGHTS"]
 fn actual_guardian_custodian_loss_at_durable_claim_and_pending() -> TestResult {
-    run_cases(false)
+    run_cases(false, Order::GuardianFirst)
 }
 
 #[test]
 #[ignore = "requires non-root isolated cgroup v2, pidfd and SCM_RIGHTS"]
 fn actual_guardian_custodian_loss_at_claim_and_pending_journal_gap() -> TestResult {
-    run_cases(true)
+    run_cases(true, Order::GuardianFirst)
 }
 
-fn run_cases(gap: bool) -> TestResult {
+#[derive(Clone, Copy)]
+enum Order {
+    GuardianFirst,
+    CustodianFirstCrash,
+    CustodianFirstObserve,
+}
+impl Order {
+    fn name(self) -> &'static str {
+        match self {
+            Self::GuardianFirst => "guardian-first",
+            Self::CustodianFirstCrash => "custodian-first-crash",
+            Self::CustodianFirstObserve => "custodian-first-observe",
+        }
+    }
+    fn parse(name: &str) -> TestResult<Self> {
+        match name {
+            "guardian-first" => Ok(Self::GuardianFirst),
+            "custodian-first-crash" => Ok(Self::CustodianFirstCrash),
+            "custodian-first-observe" => Ok(Self::CustodianFirstObserve),
+            _ => Err("unknown owner-loss order".into()),
+        }
+    }
+}
+
+fn run_cases(gap: bool, order: Order) -> TestResult {
     for pending in [false, true] {
         let mut runner = ChildGuard(
             helper(RUNNER)?
                 .env("RAMAG_OWNER_LOSS_PHASE", Cut { pending, gap }.phase())
+                .env("RAMAG_OWNER_LOSS_ORDER", order.name())
                 .stdin(Stdio::null())
                 .spawn()?,
         );
@@ -160,6 +187,7 @@ fn run_cases(gap: bool) -> TestResult {
 #[ignore = "dedicated isolated subreaper runner only"]
 fn loss_runner() -> TestResult {
     let cut = Cut::parse(&std::env::var("RAMAG_OWNER_LOSS_PHASE")?)?;
+    let order = Order::parse(&std::env::var("RAMAG_OWNER_LOSS_ORDER")?)?;
     ok(set_child_subreaper(Pid::from_raw(1)))?;
     let fixture = Fixture::new()?;
     let stores = PrivateStores::new()?;
@@ -200,16 +228,12 @@ fn loss_runner() -> TestResult {
     };
     let durable = pending.as_ref().unwrap_or(&claim);
 
-    let (mut custodian, control) =
-        spawn_helper(CUSTODIAN_TEST, &stores, cut.phase(), &fixture.path)?;
-    // Child custodian observed the real durable marker, killed its
-    // Guardian and consumed wait. No worker or lifeline fd is transferred.
-    channel::receive(&control, KILLED, 0)?;
-    assert_eq!(ok(observer.observe())?.occupancy, Occupancy::Populated);
-    custodian.0.kill()?;
-    assert_eq!(wait_child(&mut custodian.0)?.signal(), Some(libc::SIGKILL));
-    drop(custodian);
-    assert_eq!(ok(observer.observe())?.occupancy, Occupancy::Populated);
+    match order {
+        Order::GuardianFirst => guardian_first_loss(&stores, cut, &fixture.path, &observer)?,
+        Order::CustodianFirstCrash | Order::CustodianFirstObserve => {
+            reverse::custodian_first_loss(&stores, cut, order, &fixture.path, &observer)?
+        }
+    }
 
     if cut.gap {
         repair_gap(
@@ -235,6 +259,25 @@ fn loss_runner() -> TestResult {
     assert!(observer.observe().is_err());
     Ok(())
 }
+fn guardian_first_loss(
+    stores: &PrivateStores,
+    cut: Cut,
+    path: &Path,
+    observer: &ObservedScope,
+) -> TestResult {
+    let (mut custodian, control) = spawn_helper(CUSTODIAN_TEST, stores, cut.phase(), path)?;
+    // Child custodian observed the real durable marker, killed its
+    // Guardian and consumed wait. No worker or lifeline fd is transferred.
+    channel::receive(&control, KILLED, 0)?;
+    assert_eq!(ok(observer.observe())?.occupancy, Occupancy::Populated);
+    custodian.0.kill()?;
+    assert_eq!(wait_child(&mut custodian.0)?.signal(), Some(libc::SIGKILL));
+    drop(custodian);
+    assert_eq!(ok(observer.observe())?.occupancy, Occupancy::Populated);
+
+    Ok(())
+}
+
 fn check_replacement(
     stores: &PrivateStores,
     path: &Path,
@@ -254,7 +297,9 @@ fn custodian_child() -> TestResult {
     let root = PathBuf::from(std::env::var("RAMAG_OWNER_LOSS_ROOT")?);
     let stores = ManuallyDrop::new(PrivateStores(root));
     let path = PathBuf::from(std::env::var("RAMAG_OWNER_LOSS_GROUP")?);
-    let cut = Cut::parse(&std::env::var("RAMAG_OWNER_LOSS_PHASE")?)?;
+    let phase = std::env::var("RAMAG_OWNER_LOSS_PHASE")?;
+    let forwarded = phase.strip_prefix("handoff_");
+    let cut = Cut::parse(forwarded.unwrap_or(&phase))?;
     let identity: ScopeIdentity =
         serde_json::from_slice(&stdfs::read(stores.0.join("expected-identity"))?)?;
     let group = open_dir(&path)?;
@@ -278,6 +323,9 @@ fn custodian_child() -> TestResult {
     assert_live(&scope, &worker_fd)?;
     let custodian_fd = ok(pidfd_open(getpid(), PidfdFlags::empty()))?;
     let (reader, _peer) = UnixStream::pair()?;
+    if forwarded.is_some() {
+        return reverse::forward_original_handles(&group, &worker_fd, &custodian_fd, &reader);
+    }
     let mut first = spawn_guarded(
         &stores,
         cut.phase(),
