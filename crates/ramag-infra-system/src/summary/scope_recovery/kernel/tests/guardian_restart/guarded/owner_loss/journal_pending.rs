@@ -31,30 +31,6 @@ fn actual_concurrent_journal_pending_after_file_sync_owner_loss() -> TestResult 
     )
 }
 
-pub(super) fn replacement_phase(stage: Option<PendingJournalPhase>, occupancy: &str) -> String {
-    let label = match stage {
-        None => return occupancy.into(),
-        Some(PendingJournalPhase::Created) => "created",
-        Some(PendingJournalPhase::Written) => "written",
-        Some(PendingJournalPhase::FileSynced) => "file-synced",
-    };
-    format!("{label}:{occupancy}")
-}
-pub(super) fn parse_replacement_phase(
-    phase: &str,
-) -> TestResult<(Option<PendingJournalPhase>, &str)> {
-    let Some((stage, occupancy)) = phase.split_once(':') else {
-        return Ok((None, phase));
-    };
-    let stage = match stage {
-        "created" => PendingJournalPhase::Created,
-        "written" => PendingJournalPhase::Written,
-        "file-synced" => PendingJournalPhase::FileSynced,
-        _ => return Err("unknown pending journal stage".into()),
-    };
-    Ok((Some(stage), occupancy))
-}
-
 pub(super) fn assert_preserved(
     root: &Path,
     identity: ScopeIdentity,

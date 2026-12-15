@@ -320,6 +320,19 @@ impl<'a> GuardedRecovery<'a> {
         self.pair.test_pause_after_rename(anchor, hook);
     }
 
+    // Pause the actual checkpoint pending creation or write before file sync.
+    #[cfg(test)]
+    pub(super) fn test_pause_at_early_anchor(
+        &mut self,
+        phase: crate::summary::scope_recovery::store::checkpoint::coordination::EarlyAnchorPhase,
+        hook: impl FnOnce() -> Result<(), crate::summary::scope_recovery::store::StoreError>
+        + Send
+        + Sync
+        + 'static,
+    ) {
+        self.pair.test_pause_at_early_anchor(phase, hook);
+    }
+
     // Pause an actual guarded event at the authenticated pending
     // checkpoint file fsync, prior to rename. Test builds only.
     #[cfg(test)]

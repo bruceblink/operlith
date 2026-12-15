@@ -48,6 +48,13 @@ pub(in crate::summary::scope_recovery) enum PendingJournalPhase {
 }
 
 #[cfg(test)]
+#[derive(Clone, Copy)]
+pub(in crate::summary::scope_recovery) enum EarlyAnchorPhase {
+    Created,
+    Written,
+}
+
+#[cfg(test)]
 enum CommitPausePoint {
     Journal(PersistPhase),
     Anchor(PersistPhase),
@@ -186,6 +193,22 @@ impl<'a> CoordinatedJournal<'a> {
         };
         assert!(self.commit_pause.is_none());
         self.commit_pause = Some((CommitPausePoint::Journal(phase), Box::new(hook)));
+    }
+
+    // Interrupt the actual authenticated checkpoint pending create/write,
+    // after journal sync but before checkpoint file sync.
+    #[cfg(test)]
+    pub(in crate::summary::scope_recovery) fn test_pause_at_early_anchor(
+        &mut self,
+        phase: EarlyAnchorPhase,
+        hook: impl FnOnce() -> Result<(), StoreError> + Send + Sync + 'static,
+    ) {
+        assert!(self.commit_pause.is_none());
+        let phase = match phase {
+            EarlyAnchorPhase::Created => PersistPhase::Created,
+            EarlyAnchorPhase::Written => PersistPhase::Written,
+        };
+        self.commit_pause = Some((CommitPausePoint::Anchor(phase), Box::new(hook)));
     }
 
     // The pending authenticated checkpoint has been file-synced but
