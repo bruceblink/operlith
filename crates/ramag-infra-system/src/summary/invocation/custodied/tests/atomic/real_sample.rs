@@ -112,16 +112,7 @@ impl Drop for Installation {
     }
 }
 
-#[test]
-#[ignore = "requires non-root delegated cgroup v2, clone3, executable memfd seals and built probe"]
-fn atomic_sealed_summary_obeys_authorization_and_publication() -> TestResult {
-    let installation = Installation::new()?;
-    let dir = fs::open(
-        &installation.0,
-        OFlags::PATH | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-        Mode::empty(),
-    )?;
-    let source = installation.0.join("ramag-system-summary-worker");
+fn read_probe_bytes() -> TestResult<Vec<u8>> {
     let probe = fs::open(
         probe_path()?,
         OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC | OFlags::NONBLOCK,
@@ -138,6 +129,20 @@ fn atomic_sealed_summary_obeys_authorization_and_publication() -> TestResult {
     if bytes.is_empty() || bytes.len() as u64 > MAX_WORKER_IMAGE_BYTES {
         return Err("fixed sample probe exceeds worker image bounds".into());
     }
+    Ok(bytes)
+}
+
+#[test]
+#[ignore = "requires non-root delegated cgroup v2, clone3, executable memfd seals and built probe"]
+fn atomic_sealed_summary_obeys_authorization_and_publication() -> TestResult {
+    let installation = Installation::new()?;
+    let dir = fs::open(
+        &installation.0,
+        OFlags::PATH | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        Mode::empty(),
+    )?;
+    let source = installation.0.join("ramag-system-summary-worker");
+    let bytes = read_probe_bytes()?;
     let digest: [u8; 32] = Sha256::digest(&bytes).into();
     stdfs::write(&source, &bytes)?;
     stdfs::set_permissions(&source, stdfs::Permissions::from_mode(0o700))?;
@@ -175,26 +180,14 @@ fn run_sample_cases(executable: BorrowedFd<'_>) -> TestResult {
             ok(session.admit_custodied_fixture(&grant, REQUEST, &cancellation, &mut fence))?;
         ok(permit.checkpoint())?;
         let fixture = AtomicFixture::spawn_with(&group, permit.fence, false, Some(executable))?;
-        let (result, observer) = finish(permit, fixture, case, &mut peer)?;
+        let (result, observer) = finish(permit, fixture, case, &mut peer)
+            .map_err(|error| format!("sample case {case:?}: {error}"))?;
         verify_reaped(&observer);
         if let Some(error) = case.collection_rejection() {
             assert_eq!(result, Err(error));
         } else {
             let bytes = ok(result)?;
-            assert!(bytes.len() <= crate::summary::invocation::MAX_RESULT_BYTES);
-            let actual: serde_json::Value = serde_json::from_slice(&bytes)?;
-            assert!(actual["captured_unix_ms"].as_u64().is_some_and(|v| v > 1));
-            assert_eq!(actual["cpu_percent"]["availability"], "Available");
-            assert!(
-                actual["cpu_percent"]["value"]
-                    .as_f64()
-                    .is_some_and(|v| (0.0..=100.0).contains(&v))
-            );
-            assert_eq!(actual["memory_bytes"]["availability"], "Available");
-            let mem = &actual["memory_bytes"]["value"];
-            let total = mem["total"].as_u64().ok_or("missing memory total")?;
-            let used = mem["used"].as_u64().ok_or("missing memory used")?;
-            assert!(total > 0 && used <= total);
+            assert_summary(&bytes)?;
         }
         assert_eq!(
             ok(session.poll_retained_child_reap())?,
@@ -203,5 +196,141 @@ fn run_sample_cases(executable: BorrowedFd<'_>) -> TestResult {
         assert_eq!(ok(fence.observe())?.occupancy, Occupancy::EmptyObserved);
         stdfs::remove_dir(&group.0)?;
     }
+    Ok(())
+}
+
+fn assert_summary(bytes: &[u8]) -> TestResult {
+    assert!(bytes.len() <= crate::summary::invocation::MAX_RESULT_BYTES);
+    let actual: serde_json::Value = serde_json::from_slice(bytes)?;
+    assert!(actual["captured_unix_ms"].as_u64().is_some_and(|v| v > 1));
+    assert_eq!(actual["cpu_percent"]["availability"], "Available");
+    assert!(
+        actual["cpu_percent"]["value"]
+            .as_f64()
+            .is_some_and(|v| (0.0..=100.0).contains(&v))
+    );
+    assert_eq!(actual["memory_bytes"]["availability"], "Available");
+    let mem = &actual["memory_bytes"]["value"];
+    let total = mem["total"].as_u64().ok_or("missing memory total")?;
+    let used = mem["used"].as_u64().ok_or("missing memory used")?;
+    assert!(total > 0 && used <= total);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires non-root delegated cgroup v2, clone3, executable memfd seals and built probe"]
+fn atomic_sealed_exec_failure_reaps_and_allows_fresh_authorization() -> TestResult {
+    let installation = Installation::new()?;
+    let dir = fs::open(
+        &installation.0,
+        OFlags::PATH | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        Mode::empty(),
+    )?;
+    let source = installation.0.join("ramag-system-summary-worker");
+    // A correct digest and complete seals do not guarantee ELF validity.
+    // Nothing request-selected is ever executed by this fixed fixture.
+    let invalid = b"ramag fixture: not an executable image";
+    let invalid_digest: [u8; 32] = Sha256::digest(invalid).into();
+    stdfs::write(&source, invalid)?;
+    stdfs::set_permissions(&source, stdfs::Permissions::from_mode(0o700))?;
+    let uid = rustix::process::geteuid().as_raw();
+    let bad_image = ok(prepare_worker_image(dir.as_fd(), uid, invalid_digest))?;
+    assert_eq!(bad_image.digest(), invalid_digest);
+
+    // Supply a valid executable at the installation name after sealing.
+    // A pathname fallback would execute it instead of failing with 88.
+    stdfs::remove_file(&source)?;
+    let bytes = read_probe_bytes()?;
+    let valid_digest: [u8; 32] = Sha256::digest(&bytes).into();
+    stdfs::write(&source, &bytes)?;
+    stdfs::set_permissions(&source, stdfs::Permissions::from_mode(0o700))?;
+    assert_eq!(
+        prepare_worker_image(dir.as_fd(), uid, invalid_digest).err(),
+        Some(WorkerImageError::DigestMismatch)
+    );
+    let good_image = ok(prepare_worker_image(dir.as_fd(), uid, valid_digest))?;
+    assert_eq!(good_image.digest(), valid_digest);
+
+    let group = Group::new()?;
+    let (mut fence, _peer) = group.fence()?;
+    let mut session = LocalSummarySession::new(NonZeroU64::MIN);
+    let grant = ok(session.issue_local_grant(Duration::from_secs(10)))?;
+    let cancellation = Cancellation::default();
+    let mut admitted =
+        ok(session.admit_custodied_fixture(&grant, REQUEST, &cancellation, &mut fence))?;
+    ok(admitted.checkpoint())?;
+    let mut fixture =
+        AtomicFixture::spawn_with(&group, admitted.fence, false, Some(bad_image.descriptor()))?;
+    let CustodiedFixturePermit {
+        mut permit,
+        fence: bound,
+    } = admitted;
+    let (owner, observer) = fixture.adopt()?;
+    ok(permit.bind_live_child(&owner, bound))?;
+    let gate = fixture.gate.take().ok_or("gate already consumed")?;
+    ok(permit.release_fixture_gate(&owner, bound, gate))?;
+
+    // Observe the exact execveat failure without consuming the wait.
+    // The production collector, not the observer, must reap the child.
+    let deadline = Instant::now() + Duration::from_secs(2);
+    loop {
+        if let Some(status) = waitid(
+            WaitId::PidFd(observer.as_fd()),
+            WaitIdOptions::EXITED | WaitIdOptions::NOHANG | WaitIdOptions::NOWAIT,
+        )? {
+            assert_eq!(status.exit_status(), Some(88));
+            break;
+        }
+        if Instant::now() >= deadline {
+            return Err("sealed invalid image child did not exit".into());
+        }
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    let mut markers = Vec::new();
+    Read::by_ref(&mut fixture.ready)
+        .take(2)
+        .read_to_end(&mut markers)?;
+    assert_eq!(markers.as_slice(), b"S");
+    let result = permit.run_owned_child_with(owner, Some(bound), None);
+    verify_reaped(&observer);
+    assert_eq!(result, Err(InvocationError::WorkerFailed));
+    assert_eq!(
+        ok(session.poll_retained_child_reap())?,
+        RetainedChildReap::NoRetainedOwner
+    );
+    assert_eq!(ok(fence.observe())?.occupancy, Occupancy::EmptyObserved);
+
+    // A failed execution with confirmed cleanup is not a custody loss.
+    // A new grant and fresh scope may execute the independently sealed
+    // valid probe; the failed descriptor is never silently retried.
+    let fresh = ok(session.issue_local_grant(Duration::from_secs(10)))?;
+    let fresh_cancel = Cancellation::default();
+    let next_group = Group::new()?;
+    let (mut next_fence, next_peer) = next_group.fence()?;
+    let mut next_peer = Some(next_peer);
+    assert_ne!(fence.identity(), next_fence.identity());
+    let mut next =
+        ok(session.admit_custodied_fixture(&fresh, REQUEST, &fresh_cancel, &mut next_fence))?;
+    ok(next.checkpoint())?;
+    let fixture = AtomicFixture::spawn_with(
+        &next_group,
+        next.fence,
+        false,
+        Some(good_image.descriptor()),
+    )?;
+    let (result, observer) = finish(next, fixture, StartCase::Success, &mut next_peer)?;
+    verify_reaped(&observer);
+    assert_summary(&ok(result)?)?;
+    assert_eq!(
+        ok(session.poll_retained_child_reap())?,
+        RetainedChildReap::NoRetainedOwner
+    );
+    assert_eq!(
+        ok(next_fence.observe())?.occupancy,
+        Occupancy::EmptyObserved
+    );
+    assert_eq!(ok(fence.observe())?.occupancy, Occupancy::EmptyObserved);
+    stdfs::remove_dir(&next_group.0)?;
+    stdfs::remove_dir(&group.0)?;
     Ok(())
 }
