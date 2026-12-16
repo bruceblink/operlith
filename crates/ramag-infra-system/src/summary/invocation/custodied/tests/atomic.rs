@@ -200,7 +200,7 @@ impl AtomicFixture {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 enum StartCase {
     Success,
     Cancel,
