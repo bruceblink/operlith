@@ -3,8 +3,14 @@ use super::*;
 
 #[derive(Clone, Copy)]
 pub(super) enum Payload {
-    Fixed { hold_after_start: bool },
-    Sample { executable: RawFd, stderr: RawFd },
+    Fixed {
+        hold_after_start: bool,
+    },
+    Sample {
+        executable: RawFd,
+        stderr: RawFd,
+        audit_fds: bool,
+    },
 }
 
 pub(super) fn close_ranges(keep: &mut [RawFd]) -> TestResult<[(u32, u32); 6]> {
@@ -85,15 +91,25 @@ pub(super) fn child_body(
             libc::poll(&mut item, 1, 3000);
             libc::_exit(86);
         }
-        if let Payload::Sample { executable, stderr } = payload {
+        if let Payload::Sample {
+            executable,
+            stderr,
+            audit_fds,
+        } = payload
+        {
             if libc::dup2(output, 1) != 1 || libc::dup2(stderr, 2) != 2 {
                 libc::_exit(87);
             }
             // Only the previously pinned executable is admissible. No
             // request-derived argv, environment, or pathname survives.
+            let mode = if audit_fds {
+                c"--fixed-sample-fd-audit"
+            } else {
+                c"--fixed-sample"
+            };
             let argv = [
                 c"system_summary_process_probe".as_ptr(),
-                c"--fixed-sample".as_ptr(),
+                mode.as_ptr(),
                 std::ptr::null(),
             ];
             let envp: [*const libc::c_char; 1] = [std::ptr::null()];
