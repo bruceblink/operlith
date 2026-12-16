@@ -1,9 +1,17 @@
 //! Explicit opt-in fixture executing the fixed, locally built sample probe.
 use super::*;
+use crate::summary::worker_image::{
+    MAX_WORKER_IMAGE_BYTES, WorkerImageError, prepare_worker_image,
+};
 use rustix::fs::{FileType, fstat};
 use rustix::io::{FdFlags, fcntl_getfd};
-
-use std::path::Path;
+use sha2::{Digest, Sha256};
+use std::{
+    io::Read,
+    os::unix::fs::PermissionsExt,
+    path::Path,
+    sync::atomic::{AtomicU64, Ordering},
+};
 
 fn sample_profile(current: &Path) -> TestResult<&Path> {
     let parent = current.parent().ok_or("test binary has no parent")?;
@@ -52,11 +60,13 @@ fn sample_probe_profile_accepts_only_known_test_layouts() -> TestResult {
     Ok(())
 }
 
+fn probe_path() -> TestResult<PathBuf> {
+    Ok(sample_profile(&std::env::current_exe()?)?.join("examples/system_summary_process_probe"))
+}
+
 fn pinned_probe() -> TestResult<OwnedFd> {
-    let current = std::env::current_exe()?;
-    let path = sample_profile(&current)?.join("examples/system_summary_process_probe");
     let fd = fs::open(
-        path,
+        probe_path()?,
         OFlags::PATH | OFlags::NOFOLLOW | OFlags::CLOEXEC,
         Mode::empty(),
     )?;
@@ -76,8 +86,81 @@ fn pinned_probe() -> TestResult<OwnedFd> {
 #[ignore = "requires explicit non-root delegated cgroup v2, clone3 and built process probe"]
 fn atomic_real_summary_obeys_authorization_and_publication() -> TestResult {
     let executable = pinned_probe()?;
+    run_sample_cases(executable.as_fd())
+}
+
+// The sealed fixture is built only from the fixed Cargo example and a
+// private test installation. Its digest is not a release trust anchor.
+struct Installation(PathBuf);
+
+impl Installation {
+    fn new() -> TestResult<Self> {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let path = std::env::temp_dir().join(format!(
+            "ramag-sealed-probe-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed),
+        ));
+        stdfs::DirBuilder::new().mode(0o700).create(&path)?;
+        Ok(Self(path))
+    }
+}
+
+impl Drop for Installation {
+    fn drop(&mut self) {
+        let _ = stdfs::remove_dir_all(&self.0);
+    }
+}
+
+#[test]
+#[ignore = "requires non-root delegated cgroup v2, clone3, executable memfd seals and built probe"]
+fn atomic_sealed_summary_obeys_authorization_and_publication() -> TestResult {
+    let installation = Installation::new()?;
+    let dir = fs::open(
+        &installation.0,
+        OFlags::PATH | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        Mode::empty(),
+    )?;
+    let source = installation.0.join("ramag-system-summary-worker");
+    let probe = fs::open(
+        probe_path()?,
+        OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC | OFlags::NONBLOCK,
+        Mode::empty(),
+    )?;
+    let stat = fstat(&probe)?;
+    if FileType::from_raw_mode(stat.st_mode) != FileType::RegularFile || stat.st_mode & 0o111 == 0 {
+        return Err("fixed sample probe identity rejected".into());
+    }
+    let mut bytes = Vec::new();
+    File::from(probe)
+        .take(MAX_WORKER_IMAGE_BYTES + 1)
+        .read_to_end(&mut bytes)?;
+    if bytes.is_empty() || bytes.len() as u64 > MAX_WORKER_IMAGE_BYTES {
+        return Err("fixed sample probe exceeds worker image bounds".into());
+    }
+    let digest: [u8; 32] = Sha256::digest(&bytes).into();
+    stdfs::write(&source, &bytes)?;
+    stdfs::set_permissions(&source, stdfs::Permissions::from_mode(0o700))?;
+    let uid = rustix::process::geteuid().as_raw();
+    let image = ok(prepare_worker_image(dir.as_fd(), uid, digest))?;
+    assert_eq!(image.digest(), digest);
+    assert_eq!(image.byte_len(), bytes.len() as u64);
+    // Remove the original inode and install a different image before clone.
+    // Only the retained sealed descriptor may reach the fixed execveat path.
+    stdfs::remove_file(&source)?;
+    stdfs::write(&source, b"replacement image")?;
+    stdfs::set_permissions(&source, stdfs::Permissions::from_mode(0o700))?;
+    assert_eq!(
+        prepare_worker_image(dir.as_fd(), uid, digest).err(),
+        Some(WorkerImageError::DigestMismatch)
+    );
+    run_sample_cases(image.descriptor())
+}
+
+fn run_sample_cases(executable: BorrowedFd<'_>) -> TestResult {
     for case in [
         StartCase::Success,
+        StartCase::Cancel,
         StartCase::Revoke,
         StartCase::RevokeAfterRelease,
         StartCase::CancelAfterRelease,
@@ -91,7 +174,7 @@ fn atomic_real_summary_obeys_authorization_and_publication() -> TestResult {
         let mut permit =
             ok(session.admit_custodied_fixture(&grant, REQUEST, &cancellation, &mut fence))?;
         ok(permit.checkpoint())?;
-        let fixture = AtomicFixture::spawn_with(&group, permit.fence, false, Some(&executable))?;
+        let fixture = AtomicFixture::spawn_with(&group, permit.fence, false, Some(executable))?;
         let (result, observer) = finish(permit, fixture, case, &mut peer)?;
         verify_reaped(&observer);
         if let Some(error) = case.collection_rejection() {
@@ -113,6 +196,10 @@ fn atomic_real_summary_obeys_authorization_and_publication() -> TestResult {
             let used = mem["used"].as_u64().ok_or("missing memory used")?;
             assert!(total > 0 && used <= total);
         }
+        assert_eq!(
+            ok(session.poll_retained_child_reap())?,
+            RetainedChildReap::NoRetainedOwner
+        );
         assert_eq!(ok(fence.observe())?.occupancy, Occupancy::EmptyObserved);
         stdfs::remove_dir(&group.0)?;
     }

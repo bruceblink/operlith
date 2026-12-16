@@ -5,7 +5,7 @@ use super::*;
 use rustix::io::fcntl_dupfd_cloexec;
 use std::{
     fs::File,
-    os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd},
+    os::fd::{AsRawFd, BorrowedFd, FromRawFd, OwnedFd, RawFd},
 };
 
 #[repr(C)]
@@ -87,7 +87,7 @@ impl AtomicFixture {
         group: &Group,
         fence: &CustodyFence,
         hold_after_start: bool,
-        executable: Option<&OwnedFd>,
+        executable: Option<BorrowedFd<'_>>,
     ) -> TestResult<Self> {
         let scope = fs::open(
             &group.0,
