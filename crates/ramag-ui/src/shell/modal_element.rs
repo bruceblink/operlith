@@ -2,7 +2,7 @@
 
 use gpui_kit::{
     A11ySubtreeBuilder, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId,
-    IntoElement, LayoutId, Pixels, Window, accesskit,
+    LayoutId, Pixels, Window, accesskit,
 };
 
 /// 在焦点陷阱之外包装最终元素，只增加 modal 语义并保留原有元素身份与生命周期。
@@ -11,14 +11,6 @@ pub(super) struct ModalElement<E>(E);
 impl<E> ModalElement<E> {
     pub(super) fn new(element: E) -> Self {
         Self(element)
-    }
-}
-
-impl<E: Element> IntoElement for ModalElement<E> {
-    type Element = Self;
-
-    fn into_element(self) -> Self::Element {
-        self
     }
 }
 

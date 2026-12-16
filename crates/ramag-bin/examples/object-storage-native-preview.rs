@@ -36,7 +36,7 @@ fn main() -> anyhow::Result<()> {
             ramag_ui::set_system_settings(Default::default(), cx);
             cx.set_global(ramag_ui::StorageGlobal(storage));
             let bounds = Bounds::centered(None, size(px(1100.0), px(800.0)), cx);
-            if let Err(error) = cx.open_window(
+            let task = cx.open_window(
                 WindowOptions {
                     titlebar: Some(gpui_kit::TitlebarOptions {
                         title: Some("Ramag — 对象覆盖原生验收（离线）".into()),
@@ -52,11 +52,15 @@ fn main() -> anyhow::Result<()> {
                         ramag_tool_object_storage::create_object_storage_view(service, window, cx);
                     cx.new(|cx| Root::new(view, window, cx))
                 },
-            ) {
-                eprintln!("Object storage native preview failed: {error}");
-                cx.quit();
-            }
-            cx.activate(true);
+            );
+            cx.spawn(async move |cx| match task.await {
+                Ok(_) => cx.update(|cx| cx.activate(true)),
+                Err(error) => {
+                    eprintln!("Object storage native preview failed: {error}");
+                    cx.update(|cx| cx.quit());
+                }
+            })
+            .detach();
         });
     if path.is_file() {
         std::fs::remove_file(path)?;
