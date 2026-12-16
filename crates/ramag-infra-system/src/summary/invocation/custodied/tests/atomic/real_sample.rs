@@ -1,5 +1,8 @@
 //! Explicit opt-in fixture executing the fixed, locally built sample probe.
+use super::super::residual_scope::HeldChild;
 use super::*;
+
+mod sealed_residual;
 use crate::summary::worker_image::{
     MAX_WORKER_IMAGE_BYTES, WorkerImageError, prepare_worker_image,
 };
@@ -262,7 +265,13 @@ fn atomic_sealed_exec_failure_reaps_and_allows_fresh_authorization() -> TestResu
     ok(admitted.checkpoint())?;
     let fixture =
         AtomicFixture::spawn_with(&group, admitted.fence, false, Some(bad_image.descriptor()))?;
-    collect_failed_exec(admitted, fixture, FailedExecPolicy::Unchanged, &mut peer)?;
+    collect_failed_exec(
+        admitted,
+        fixture,
+        FailedExecPolicy::Unchanged,
+        &mut peer,
+        None,
+    )?;
     assert_eq!(
         ok(session.poll_retained_child_reap())?,
         RetainedChildReap::NoRetainedOwner
@@ -374,7 +383,7 @@ fn atomic_sealed_exec_failure_obeys_late_policy_and_custody() -> TestResult {
         ok(admitted.checkpoint())?;
         let fixture =
             AtomicFixture::spawn_with(&group, admitted.fence, false, Some(bad_image.descriptor()))?;
-        collect_failed_exec(admitted, fixture, case, &mut peer)
+        collect_failed_exec(admitted, fixture, case, &mut peer, None)
             .map_err(|error| format!("failed exec case {case:?}: {error}"))?;
         assert_eq!(
             ok(session.poll_retained_child_reap())?,
@@ -452,6 +461,7 @@ fn collect_failed_exec(
     mut fixture: AtomicFixture,
     case: FailedExecPolicy,
     peer: &mut Option<UnixStream>,
+    residual: Option<(&Group, &mut Option<HeldChild>)>,
 ) -> TestResult {
     let CustodiedFixturePermit {
         permit,
@@ -483,6 +493,14 @@ fn collect_failed_exec(
         .take(2)
         .read_to_end(&mut markers)?;
     assert_eq!(markers.as_slice(), b"S");
+    // A separate test-owned member joins only after the original failed
+    // child is waitable. Its ownership never transfers to the collector.
+    let scope_unconfirmed = residual.is_some();
+    if let Some((group, slot)) = residual {
+        assert!(!case.loses_custody());
+        *slot = Some(HeldChild::join(group)?);
+        assert_eq!(ok(bound.observe())?.occupancy, Occupancy::Populated);
+    }
     // The failed image has already exited, but no wait was consumed.
     // Observe policy before classifying or publishing the worker result.
     match case {
@@ -497,6 +515,11 @@ fn collect_failed_exec(
     }
     let result = permit.run_owned_child_with(owner, Some(bound), None);
     verify_reaped(&observer);
-    assert_eq!(result, Err(case.error()));
+    let expected = if scope_unconfirmed {
+        InvocationError::ChildScopeUnconfirmed
+    } else {
+        case.error()
+    };
+    assert_eq!(result, Err(expected));
     Ok(())
 }
