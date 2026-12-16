@@ -259,41 +259,9 @@ fn atomic_sealed_exec_failure_reaps_and_allows_fresh_authorization() -> TestResu
     let mut admitted =
         ok(session.admit_custodied_fixture(&grant, REQUEST, &cancellation, &mut fence))?;
     ok(admitted.checkpoint())?;
-    let mut fixture =
+    let fixture =
         AtomicFixture::spawn_with(&group, admitted.fence, false, Some(bad_image.descriptor()))?;
-    let CustodiedFixturePermit {
-        mut permit,
-        fence: bound,
-    } = admitted;
-    let (owner, observer) = fixture.adopt()?;
-    ok(permit.bind_live_child(&owner, bound))?;
-    let gate = fixture.gate.take().ok_or("gate already consumed")?;
-    ok(permit.release_fixture_gate(&owner, bound, gate))?;
-
-    // Observe the exact execveat failure without consuming the wait.
-    // The production collector, not the observer, must reap the child.
-    let deadline = Instant::now() + Duration::from_secs(2);
-    loop {
-        if let Some(status) = waitid(
-            WaitId::PidFd(observer.as_fd()),
-            WaitIdOptions::EXITED | WaitIdOptions::NOHANG | WaitIdOptions::NOWAIT,
-        )? {
-            assert_eq!(status.exit_status(), Some(88));
-            break;
-        }
-        if Instant::now() >= deadline {
-            return Err("sealed invalid image child did not exit".into());
-        }
-        std::thread::sleep(Duration::from_millis(2));
-    }
-    let mut markers = Vec::new();
-    Read::by_ref(&mut fixture.ready)
-        .take(2)
-        .read_to_end(&mut markers)?;
-    assert_eq!(markers.as_slice(), b"S");
-    let result = permit.run_owned_child_with(owner, Some(bound), None);
-    verify_reaped(&observer);
-    assert_eq!(result, Err(InvocationError::WorkerFailed));
+    collect_failed_exec(admitted, fixture)?;
     assert_eq!(
         ok(session.poll_retained_child_reap())?,
         RetainedChildReap::NoRetainedOwner
@@ -332,5 +300,47 @@ fn atomic_sealed_exec_failure_reaps_and_allows_fresh_authorization() -> TestResu
     assert_eq!(ok(fence.observe())?.occupancy, Occupancy::EmptyObserved);
     stdfs::remove_dir(&next_group.0)?;
     stdfs::remove_dir(&group.0)?;
+    Ok(())
+}
+
+// Consume the admitted fixture in a separate scope, so its borrows of
+// the grant, session and original fence end before fresh authorization.
+fn collect_failed_exec(
+    admitted: CustodiedFixturePermit<'_>,
+    mut fixture: AtomicFixture,
+) -> TestResult {
+    let CustodiedFixturePermit {
+        permit,
+        fence: bound,
+    } = admitted;
+    let (owner, observer) = fixture.adopt()?;
+    ok(permit.bind_live_child(&owner, bound))?;
+    let gate = fixture.gate.take().ok_or("gate already consumed")?;
+    ok(permit.release_fixture_gate(&owner, bound, gate))?;
+
+    // Observe the exact execveat failure without consuming the wait.
+    // The production collector, not the observer, must reap the child.
+    let deadline = Instant::now() + Duration::from_secs(2);
+    loop {
+        if let Some(status) = waitid(
+            WaitId::PidFd(observer.as_fd()),
+            WaitIdOptions::EXITED | WaitIdOptions::NOHANG | WaitIdOptions::NOWAIT,
+        )? {
+            assert_eq!(status.exit_status(), Some(88));
+            break;
+        }
+        if Instant::now() >= deadline {
+            return Err("sealed invalid image child did not exit".into());
+        }
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    let mut markers = Vec::new();
+    Read::by_ref(&mut fixture.ready)
+        .take(2)
+        .read_to_end(&mut markers)?;
+    assert_eq!(markers.as_slice(), b"S");
+    let result = permit.run_owned_child_with(owner, Some(bound), None);
+    verify_reaped(&observer);
+    assert_eq!(result, Err(InvocationError::WorkerFailed));
     Ok(())
 }
