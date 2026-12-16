@@ -2,7 +2,7 @@
 
 use gpui_kit::{
     App, Bounds, DispatchPhase, Element, ElementId, GlobalElementId, Hitbox, HitboxBehavior,
-    InspectorElementId, IntoElement, LayoutId, ScrollEvent, Style, Window, px, relative,
+    InspectorElementId, LayoutId, ScrollEvent, Style, Window, px, relative,
 };
 
 use super::TableDesigner;
@@ -14,14 +14,6 @@ pub(super) struct ShiftScrollCapture {
 impl ShiftScrollCapture {
     pub(super) fn new(designer: gpui_kit::Entity<TableDesigner>) -> Self {
         Self { designer }
-    }
-}
-
-impl IntoElement for ShiftScrollCapture {
-    type Element = Self;
-
-    fn into_element(self) -> Self::Element {
-        self
     }
 }
 

@@ -420,7 +420,8 @@ pub(super) fn open_main_window(deps: AppDeps, cx: &mut App) {
 
                 cx.new(|cx| Root::new(shell, window, cx))
             },
-        );
+        )
+        .await;
         match result {
             Ok(handle) => {
                 cx.update(|cx| {

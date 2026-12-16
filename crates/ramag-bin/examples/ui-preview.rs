@@ -467,11 +467,10 @@ fn main() -> anyhow::Result<()> {
                 }
             });
             cleanup.detach();
-
             #[cfg(feature = "ui-profiling")]
             ramag_ui::profiling::start(cx);
             let bounds = Bounds::centered(None, size(px(width), px(height)), cx);
-            let result = cx.open_window(
+            let task = cx.open_window(
                 WindowOptions {
                     window_bounds: Some(WindowBounds::Windowed(bounds)),
                     window_min_size: Some(if compact_window {
@@ -572,25 +571,24 @@ fn main() -> anyhow::Result<()> {
                     cx.new(|cx| Root::new(preview_host, window, cx))
                 },
             );
-            let window_opened = result.is_ok();
-            if window_opened {
-                smoke_window_opened_in_run.store(true, Ordering::Release);
-                if smoke {
-                    eprintln!("UI smoke window opened");
+            cx.spawn(async move |cx| match task.await {
+                Ok(_) => {
+                    smoke_window_opened_in_run.store(true, Ordering::Release);
+                    cx.update(|cx| cx.activate(true));
+                    if smoke {
+                        eprintln!("UI smoke window opened");
+                        eprintln!("UI smoke exiting successfully");
+                        cx.update(|cx| cx.quit());
+                        #[cfg(target_os = "linux")]
+                        std::process::exit(0);
+                    }
                 }
-            }
-            if let Err(error) = result {
-                eprintln!("UI preview failed: {error}");
-                cx.quit();
-            }
-            cx.activate(true);
-            if smoke && window_opened {
-                // CI smoke 模式在窗口创建成功后立即退出，避免依赖后台定时器保持进程运行。
-                eprintln!("UI smoke exiting successfully");
-                cx.quit();
-                #[cfg(target_os = "linux")]
-                std::process::exit(0);
-            }
+                Err(error) => {
+                    eprintln!("UI preview failed: {error}");
+                    cx.update(|cx| cx.quit());
+                }
+            })
+            .detach();
         });
     if smoke && !smoke_window_opened.load(Ordering::Acquire) {
         anyhow::bail!("UI smoke failed: GPUI did not open the preview window");

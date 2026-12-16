@@ -415,7 +415,7 @@ GPUI 的异步执行环境不是 Tokio。数据库、Redis、MongoDB 和 SSH 已
 
 ### 是否可以直接更新依赖
 
-项目 UI 依赖入口是根 workspace 的 `gpui-kit`。普通功能开发不要刷新整个 `Cargo.lock`，也不要直接添加 `gpui`、`gpui_platform`、`gpui_macros` 或 `gpui-component` 依赖。只有明确进行 GPUI Kit 版本升级时，才作为独立任务修改 `gpui-kit` 版本和 feature，并执行全目标检查、workspace 测试和真实平台验收。
+项目 UI 依赖入口是根 workspace 的 `gpui-kit`。 1.0.0 迁移后，版本约束限定为 1.0.x（`~1.0.0`），Cargo.lock 固定本次验收的确切版本。保留默认官方 GPUI 0.3.0 后端、默认 Assets、X11 和原有语法高亮特性。窗口创建返回异步 Task，必须等待结果或显式托管任务，不能在完成前记录句柄或报告烟测成功。普通功能开发不要刷新整个 `Cargo.lock`，也不要直接添加 `gpui`、`gpui_platform`、`gpui_macros` 或 `gpui-component` 依赖。只有明确进行 GPUI Kit 版本升级时，才作为独立任务修改 `gpui-kit` 版本和 feature，并执行全目标检查、workspace 测试和真实平台验收。
 
 ## 11. 开发检查清单
 

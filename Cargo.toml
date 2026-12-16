@@ -94,7 +94,7 @@ core-foundation = "0.10"
 
 # GPUI Kit：统一 GPUI、平台、组件库和默认 Assets 的发布版依赖入口。
 # tree-sitter-languages 保留 VCS、SQL 和 Markdown 编辑器所需的语法支持。
-gpui-kit = { version = "0.10.0", features = [
+gpui-kit = { version = "~1.0.0", features = [
     "tree-sitter-languages",
 ] }
 

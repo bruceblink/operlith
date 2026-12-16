@@ -224,14 +224,6 @@ struct MarkdownPreviewElement {
     child: AnyElement,
 }
 
-impl IntoElement for MarkdownPreviewElement {
-    type Element = Self;
-
-    fn into_element(self) -> Self::Element {
-        self
-    }
-}
-
 impl Element for MarkdownPreviewElement {
     type RequestLayoutState = ();
     type PrepaintState = ();

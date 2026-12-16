@@ -204,7 +204,7 @@ pub(super) fn spawn_clipboard_hotkey(service: Arc<ClipboardService>, deps: AppDe
                         // 记录前台应用后打开抽屉。
                         let svc = service.clone();
                         let cache = image_cache.clone();
-                        drawer = cx.update(|cx| open_drawer_window(svc, cache, cx));
+                        drawer = open_drawer_window(svc, cache, cx).await;
                         was_active = false;
                     }
                     HotkeyEvent::ClipboardDrawer => {}
@@ -216,45 +216,49 @@ pub(super) fn spawn_clipboard_hotkey(service: Arc<ClipboardService>, deps: AppDe
 }
 
 /// 在前台应用所在显示器底部打开抽屉。
-pub(super) fn open_drawer_window(
+pub(super) async fn open_drawer_window(
     service: Arc<ClipboardService>,
     image_cache: ClipboardImageCache,
-    cx: &mut App,
+    cx: &mut gpui_kit::AsyncApp,
 ) -> Option<gpui_kit::AnyWindowHandle> {
     let started = std::time::Instant::now();
     let display_index = foreground_display_index();
     let activation_target = service.driver().activation_target();
 
-    let display = preferred_display(cx, display_index)?;
-    let bounds = drawer_bounds(display.visible_bounds());
+    let (display_id, bounds) = cx.update(|cx| {
+        let display = preferred_display(cx, display_index)?;
+        Some((display.id(), drawer_bounds(display.visible_bounds())))
+    })?;
 
     // PopUp 支持全屏空间；激活应用以支持输入法。
-    let result = cx.open_window(
-        WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(bounds)),
-            display_id: Some(display.id()),
-            titlebar: None,
-            kind: WindowKind::PopUp,
-            is_movable: false,
-            focus: true,
-            show: true,
-            ..Default::default()
-        },
-        move |window, cx| {
-            let drawer = create_clipboard_drawer_with_cache(
-                service,
-                activation_target,
-                image_cache,
-                window,
-                cx,
-            );
-            let root = cx.new(|cx| Root::new(drawer, window, cx));
-            // Windows 需窗口级激活；macOS 同样受益。
-            window.activate_window();
-            root
-        },
-    );
-    cx.activate(true);
+    let result = cx
+        .open_window(
+            WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                display_id: Some(display_id),
+                titlebar: None,
+                kind: WindowKind::PopUp,
+                is_movable: false,
+                focus: true,
+                show: true,
+                ..Default::default()
+            },
+            move |window, cx| {
+                let drawer = create_clipboard_drawer_with_cache(
+                    service,
+                    activation_target,
+                    image_cache,
+                    window,
+                    cx,
+                );
+                let root = cx.new(|cx| Root::new(drawer, window, cx));
+                // Windows 需窗口级激活；macOS 同样受益。
+                window.activate_window();
+                root
+            },
+        )
+        .await;
+    cx.update(|cx| cx.activate(true));
     match result {
         Ok(handle) => {
             tracing::debug!(
