@@ -89,6 +89,24 @@ impl AtomicFixture {
         hold_after_start: bool,
         executable: Option<BorrowedFd<'_>>,
     ) -> TestResult<Self> {
+        Self::spawn_with_mode(group, fence, hold_after_start, executable, false)
+    }
+
+    fn spawn_audited_sample(
+        group: &Group,
+        fence: &CustodyFence,
+        executable: BorrowedFd<'_>,
+    ) -> TestResult<Self> {
+        Self::spawn_with_mode(group, fence, false, Some(executable), true)
+    }
+
+    fn spawn_with_mode(
+        group: &Group,
+        fence: &CustodyFence,
+        hold_after_start: bool,
+        executable: Option<BorrowedFd<'_>>,
+        audit_fds: bool,
+    ) -> TestResult<Self> {
         let scope = fs::open(
             &group.0,
             OFlags::PATH | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
@@ -109,7 +127,11 @@ impl AtomicFixture {
         let payload = if let Some(executable) = executable {
             let executable = executable.as_raw_fd();
             keep.push(executable);
-            Payload::Sample { executable, stderr }
+            Payload::Sample {
+                executable,
+                stderr,
+                audit_fds,
+            }
         } else {
             Payload::Fixed { hold_after_start }
         };

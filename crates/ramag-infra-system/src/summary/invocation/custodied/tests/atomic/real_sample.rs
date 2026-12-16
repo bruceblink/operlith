@@ -2,6 +2,7 @@
 use super::super::residual_scope::HeldChild;
 use super::*;
 
+mod post_exec_fds;
 mod sealed_residual;
 use crate::summary::worker_image::{
     MAX_WORKER_IMAGE_BYTES, WorkerImageError, prepare_worker_image,

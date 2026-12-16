@@ -7,7 +7,9 @@ mod linux {
             Cancellation, InvocationError, LocalGrant, LocalSummarySession, MAX_RESULT_BYTES,
         },
     };
-    use rustix::fs::{FileType, Mode as FsMode, OFlags, PROC_SUPER_MAGIC, fstat, fstatfs, open};
+    use rustix::fs::{
+        Dir, FileType, Mode as FsMode, OFlags, PROC_SUPER_MAGIC, fstat, fstatfs, open,
+    };
     use rustix::io::{Errno, FdFlags, fcntl_getfd};
     use rustix::process::{Pid, PidfdFlags, WaitId, WaitIdOptions, pidfd_open, waitid};
     use std::{
@@ -84,9 +86,41 @@ mod linux {
             .spawn()
     }
 
+    // Run before sampling or starting any worker thread. The process
+    // inspects only descriptor numbers, not descriptor targets or contents.
+    // Exclude the directory descriptor we opened ourselves, not any other
+    // descriptor. This is a fixed fixture observation, not a sandbox proof.
+    fn audit_inherited_descriptors() -> Result<()> {
+        let fd = open(
+            "/proc/self/fd",
+            OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+            FsMode::empty(),
+        )?;
+        if fstatfs(&fd)?.f_type != PROC_SUPER_MAGIC {
+            return Err("fixture descriptor directory is not procfs".into());
+        }
+        let mut entries = Dir::new(fd)?;
+        let own_fd = entries.fd()?.as_raw_fd();
+        while let Some(entry) = entries.read() {
+            let entry = entry?;
+            let name = entry.file_name().to_str()?;
+            if name == "." || name == ".." {
+                continue;
+            }
+            let fd: i32 = name.parse()?;
+            if fd > 2 && fd != own_fd {
+                return Err("fixed worker inherited unexpected descriptor".into());
+            }
+        }
+        Ok(())
+    }
+
     fn worker(mode: &str) -> Result<()> {
         match mode {
-            "--fixed-sample" => {
+            "--fixed-sample" | "--fixed-sample-fd-audit" => {
+                if mode == "--fixed-sample-fd-audit" {
+                    audit_inherited_descriptors()?;
+                }
                 let mut sampler = LinuxSummarySampler::default();
                 let _ = sampler.sample();
                 std::thread::sleep(Duration::from_millis(250));
