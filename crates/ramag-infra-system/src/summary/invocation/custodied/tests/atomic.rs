@@ -278,6 +278,16 @@ impl StartCase {
     }
 }
 
+// Non-consuming observation of a private test pipe, for failure diagnostics.
+fn fixture_queue_bytes(pipe: &OwnedFd) -> io::Result<i32> {
+    let mut count = 0;
+    // SAFETY: owned pipe descriptor; FIONREAD writes one c_int.
+    if unsafe { libc::ioctl(pipe.as_raw_fd(), libc::FIONREAD, &mut count) } != 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(count)
+}
+
 fn finish(
     permit: CustodiedFixturePermit<'_>,
     mut fixture: AtomicFixture,
@@ -285,6 +295,16 @@ fn finish(
     peer: &mut Option<UnixStream>,
 ) -> TestResult<(Result<Vec<u8>, InvocationError>, OwnedFd)> {
     let CustodiedFixturePermit { mut permit, fence } = permit;
+    // Read-only diagnostic handles do not consume payloads or preserve a writer.
+    // Close both before the collector starts.
+    let stdout = fcntl_dupfd_cloexec(
+        fixture.stdout.as_ref().ok_or("stdout unavailable")?.as_fd(),
+        3,
+    )?;
+    let stderr = fcntl_dupfd_cloexec(
+        fixture.stderr.as_ref().ok_or("stderr unavailable")?.as_fd(),
+        3,
+    )?;
     let (owner, observer) = fixture.adopt()?;
     // Ensure the fixed child is still gated, and verify membership before
     // changing policy. The release method must not reuse this observation.
@@ -320,7 +340,8 @@ fn finish(
     // Retain the original owner for every rejection, including failed
     // policy checks. Only an actual wait may complete the cleanup.
     if rejection.is_none() {
-        let deadline = Instant::now() + Duration::from_secs(2);
+        let started = Instant::now();
+        let deadline = started + Duration::from_secs(2);
         loop {
             match waitid(
                 WaitId::PidFd(observer.as_fd()),
@@ -331,7 +352,12 @@ fn finish(
                     break;
                 }
                 None if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(2)),
-                None => return Err("atomic fixed child did not exit".into()),
+                None => {
+                    return Err(format!(
+                        "atomic fixed child did not exit, case={case:?}, elapsed={:?}, stdout_queued={:?}, stderr_queued={:?}, scope={:?}",
+                        started.elapsed(), fixture_queue_bytes(&stdout), fixture_queue_bytes(&stderr), fence.observe()
+                    ).into());
+                }
             }
         }
     }
@@ -355,6 +381,7 @@ fn finish(
             _ => {}
         }
     }
+    drop((stdout, stderr));
     let result = permit.run_owned_child_with(owner, Some(fence), rejection);
     verify_reaped(&observer);
     assert_eq!(rejection, case.rejection());

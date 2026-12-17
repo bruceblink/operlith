@@ -72,7 +72,8 @@ fn atomic_sealed_live_stream_rejects_and_reaps() -> TestResult {
         ok(next.checkpoint())?;
         let fixture =
             AtomicFixture::spawn_with(&next_group, next.fence, false, Some(image.descriptor()))?;
-        let (result, observer) = finish(next, fixture, StartCase::Success, &mut next_peer)?;
+        let (result, observer) = finish(next, fixture, StartCase::Success, &mut next_peer)
+            .map_err(|e| format!("fresh summary after {mode:?}: {e}"))?;
         verify_reaped(&observer);
         assert_summary(&result.map_err(|e| format!("fresh summary after {mode:?}: {e:?}"))?)?;
         assert_eq!(
