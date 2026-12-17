@@ -1,6 +1,6 @@
 //! Observe extra file-descriptor closure in the actual sealed image.
 use super::*;
-use rustix::io::fcntl_dupfd;
+use rustix::io::{fcntl_dupfd_cloexec, fcntl_setfd};
 use std::process::{Command, Stdio};
 
 #[test]
@@ -27,13 +27,16 @@ fn atomic_sealed_sample_closes_inherited_descriptors() -> TestResult {
     // merely the automatic CLOEXEC removal on exec.
     let (read, write) = pipe()?;
     let sentinels = [
-        fcntl_dupfd(read.as_fd(), 64)?,
-        fcntl_dupfd(write.as_fd(), 128)?,
+        fcntl_dupfd_cloexec(read.as_fd(), 64)?,
+        fcntl_dupfd_cloexec(write.as_fd(), 128)?,
     ];
     assert!(sentinels[0].as_raw_fd() >= 64);
     assert!(sentinels[1].as_raw_fd() >= 128);
     assert_ne!(sentinels[0].as_raw_fd(), sentinels[1].as_raw_fd());
     for fd in &sentinels {
+        // The Linux rustix API exposes the CLOEXEC duplicate operation.
+        // Clear the flag only on our two dedicated test-owned sentinels.
+        fcntl_setfd(fd, FdFlags::empty())?;
         assert!(!fcntl_getfd(fd)?.contains(FdFlags::CLOEXEC));
     }
 
