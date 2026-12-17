@@ -1,0 +1,156 @@
+//! Actual sealed producers rejected while alive and streaming against a small pipe.
+use super::sealed_output::queued_bytes;
+use super::*;
+use crate::summary::invocation::MAX_RESULT_BYTES;
+
+#[test]
+#[ignore = "requires non-root delegated cgroup v2, clone3, executable memfd seals, pipe sizing and built probe"]
+fn atomic_sealed_live_stream_rejects_and_reaps() -> TestResult {
+    let installation = Installation::new()?;
+    let dir = fs::open(
+        &installation.0,
+        OFlags::PATH | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        Mode::empty(),
+    )?;
+    let source = installation.0.join("ramag-system-summary-worker");
+    let bytes = read_probe_bytes()?;
+    stdfs::write(&source, &bytes)?;
+    stdfs::set_permissions(&source, stdfs::Permissions::from_mode(0o700))?;
+    let image = ok(prepare_worker_image(
+        dir.as_fd(),
+        rustix::process::geteuid().as_raw(),
+        Sha256::digest(&bytes).into(),
+    ))?;
+    stdfs::remove_file(&source)?;
+
+    for (mode, expected) in [
+        (SampleMode::StreamOverflow, InvocationError::OutputLimit),
+        (SampleMode::StreamStderr, InvocationError::WorkerStderr),
+    ] {
+        let group = Group::new()?;
+        let (mut fence, _peer) = group.fence()?;
+        let mut session = LocalSummarySession::new(NonZeroU64::MIN);
+        let grant = ok(session.issue_local_grant(Duration::from_secs(10)))?;
+        let cancel = Cancellation::default();
+        let mut admitted =
+            ok(session.admit_custodied_fixture(&grant, REQUEST, &cancel, &mut fence))?;
+        ok(admitted.checkpoint())?;
+        let fixture = AtomicFixture::spawn_with_mode(
+            &group,
+            admitted.fence,
+            false,
+            Some(image.descriptor()),
+            mode,
+        )?;
+        let result =
+            collect(admitted, fixture).map_err(|e| format!("live stream {mode:?}: {e}"))?;
+        assert_eq!(result, Err(expected), "{mode:?}");
+        assert_eq!(
+            ok(session.poll_retained_child_reap())?,
+            RetainedChildReap::NoRetainedOwner
+        );
+        assert!(!fence.is_blocked());
+        assert_eq!(ok(fence.observe())?.occupancy, Occupancy::EmptyObserved);
+        assert!(
+            stdfs::read_to_string(group.0.join("cgroup.procs"))?
+                .trim()
+                .is_empty()
+        );
+
+        let fresh = ok(session.issue_local_grant(Duration::from_secs(10)))?;
+        let fresh_cancel = Cancellation::default();
+        assert_eq!(
+            session.invoke(&grant, REQUEST, &fresh_cancel),
+            Err(InvocationError::Denied)
+        );
+        let next_group = Group::new()?;
+        let (mut next_fence, next_peer) = next_group.fence()?;
+        let mut next_peer = Some(next_peer);
+        assert_ne!(fence.identity(), next_fence.identity());
+        let mut next =
+            ok(session.admit_custodied_fixture(&fresh, REQUEST, &fresh_cancel, &mut next_fence))?;
+        ok(next.checkpoint())?;
+        let fixture =
+            AtomicFixture::spawn_with(&next_group, next.fence, false, Some(image.descriptor()))?;
+        let (result, observer) = finish(next, fixture, StartCase::Success, &mut next_peer)?;
+        verify_reaped(&observer);
+        assert_summary(&result.map_err(|e| format!("fresh summary after {mode:?}: {e:?}"))?)?;
+        assert_eq!(
+            ok(session.poll_retained_child_reap())?,
+            RetainedChildReap::NoRetainedOwner
+        );
+        assert_eq!(
+            ok(next_fence.observe())?.occupancy,
+            Occupancy::EmptyObserved
+        );
+        stdfs::remove_dir(&next_group.0)?;
+        stdfs::remove_dir(&group.0)?;
+    }
+    Ok(())
+}
+
+fn collect(
+    admitted: CustodiedFixturePermit<'_>,
+    mut fixture: AtomicFixture,
+) -> TestResult<Result<Vec<u8>, InvocationError>> {
+    let pipe = fixture.stdout.as_ref().ok_or("stdout unavailable")?;
+    let fd = pipe.as_raw_fd();
+    // SAFETY: the fd is a live private fixture pipe; F_SETPIPE_SZ takes an integer.
+    let capacity = unsafe { libc::fcntl(fd, libc::F_SETPIPE_SZ, 4096) };
+    if capacity <= 0 {
+        return Err(io::Error::last_os_error().into());
+    }
+    // SAFETY: F_GETPIPE_SZ queries the same live fixture pipe.
+    let actual = unsafe { libc::fcntl(fd, libc::F_GETPIPE_SZ) };
+    if actual != capacity || usize::try_from(actual)? >= MAX_RESULT_BYTES {
+        return Err(format!("unexpected streaming pipe capacity {capacity}/{actual}").into());
+    }
+    let capacity = usize::try_from(actual)?;
+    let observer_pipe = fcntl_dupfd_cloexec(pipe.as_fd(), 3)?;
+    let (owner, observer) = fixture.adopt()?;
+    let CustodiedFixturePermit {
+        permit,
+        fence: bound,
+    } = admitted;
+    ok(permit.bind_live_child(&owner, bound))?;
+    let gate = fixture.gate.take().ok_or("gate already consumed")?;
+    ok(permit.release_fixture_gate(&owner, bound, gate))?;
+
+    // No observer reads data or consumes the child's wait. Require actual
+    // full pipe and a non-waitable producer before starting collection.
+    let started = Instant::now();
+    let deadline = started + Duration::from_secs(2);
+    loop {
+        let count = queued_bytes(&observer_pipe)?;
+        if waitid(
+            WaitId::PidFd(observer.as_fd()),
+            WaitIdOptions::EXITED | WaitIdOptions::NOHANG | WaitIdOptions::NOWAIT,
+        )?
+        .is_some()
+        {
+            return Err(format!("stream producer exited before collection, queued={count}").into());
+        }
+        if count == capacity {
+            assert_eq!(ok(bound.observe())?.occupancy, Occupancy::Populated);
+            break;
+        }
+        if Instant::now() >= deadline {
+            return Err(format!(
+                "stream pipe not full, queued={count}/{capacity}, elapsed={:?}",
+                started.elapsed()
+            )
+            .into());
+        }
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    drop(observer_pipe);
+
+    let result = permit.run_owned_child_with(owner, Some(bound), None);
+    verify_reaped(&observer);
+    let mut marker = Vec::new();
+    Read::by_ref(&mut fixture.ready)
+        .take(2)
+        .read_to_end(&mut marker)?;
+    assert_eq!(marker.as_slice(), b"S");
+    Ok(result)
+}

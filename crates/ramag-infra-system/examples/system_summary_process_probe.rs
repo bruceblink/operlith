@@ -130,13 +130,30 @@ mod linux {
                 }
                 io::stdout().lock().write_all(&data)?;
             }
-            "--fixed-exact" | "--fixed-overflow" => {
+            "--fixed-exact"
+            | "--fixed-overflow"
+            | "--fixed-stream-overflow"
+            | "--fixed-stream-stderr" => {
                 let mut data = SYNTHETIC.to_vec();
                 data.resize(
-                    MAX_RESULT_BYTES + usize::from(mode == "--fixed-overflow"),
+                    MAX_RESULT_BYTES
+                        + usize::from(matches!(
+                            mode,
+                            "--fixed-overflow" | "--fixed-stream-overflow"
+                        )),
                     b' ',
                 );
                 io::stdout().lock().write_all(&data)?;
+                if mode == "--fixed-stream-stderr" {
+                    io::stderr()
+                        .lock()
+                        .write_all(b"synthetic streaming failure")?;
+                }
+                if matches!(mode, "--fixed-stream-overflow" | "--fixed-stream-stderr") {
+                    // Keep the fixed producer alive until the collector stops it.
+                    // This is not an extension of the invocation deadline.
+                    std::thread::sleep(Duration::from_secs(15));
+                }
             }
             "--fixed-stderr" => io::stderr().lock().write_all(b"synthetic failure")?,
             "--fixed-stderr-with-summary" => {

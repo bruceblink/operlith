@@ -6,6 +6,7 @@ mod post_exec_fds;
 mod sealed_eof;
 mod sealed_output;
 mod sealed_residual;
+mod sealed_stream;
 use crate::summary::worker_image::{
     MAX_WORKER_IMAGE_BYTES, WorkerImageError, prepare_worker_image,
 };
