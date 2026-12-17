@@ -12,7 +12,7 @@ use std::{
     num::NonZeroU64,
     os::fd::{AsFd, OwnedFd},
     process::{Child, Command, Stdio},
-    time::Duration,
+    time::{Duration, Instant},
 };
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 const REQUEST: &[u8] = br#"{"capability":"ramag.system.get_metrics","version":1,"resource":"local:system-summary","resource_generation":1,"params":{}}"#;
@@ -121,18 +121,29 @@ fn exact_budget_and_rejected_output_reap_direct_child() -> TestResult {
 
 #[test]
 fn deadline_and_cancel_require_observed_reap() -> TestResult {
+    let grant_started = Instant::now();
     let (session, grant) = new_session()?;
     let cancel = Cancellation::default();
+    let admission_started = Instant::now();
     let permit = session
         .admit_isolated_fixture(&grant, REQUEST, &cancel)
         .map_err(|e| format!("admission: {e:?}"))?;
     let child = spawn(Fixture::Stall)?;
     let fd = observer(&child);
-    assert_eq!(
-        permit.run_child(child),
-        Err(InvocationError::DeadlineInFlight)
-    );
+    let collector_started = Instant::now();
+    let result = permit.run_child(child);
+    let observed = Instant::now();
+    // Do not accept GrantExpired as an alternative deadline result.
+    // Measure elapsed time from public calls, not internal deadline instants.
     verify_reap(fd?);
+    assert_eq!(
+        result,
+        Err(InvocationError::DeadlineInFlight),
+        "grant_elapsed={:?}, admission_elapsed={:?}, collector_elapsed={:?}",
+        observed.duration_since(grant_started),
+        observed.duration_since(admission_started),
+        observed.duration_since(collector_started),
+    );
 
     let (session, grant) = new_session()?;
     let permit = session
@@ -147,8 +158,8 @@ fn deadline_and_cancel_require_observed_reap() -> TestResult {
         });
         permit.run_child(child)
     });
-    assert_eq!(result, Err(InvocationError::CancelledInFlight));
     verify_reap(fd?);
+    assert_eq!(result, Err(InvocationError::CancelledInFlight));
     Ok(())
 }
 
