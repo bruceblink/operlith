@@ -87,7 +87,91 @@ fn atomic_sealed_live_stream_rejects_and_reaps() -> TestResult {
         stdfs::remove_dir(&next_group.0)?;
         stdfs::remove_dir(&group.0)?;
     }
+    collect_stream_success(image.descriptor())?;
     Ok(())
+}
+
+fn collect_stream_success(executable: BorrowedFd<'_>) -> TestResult {
+    let group = Group::new()?;
+    let (mut fence, _peer) = group.fence()?;
+    let mut session = LocalSummarySession::new(NonZeroU64::MIN);
+    let grant = ok(session.issue_local_grant(Duration::from_secs(10)))?;
+    let cancel = Cancellation::default();
+    let admitted = ok(session.admit_custodied_fixture(&grant, REQUEST, &cancel, &mut fence))?;
+    ok(admitted.checkpoint())?;
+    let fixture = AtomicFixture::spawn_with_mode(
+        &group,
+        admitted.fence,
+        false,
+        Some(executable),
+        SampleMode::StreamExact,
+    )?;
+    let result = collect_live_success(admitted, fixture)?;
+    let actual: serde_json::Value = serde_json::from_slice(&result)?;
+    let expected: serde_json::Value = serde_json::from_slice(DATA)?;
+    assert_eq!(actual, expected);
+    assert_eq!(ok(session.poll_retained_child_reap())?, RetainedChildReap::NoRetainedOwner);
+    assert_eq!(ok(fence.observe())?.occupancy, Occupancy::EmptyObserved);
+    stdfs::remove_dir(&group.0)?;
+    Ok(())
+}
+
+fn collect_live_success(
+    admitted: CustodiedFixturePermit<'_>,
+    mut fixture: AtomicFixture,
+) -> TestResult<Vec<u8>> {
+    let pipe = fixture.stdout.as_ref().ok_or("stdout unavailable")?;
+    let fd = pipe.as_raw_fd();
+    // SAFETY: private fixture pipe; shrink capacity so the fixed producer remains live.
+    let capacity = unsafe { libc::fcntl(fd, libc::F_SETPIPE_SZ, 4096) };
+    if capacity <= 0 {
+        return Err(io::Error::last_os_error().into());
+    }
+    let actual = unsafe { libc::fcntl(fd, libc::F_GETPIPE_SZ) };
+    if actual != capacity || usize::try_from(actual)? >= MAX_RESULT_BYTES {
+        return Err(format!("unexpected streaming pipe capacity {capacity}/{actual}").into());
+    }
+    let capacity = usize::try_from(actual)?;
+    let observer_pipe = fcntl_dupfd_cloexec(pipe.as_fd(), 3)?;
+    let (owner, observer) = fixture.adopt()?;
+    let CustodiedFixturePermit { permit, fence: bound } = admitted;
+    ok(permit.bind_live_child(&owner, bound))?;
+    let gate = fixture.gate.take().ok_or("gate already consumed")?;
+    ok(permit.release_fixture_gate(&owner, bound, gate))?;
+    let started = Instant::now();
+    let deadline = started + Duration::from_secs(2);
+    loop {
+        let count = queued_bytes(&observer_pipe)?;
+        if waitid(
+            WaitId::PidFd(observer.as_fd()),
+            WaitIdOptions::EXITED | WaitIdOptions::NOHANG | WaitIdOptions::NOWAIT,
+        )?
+        .is_some()
+        {
+            return Err(format!("stream exact producer exited before collection, queued={count}").into());
+        }
+        if count == capacity {
+            assert_eq!(ok(bound.observe())?.occupancy, Occupancy::Populated);
+            break;
+        }
+        if Instant::now() >= deadline {
+            return Err(format!(
+                "stream exact pipe not full, queued={count}/{capacity}, elapsed={:?}",
+                started.elapsed()
+            )
+            .into());
+        }
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    drop(observer_pipe);
+    let result = permit.run_owned_child_with(owner, Some(bound), None);
+    verify_reaped(&observer);
+    let mut marker = Vec::new();
+    Read::by_ref(&mut fixture.ready)
+        .take(2)
+        .read_to_end(&mut marker)?;
+    assert_eq!(marker.as_slice(), b"S");
+    result.map_err(|e| format!("stream exact publication: {e:?}").into())
 }
 
 fn collect(

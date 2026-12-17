@@ -133,7 +133,8 @@ mod linux {
             "--fixed-exact"
             | "--fixed-overflow"
             | "--fixed-stream-overflow"
-            | "--fixed-stream-stderr" => {
+            | "--fixed-stream-stderr"
+            | "--fixed-stream-exact" => {
                 let mut data = SYNTHETIC.to_vec();
                 data.resize(
                     MAX_RESULT_BYTES
@@ -143,7 +144,15 @@ mod linux {
                         )),
                     b' ',
                 );
-                io::stdout().lock().write_all(&data)?;
+                if mode == "--fixed-stream-exact" {
+                    let stdout = io::stdout();
+                    let mut output = stdout.lock();
+                    for chunk in data.chunks(1024) {
+                        output.write_all(chunk)?;
+                    }
+                } else {
+                    io::stdout().lock().write_all(&data)?;
+                }
                 if mode == "--fixed-stream-stderr" {
                     io::stderr()
                         .lock()
