@@ -8,8 +8,20 @@ use std::{
 #[test]
 fn reaped_child_with_other_pipe_writer_disables_session() -> Result<(), Box<dyn std::error::Error>>
 {
+    for (hold_stdout, hold_stderr) in [(true, false), (false, true), (true, true)] {
+        check_held_pipe_writer(hold_stdout, hold_stderr)?;
+    }
+    Ok(())
+}
+
+fn check_held_pipe_writer(
+    hold_stdout: bool,
+    hold_stderr: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
     use crate::summary::invocation::RetainedChildReap;
     use rustix::fs::{Mode, open};
+    use std::io::Write;
+
     let mut session = LocalSummarySession::new(NonZeroU64::MIN);
     let grant = session
         .issue_local_grant(Duration::from_secs(10))
@@ -19,38 +31,75 @@ fn reaped_child_with_other_pipe_writer_disables_session() -> Result<(), Box<dyn 
     let mut permit = session
         .admit_isolated_fixture(&grant, request, &cancel)
         .map_err(|e| format!("admission: {e:?}"))?;
-    let child = Command::new("/usr/bin/python3")
-        .args(["-I", "-S", "-c", "import time; time.sleep(1)"])
+
+    // The fixed child cannot naturally exit until the test releases
+    // this explicit one-byte gate. Do not race against a timed sleep
+    // while acquiring a parent-owned duplicate of either output writer.
+    let mut child = Command::new("/usr/bin/python3")
+        .args([
+            "-I",
+            "-S",
+            "-c",
+            "import sys; sys.exit(0 if sys.stdin.buffer.read(1) == b'G' else 2)",
+        ])
         .env_clear()
-        .stdin(Stdio::null())
+        .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
+    let gate = child.stdin.take();
     let mut owner = Owner::new(child);
-    // Simulate a write end held outside the direct child, using a
-    // fixed trusted fixture and a parent-owned handle. No descendants
-    // are launched and no orphan is left behind.
-    let extra = open(
-        format!("/proc/{}/fd/1", owner.pid),
-        OFlags::WRONLY | OFlags::NONBLOCK | OFlags::CLOEXEC,
-        Mode::empty(),
-    );
-    if extra.is_err() {
-        // Preserve ownership and clean up if fixture setup failed.
-        let _ = owner.stop(StopReason::Io);
+    let mut gate = gate.ok_or("fixed fixture missing release gate")?;
+    let observer = rustix::io::dup(owner.pidfd.as_ref().ok_or("fixed fixture missing pidfd")?)?;
+    let mut extra = Vec::new();
+    for (hold, stream) in [(hold_stdout, 1), (hold_stderr, 2)] {
+        if hold {
+            extra.push(open(
+                format!("/proc/{}/fd/{stream}", owner.pid),
+                OFlags::WRONLY | OFlags::NONBLOCK | OFlags::CLOEXEC,
+                Mode::empty(),
+            )?);
+        }
     }
-    let extra = extra?;
-    // Prove natural direct-child reap before exercising the still-open
-    // writer. Reaping alone must not permit successful publication.
-    let end = Instant::now() + Duration::from_secs(3);
-    while !owner.poll_retained_reap() {
+    assert_eq!(owner.live_pid()?, Some(owner.pid));
+    assert!(
+        waitid(
+            WaitId::PidFd(observer.as_fd()),
+            WaitIdOptions::EXITED | WaitIdOptions::NOHANG | WaitIdOptions::NOWAIT,
+        )?
+        .is_none()
+    );
+    let started = Instant::now();
+    gate.write_all(b"G")?;
+    drop(gate);
+
+    // Observe natural exit with the original owner; do not hide a
+    // wait error as a timeout. Keep the previous three-second bound.
+    let end = started + Duration::from_secs(3);
+    loop {
+        owner.observe()?;
+        if owner.reaped() {
+            break;
+        }
         if Instant::now() >= end {
             let _ = owner.stop(StopReason::Io);
-            return Err("fixture did not exit naturally".into());
+            return Err(format!("fixture did not exit naturally: stdout_held={hold_stdout}, stderr_held={hold_stderr}, elapsed={:?}", started.elapsed()).into());
         }
         std::thread::sleep(POLL_INTERVAL);
     }
     assert_eq!(owner.successful_exit, Some(true));
+    assert!(matches!(
+        waitid(
+            WaitId::PidFd(observer.as_fd()),
+            WaitIdOptions::EXITED | WaitIdOptions::NOHANG | WaitIdOptions::NOWAIT,
+        ),
+        Err(Errno::CHILD)
+    ));
+    // Positive observation for the unheld stream and negative
+    // observation for each held stream; no descendants are created.
+    assert_eq!(writer_closed(owner.stdout.as_ref()), !hold_stdout);
+    assert_eq!(writer_closed(owner.stderr.as_ref()), !hold_stderr);
+
     permit.deadline = Instant::now() + Duration::from_millis(50);
     let outcome = permit.run_owned_child(owner);
     assert_eq!(outcome, Err(InvocationError::ChildScopeUnconfirmed));
@@ -58,7 +107,7 @@ fn reaped_child_with_other_pipe_writer_disables_session() -> Result<(), Box<dyn 
         session.poll_retained_child_reap(),
         Ok(RetainedChildReap::Reaped)
     );
-    // Even release of the simulated extra writer cannot reopen admission.
+    // Even release of every simulated extra writer cannot reopen admission.
     drop(extra);
     assert_eq!(
         session.poll_retained_child_reap(),
