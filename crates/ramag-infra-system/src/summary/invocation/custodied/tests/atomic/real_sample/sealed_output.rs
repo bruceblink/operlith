@@ -199,7 +199,7 @@ fn prepare_capacity(pipe: &File, required: usize) -> TestResult {
     Ok(())
 }
 
-fn queued_bytes(pipe: &OwnedFd) -> TestResult<usize> {
+pub(super) fn queued_bytes(pipe: &OwnedFd) -> TestResult<usize> {
     let mut count: libc::c_int = 0;
     // SAFETY: FIONREAD writes a single integer, the descriptor is owned,
     // and this observation never removes any bytes from the pipe.
