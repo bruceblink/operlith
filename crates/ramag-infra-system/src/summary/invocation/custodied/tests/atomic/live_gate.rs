@@ -11,15 +11,21 @@ enum LiveRejection {
     Revoke,
     ExpireGrant,
     ExpireDeadline,
+    CancelAndDeadline,
+    ExpireGrantAndDeadline,
+    ExpireGrantCancelAndDeadline,
+    RevokeCancelAndDeadline,
 }
 
 impl LiveRejection {
     fn error(self) -> InvocationError {
         match self {
             Self::LoseCustody | Self::RevokeAndLoseCustody => InvocationError::CustodyUnavailable,
-            Self::Cancel => InvocationError::CancelledInFlight,
-            Self::Revoke => InvocationError::Denied,
-            Self::ExpireGrant => InvocationError::GrantExpired,
+            Self::Cancel | Self::CancelAndDeadline => InvocationError::CancelledInFlight,
+            Self::Revoke | Self::RevokeCancelAndDeadline => InvocationError::Denied,
+            Self::ExpireGrant
+            | Self::ExpireGrantAndDeadline
+            | Self::ExpireGrantCancelAndDeadline => InvocationError::GrantExpired,
             Self::ExpireDeadline => InvocationError::DeadlineInFlight,
         }
     }
@@ -127,6 +133,24 @@ fn run_live(
             lease.as_mut().ok_or("fixture lease missing")?.expires = Instant::now();
         }
         LiveRejection::ExpireDeadline => permit.deadline = Instant::now(),
+        LiveRejection::CancelAndDeadline => {
+            permit.deadline = Instant::now();
+            permit.cancellation.cancel();
+        }
+        LiveRejection::ExpireGrantAndDeadline | LiveRejection::ExpireGrantCancelAndDeadline => {
+            let now = Instant::now();
+            permit.deadline = now;
+            let mut lease = ok(lock_available(&permit.session.lease))?;
+            lease.as_mut().ok_or("fixture lease missing")?.expires = now;
+            if matches!(case, LiveRejection::ExpireGrantCancelAndDeadline) {
+                permit.cancellation.cancel();
+            }
+        }
+        LiveRejection::RevokeCancelAndDeadline => {
+            permit.deadline = Instant::now();
+            permit.cancellation.cancel();
+            ok(permit.session.revoke())?;
+        }
     }
     assert_eq!(owner.live_pid()?, Some(fixture.pid));
     let result = permit.run_owned_child_with(owner, Some(bound), None);
@@ -141,6 +165,10 @@ fn live_policy_rejection_requires_reap_before_fresh_authorization() -> TestResul
         LiveRejection::Revoke,
         LiveRejection::ExpireGrant,
         LiveRejection::ExpireDeadline,
+        LiveRejection::CancelAndDeadline,
+        LiveRejection::ExpireGrantAndDeadline,
+        LiveRejection::ExpireGrantCancelAndDeadline,
+        LiveRejection::RevokeCancelAndDeadline,
     ] {
         let group = Group::new()?;
         let (mut fence, peer) = group.fence()?;

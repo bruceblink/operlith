@@ -129,6 +129,75 @@ fn invalid_request_expired_grant_and_pre_cancel_never_read() -> Result<(), Invoc
 }
 
 #[test]
+fn simultaneous_policy_rejection_uses_stable_precedence() -> Result<(), InvocationError> {
+    let (session, grant) = granted()?;
+    let expires = lock_available(&session.lease)?
+        .as_ref()
+        .ok_or(InvocationError::Denied)?
+        .expires;
+    let deadline = expires - Duration::from_secs(1);
+    let active = Cancellation::default();
+    let cancelled = Cancellation::default();
+    cancelled.cancel();
+
+    let phases = [
+        (
+            Checkpoint::Before,
+            InvocationError::DeadlineBeforeStart,
+            InvocationError::CancelledBeforeStart,
+        ),
+        (
+            Checkpoint::InFlight,
+            InvocationError::DeadlineInFlight,
+            InvocationError::CancelledInFlight,
+        ),
+        (
+            Checkpoint::After,
+            InvocationError::DeadlineAfterReturn,
+            InvocationError::CancelledAfterReturn,
+        ),
+    ];
+    for (phase, deadline_error, cancel_error) in phases {
+        // The injected clock makes the boundaries exact; no scheduler delay
+        // can turn a deadline-only case into grant expiry.
+        assert_eq!(
+            session.check(
+                &grant,
+                &active,
+                deadline,
+                &|| deadline - Duration::from_nanos(1),
+                phase
+            ),
+            Ok(())
+        );
+        assert_eq!(
+            session.check(&grant, &active, deadline, &|| deadline, phase),
+            Err(deadline_error)
+        );
+        assert_eq!(
+            session.check(&grant, &cancelled, deadline, &|| deadline, phase),
+            Err(cancel_error)
+        );
+        assert_eq!(
+            session.check(&grant, &active, expires, &|| expires, phase),
+            Err(InvocationError::GrantExpired)
+        );
+        assert_eq!(
+            session.check(&grant, &cancelled, expires, &|| expires, phase),
+            Err(InvocationError::GrantExpired)
+        );
+    }
+    session.revoke()?;
+    for phase in [Checkpoint::Before, Checkpoint::InFlight, Checkpoint::After] {
+        assert_eq!(
+            session.check(&grant, &cancelled, expires, &|| expires, phase),
+            Err(InvocationError::Denied)
+        );
+    }
+    Ok(())
+}
+
+#[test]
 fn active_call_rejects_second_call_and_success_releases_slot() -> Result<(), InvocationError> {
     let (session, grant) = granted()?;
     let cancel = Cancellation::default();
