@@ -139,6 +139,14 @@ mod linux {
                 io::stdout().lock().write_all(&data)?;
             }
             "--fixed-stderr" => io::stderr().lock().write_all(b"synthetic failure")?,
+            "--fixed-stderr-with-summary" => {
+                io::stdout().lock().write_all(SYNTHETIC)?;
+                io::stderr().lock().write_all(b"synthetic failure")?;
+            }
+            "--fixed-invalid-schema" => {
+                io::stdout().lock().write_all(br#"{"raw":"unexpected"}"#)?
+            }
+            "--fixed-malformed" => io::stdout().lock().write_all(br#"{"captured_unix_ms":"#)?,
             "--fixed-failure" => std::process::exit(2),
             "--fixed-stall" => std::thread::sleep(Duration::from_secs(15)),
             _ => return Err("unknown fixed probe mode".into()),
