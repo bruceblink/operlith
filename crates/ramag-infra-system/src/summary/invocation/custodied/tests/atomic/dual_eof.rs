@@ -2,7 +2,7 @@
 //! No new descendant, signal target, or production authority is created.
 use super::*;
 
-fn retained_writer(pipe: &File) -> TestResult<OwnedFd> {
+pub(super) fn retained_writer(pipe: &File) -> TestResult<OwnedFd> {
     // Reopen only the test's own pipe, not a pathname selected by a
     // worker or a numeric PID learned from the scope.
     Ok(fs::open(
