@@ -97,7 +97,7 @@ fn collect_stream_success(executable: BorrowedFd<'_>) -> TestResult {
     let mut session = LocalSummarySession::new(NonZeroU64::MIN);
     let grant = ok(session.issue_local_grant(Duration::from_secs(10)))?;
     let cancel = Cancellation::default();
-    let admitted = ok(session.admit_custodied_fixture(&grant, REQUEST, &cancel, &mut fence))?;
+    let mut admitted = ok(session.admit_custodied_fixture(&grant, REQUEST, &cancel, &mut fence))?;
     ok(admitted.checkpoint())?;
     let fixture = AtomicFixture::spawn_with_mode(
         &group,
@@ -110,7 +110,10 @@ fn collect_stream_success(executable: BorrowedFd<'_>) -> TestResult {
     let actual: serde_json::Value = serde_json::from_slice(&result)?;
     let expected: serde_json::Value = serde_json::from_slice(DATA)?;
     assert_eq!(actual, expected);
-    assert_eq!(ok(session.poll_retained_child_reap())?, RetainedChildReap::NoRetainedOwner);
+    assert_eq!(
+        ok(session.poll_retained_child_reap())?,
+        RetainedChildReap::NoRetainedOwner
+    );
     assert_eq!(ok(fence.observe())?.occupancy, Occupancy::EmptyObserved);
     stdfs::remove_dir(&group.0)?;
     Ok(())
@@ -134,7 +137,10 @@ fn collect_live_success(
     let capacity = usize::try_from(actual)?;
     let observer_pipe = fcntl_dupfd_cloexec(pipe.as_fd(), 3)?;
     let (owner, observer) = fixture.adopt()?;
-    let CustodiedFixturePermit { permit, fence: bound } = admitted;
+    let CustodiedFixturePermit {
+        permit,
+        fence: bound,
+    } = admitted;
     ok(permit.bind_live_child(&owner, bound))?;
     let gate = fixture.gate.take().ok_or("gate already consumed")?;
     ok(permit.release_fixture_gate(&owner, bound, gate))?;
@@ -148,7 +154,9 @@ fn collect_live_success(
         )?
         .is_some()
         {
-            return Err(format!("stream exact producer exited before collection, queued={count}").into());
+            return Err(
+                format!("stream exact producer exited before collection, queued={count}").into(),
+            );
         }
         if count == capacity {
             assert_eq!(ok(bound.observe())?.occupancy, Occupancy::Populated);
