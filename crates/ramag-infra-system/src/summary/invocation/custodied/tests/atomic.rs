@@ -38,7 +38,7 @@ fn pipe() -> io::Result<(OwnedFd, OwnedFd)> {
 }
 
 mod child;
-use child::{Payload, child_body, close_ranges};
+use child::{Payload, SampleMode, child_body, close_ranges};
 
 // Only created from a successful clone3 syscall; never use an output slot
 // from a failed call. The temporary guard owns cleanup until adoption.
@@ -89,7 +89,13 @@ impl AtomicFixture {
         hold_after_start: bool,
         executable: Option<BorrowedFd<'_>>,
     ) -> TestResult<Self> {
-        Self::spawn_with_mode(group, fence, hold_after_start, executable, false)
+        Self::spawn_with_mode(
+            group,
+            fence,
+            hold_after_start,
+            executable,
+            SampleMode::Summary,
+        )
     }
 
     fn spawn_audited_sample(
@@ -97,7 +103,7 @@ impl AtomicFixture {
         fence: &CustodyFence,
         executable: BorrowedFd<'_>,
     ) -> TestResult<Self> {
-        Self::spawn_with_mode(group, fence, false, Some(executable), true)
+        Self::spawn_with_mode(group, fence, false, Some(executable), SampleMode::AuditFds)
     }
 
     fn spawn_with_mode(
@@ -105,7 +111,7 @@ impl AtomicFixture {
         fence: &CustodyFence,
         hold_after_start: bool,
         executable: Option<BorrowedFd<'_>>,
-        audit_fds: bool,
+        mode: SampleMode,
     ) -> TestResult<Self> {
         let scope = fs::open(
             &group.0,
@@ -130,7 +136,7 @@ impl AtomicFixture {
             Payload::Sample {
                 executable,
                 stderr,
-                audit_fds,
+                mode,
             }
         } else {
             Payload::Fixed { hold_after_start }

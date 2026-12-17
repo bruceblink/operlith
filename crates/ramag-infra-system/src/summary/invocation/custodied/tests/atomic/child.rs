@@ -1,6 +1,37 @@
 //! Fixed post-clone operations: raw syscalls only, no allocator.
 use super::*;
 
+// The only argv values the post-clone test fixture can select.
+// No request data or arbitrary command can enter the sealed exec path.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum SampleMode {
+    Summary,
+    AuditFds,
+    Exact,
+    Overflow,
+    Stderr,
+    StderrWithSummary,
+    Failure,
+    InvalidSchema,
+    Malformed,
+}
+
+impl SampleMode {
+    fn arg(self) -> &'static std::ffi::CStr {
+        match self {
+            Self::Summary => c"--fixed-sample",
+            Self::AuditFds => c"--fixed-sample-fd-audit",
+            Self::Exact => c"--fixed-exact",
+            Self::Overflow => c"--fixed-overflow",
+            Self::Stderr => c"--fixed-stderr",
+            Self::StderrWithSummary => c"--fixed-stderr-with-summary",
+            Self::Failure => c"--fixed-failure",
+            Self::InvalidSchema => c"--fixed-invalid-schema",
+            Self::Malformed => c"--fixed-malformed",
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(super) enum Payload {
     Fixed {
@@ -9,7 +40,7 @@ pub(super) enum Payload {
     Sample {
         executable: RawFd,
         stderr: RawFd,
-        audit_fds: bool,
+        mode: SampleMode,
     },
 }
 
@@ -94,7 +125,7 @@ pub(super) fn child_body(
         if let Payload::Sample {
             executable,
             stderr,
-            audit_fds,
+            mode,
         } = payload
         {
             if libc::dup2(output, 1) != 1 || libc::dup2(stderr, 2) != 2 {
@@ -102,14 +133,9 @@ pub(super) fn child_body(
             }
             // Only the previously pinned executable is admissible. No
             // request-derived argv, environment, or pathname survives.
-            let mode = if audit_fds {
-                c"--fixed-sample-fd-audit"
-            } else {
-                c"--fixed-sample"
-            };
             let argv = [
                 c"system_summary_process_probe".as_ptr(),
-                mode.as_ptr(),
+                mode.arg().as_ptr(),
                 std::ptr::null(),
             ];
             let envp: [*const libc::c_char; 1] = [std::ptr::null()];
