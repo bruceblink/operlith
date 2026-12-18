@@ -88,11 +88,31 @@ fn atomic_sealed_live_stream_rejects_and_reaps() -> TestResult {
         stdfs::remove_dir(&group.0)?;
     }
     collect_stream_success(image.descriptor())?;
-    collect_stream_cancel(image.descriptor())?;
+    for rejection in [StreamRejection::Cancel, StreamRejection::Deadline] {
+        collect_stream_policy_rejection(image.descriptor(), rejection)?;
+    }
     Ok(())
 }
 
-fn collect_stream_cancel(executable: BorrowedFd<'_>) -> TestResult {
+#[derive(Clone, Copy, Debug)]
+enum StreamRejection {
+    Cancel,
+    Deadline,
+}
+
+impl StreamRejection {
+    fn error(self) -> InvocationError {
+        match self {
+            Self::Cancel => InvocationError::CancelledInFlight,
+            Self::Deadline => InvocationError::DeadlineInFlight,
+        }
+    }
+}
+
+fn collect_stream_policy_rejection(
+    executable: BorrowedFd<'_>,
+    rejection: StreamRejection,
+) -> TestResult {
     let group = Group::new()?;
     let (mut fence, _peer) = group.fence()?;
     let mut session = LocalSummarySession::new(NonZeroU64::MIN);
@@ -107,21 +127,32 @@ fn collect_stream_cancel(executable: BorrowedFd<'_>) -> TestResult {
         Some(executable),
         SampleMode::StreamExact,
     )?;
-    let result = collect_live_cancel(admitted, fixture)?;
-    assert_eq!(result, Err(InvocationError::CancelledInFlight));
+    let result = collect_live_policy_rejection(admitted, fixture, rejection)?;
+    assert_eq!(result, Err(rejection.error()), "{rejection:?}");
     assert_eq!(
         ok(session.poll_retained_child_reap())?,
         RetainedChildReap::NoRetainedOwner
     );
     assert_eq!(ok(fence.observe())?.occupancy, Occupancy::EmptyObserved);
+    assert!(!fence.is_blocked());
+    assert!(
+        stdfs::read_to_string(group.0.join("cgroup.procs"))?
+            .trim()
+            .is_empty()
+    );
     let _fresh = ok(session.issue_local_grant(Duration::from_secs(10)))?;
+    assert_eq!(
+        session.invoke(&grant, REQUEST, &Cancellation::default()),
+        Err(InvocationError::Denied)
+    );
     stdfs::remove_dir(&group.0)?;
     Ok(())
 }
 
-fn collect_live_cancel(
+fn collect_live_policy_rejection(
     admitted: CustodiedFixturePermit<'_>,
     mut fixture: AtomicFixture,
+    rejection: StreamRejection,
 ) -> TestResult<Result<Vec<u8>, InvocationError>> {
     let pipe = fixture.stdout.as_ref().ok_or("stdout unavailable")?;
     let fd = pipe.as_raw_fd();
@@ -131,13 +162,15 @@ fn collect_live_cancel(
     }
     let actual = unsafe { libc::fcntl(fd, libc::F_GETPIPE_SZ) };
     if actual != capacity || usize::try_from(actual)? >= MAX_RESULT_BYTES {
-        return Err(format!("unexpected cancel pipe capacity {capacity}/{actual}").into());
+        return Err(
+            format!("unexpected policy rejection pipe capacity {capacity}/{actual}").into(),
+        );
     }
     let capacity = usize::try_from(actual)?;
     let observer_pipe = fcntl_dupfd_cloexec(pipe.as_fd(), 3)?;
     let (owner, observer) = fixture.adopt()?;
     let CustodiedFixturePermit {
-        permit,
+        mut permit,
         fence: bound,
     } = admitted;
     ok(permit.bind_live_child(&owner, bound))?;
@@ -152,21 +185,29 @@ fn collect_live_cancel(
         )?
         .is_some()
         {
-            return Err(
-                format!("cancel producer exited before cancellation, queued={count}").into(),
-            );
+            return Err(format!(
+                "policy rejection producer exited before collection, queued={count}"
+            )
+            .into());
         }
         if count == capacity {
             assert_eq!(ok(bound.observe())?.occupancy, Occupancy::Populated);
             break;
         }
         if Instant::now() >= deadline {
-            return Err(format!("cancel pipe not full, queued={count}/{capacity}").into());
+            return Err(
+                format!("policy rejection pipe not full, queued={count}/{capacity}").into(),
+            );
         }
         std::thread::sleep(Duration::from_millis(2));
     }
     drop(observer_pipe);
-    permit.cancellation.cancel();
+    // Move only the test permit deadline after proving a live blocked producer.
+    // This avoids wall-clock sleeps and does not change the production budget.
+    match rejection {
+        StreamRejection::Cancel => permit.cancellation.cancel(),
+        StreamRejection::Deadline => permit.deadline = Instant::now(),
+    }
     let result = permit.run_owned_child_with(owner, Some(bound), None);
     verify_reaped(&observer);
     let mut marker = Vec::new();
