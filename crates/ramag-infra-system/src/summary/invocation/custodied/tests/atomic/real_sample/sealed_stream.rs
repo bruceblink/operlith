@@ -98,6 +98,14 @@ fn atomic_sealed_live_stream_rejects_and_reaps() -> TestResult {
     ] {
         collect_stream_policy_rejection(image.descriptor(), rejection)?;
     }
+    for rejection in [
+        StreamRejection::Cancel,
+        StreamRejection::Deadline,
+        StreamRejection::Revoke,
+        StreamRejection::ExpireGrant,
+    ] {
+        collect_stream_residual_rejection(image.descriptor(), rejection)?;
+    }
     Ok(())
 }
 
@@ -146,7 +154,7 @@ fn collect_stream_policy_rejection(
         Some(executable),
         SampleMode::StreamExact,
     )?;
-    let result = collect_live_policy_rejection(admitted, fixture, rejection, &mut peer)?;
+    let result = collect_live_policy_rejection(admitted, fixture, rejection, &mut peer, None)?;
     assert_eq!(result, Err(rejection.error()), "{rejection:?}");
     assert_eq!(
         ok(session.poll_retained_child_reap())?,
@@ -208,11 +216,72 @@ fn collect_stream_policy_rejection(
     Ok(())
 }
 
+fn collect_stream_residual_rejection(
+    executable: BorrowedFd<'_>,
+    rejection: StreamRejection,
+) -> TestResult {
+    let group = Group::new()?;
+    let (mut fence, peer) = group.fence()?;
+    let mut peer = Some(peer);
+    let mut session = LocalSummarySession::new(NonZeroU64::MIN);
+    let grant = ok(session.issue_local_grant(Duration::from_secs(10)))?;
+    let cancel = Cancellation::default();
+    let mut admitted = ok(session.admit_custodied_fixture(&grant, REQUEST, &cancel, &mut fence))?;
+    ok(admitted.checkpoint())?;
+    let fixture = AtomicFixture::spawn_with_mode(
+        &group,
+        admitted.fence,
+        false,
+        Some(executable),
+        SampleMode::StreamExact,
+    )?;
+    let mut residual = None;
+    let result = collect_live_policy_rejection(
+        admitted,
+        fixture,
+        rejection,
+        &mut peer,
+        Some((&group, &mut residual)),
+    )?;
+    assert_eq!(
+        result,
+        Err(InvocationError::ChildScopeUnconfirmed),
+        "{rejection:?}"
+    );
+    assert!(peer.is_some());
+    assert!(!fence.is_blocked());
+    assert_eq!(
+        ok(session.poll_retained_child_reap())?,
+        RetainedChildReap::NoRetainedOwner
+    );
+    let mut held = residual.ok_or("missing independent residual owner")?;
+    held.assert_live()?;
+    assert_eq!(ok(fence.observe())?.occupancy, Occupancy::Populated);
+    let assert_disabled = |session: &mut LocalSummarySession| {
+        assert_eq!(
+            session.invoke(&grant, REQUEST, &Cancellation::default()),
+            Err(InvocationError::StateUnavailable)
+        );
+        assert_eq!(
+            session.issue_local_grant(Duration::from_secs(1)).err(),
+            Some(InvocationError::StateUnavailable)
+        );
+    };
+    assert_disabled(&mut session);
+    // Only the independently owning fixture may reap its residual member.
+    held.cleanup()?;
+    assert_eq!(ok(fence.observe())?.occupancy, Occupancy::EmptyObserved);
+    assert_disabled(&mut session);
+    stdfs::remove_dir(&group.0)?;
+    Ok(())
+}
+
 fn collect_live_policy_rejection(
     admitted: CustodiedFixturePermit<'_>,
     mut fixture: AtomicFixture,
     rejection: StreamRejection,
     peer: &mut Option<UnixStream>,
+    residual: Option<(&Group, &mut Option<HeldChild>)>,
 ) -> TestResult<Result<Vec<u8>, InvocationError>> {
     let pipe = fixture.stdout.as_ref().ok_or("stdout unavailable")?;
     let fd = pipe.as_raw_fd();
@@ -262,6 +331,20 @@ fn collect_live_policy_rejection(
         std::thread::sleep(Duration::from_millis(2));
     }
     drop(observer_pipe);
+    // Introduce an independently owned member only after proving the
+    // sealed producer is alive and its private output pipe is full.
+    if let Some((group, slot)) = residual {
+        let mut held = HeldChild::join(group)?;
+        held.assert_live()?;
+        assert!(
+            waitid(
+                WaitId::PidFd(observer.as_fd()),
+                WaitIdOptions::EXITED | WaitIdOptions::NOHANG | WaitIdOptions::NOWAIT,
+            )?
+            .is_none()
+        );
+        *slot = Some(held);
+    }
     // Change policy only after proving a live blocked producer. The test-only
     // expiry injections do not change production budgets.
     match rejection {
