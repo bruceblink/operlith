@@ -93,6 +93,8 @@ fn atomic_sealed_live_stream_rejects_and_reaps() -> TestResult {
         StreamRejection::Deadline,
         StreamRejection::Revoke,
         StreamRejection::ExpireGrant,
+        StreamRejection::LoseCustody,
+        StreamRejection::RevokeAndLoseCustody,
     ] {
         collect_stream_policy_rejection(image.descriptor(), rejection)?;
     }
@@ -105,15 +107,22 @@ enum StreamRejection {
     Deadline,
     Revoke,
     ExpireGrant,
+    LoseCustody,
+    RevokeAndLoseCustody,
 }
 
 impl StreamRejection {
+    fn loses_custody(self) -> bool {
+        matches!(self, Self::LoseCustody | Self::RevokeAndLoseCustody)
+    }
+
     fn error(self) -> InvocationError {
         match self {
             Self::Cancel => InvocationError::CancelledInFlight,
             Self::Deadline => InvocationError::DeadlineInFlight,
             Self::Revoke => InvocationError::Denied,
             Self::ExpireGrant => InvocationError::GrantExpired,
+            Self::LoseCustody | Self::RevokeAndLoseCustody => InvocationError::CustodyUnavailable,
         }
     }
 }
@@ -123,7 +132,8 @@ fn collect_stream_policy_rejection(
     rejection: StreamRejection,
 ) -> TestResult {
     let group = Group::new()?;
-    let (mut fence, _peer) = group.fence()?;
+    let (mut fence, peer) = group.fence()?;
+    let mut peer = Some(peer);
     let mut session = LocalSummarySession::new(NonZeroU64::MIN);
     let grant = ok(session.issue_local_grant(Duration::from_secs(10)))?;
     let cancel = Cancellation::default();
@@ -136,19 +146,35 @@ fn collect_stream_policy_rejection(
         Some(executable),
         SampleMode::StreamExact,
     )?;
-    let result = collect_live_policy_rejection(admitted, fixture, rejection)?;
+    let result = collect_live_policy_rejection(admitted, fixture, rejection, &mut peer)?;
     assert_eq!(result, Err(rejection.error()), "{rejection:?}");
     assert_eq!(
         ok(session.poll_retained_child_reap())?,
         RetainedChildReap::NoRetainedOwner
     );
-    assert_eq!(ok(fence.observe())?.occupancy, Occupancy::EmptyObserved);
-    assert!(!fence.is_blocked());
     assert!(
         stdfs::read_to_string(group.0.join("cgroup.procs"))?
             .trim()
             .is_empty()
     );
+    if rejection.loses_custody() {
+        assert!(peer.is_none());
+        assert!(fence.is_blocked());
+        assert!(fence.observe().is_err());
+        assert_eq!(
+            session.invoke(&grant, REQUEST, &Cancellation::default()),
+            Err(InvocationError::StateUnavailable)
+        );
+        assert_eq!(
+            session.issue_local_grant(Duration::from_secs(1)).err(),
+            Some(InvocationError::StateUnavailable)
+        );
+        stdfs::remove_dir(&group.0)?;
+        return Ok(());
+    }
+    assert!(peer.is_some());
+    assert!(!fence.is_blocked());
+    assert_eq!(ok(fence.observe())?.occupancy, Occupancy::EmptyObserved);
     let fresh = ok(session.issue_local_grant(Duration::from_secs(10)))?;
     let fresh_cancel = Cancellation::default();
     assert_eq!(
@@ -186,6 +212,7 @@ fn collect_live_policy_rejection(
     admitted: CustodiedFixturePermit<'_>,
     mut fixture: AtomicFixture,
     rejection: StreamRejection,
+    peer: &mut Option<UnixStream>,
 ) -> TestResult<Result<Vec<u8>, InvocationError>> {
     let pipe = fixture.stdout.as_ref().ok_or("stdout unavailable")?;
     let fd = pipe.as_raw_fd();
@@ -241,6 +268,11 @@ fn collect_live_policy_rejection(
         StreamRejection::Cancel => permit.cancellation.cancel(),
         StreamRejection::Deadline => permit.deadline = Instant::now(),
         StreamRejection::Revoke => ok(permit.session.revoke())?,
+        StreamRejection::LoseCustody => drop(peer.take()),
+        StreamRejection::RevokeAndLoseCustody => {
+            ok(permit.session.revoke())?;
+            drop(peer.take());
+        }
         StreamRejection::ExpireGrant => {
             let mut lease = ok(lock_available(&permit.session.lease))?;
             lease.as_mut().ok_or("fixture lease missing")?.expires = Instant::now();
