@@ -88,7 +88,12 @@ fn atomic_sealed_live_stream_rejects_and_reaps() -> TestResult {
         stdfs::remove_dir(&group.0)?;
     }
     collect_stream_success(image.descriptor())?;
-    for rejection in [StreamRejection::Cancel, StreamRejection::Deadline] {
+    for rejection in [
+        StreamRejection::Cancel,
+        StreamRejection::Deadline,
+        StreamRejection::Revoke,
+        StreamRejection::ExpireGrant,
+    ] {
         collect_stream_policy_rejection(image.descriptor(), rejection)?;
     }
     Ok(())
@@ -98,6 +103,8 @@ fn atomic_sealed_live_stream_rejects_and_reaps() -> TestResult {
 enum StreamRejection {
     Cancel,
     Deadline,
+    Revoke,
+    ExpireGrant,
 }
 
 impl StreamRejection {
@@ -105,6 +112,8 @@ impl StreamRejection {
         match self {
             Self::Cancel => InvocationError::CancelledInFlight,
             Self::Deadline => InvocationError::DeadlineInFlight,
+            Self::Revoke => InvocationError::Denied,
+            Self::ExpireGrant => InvocationError::GrantExpired,
         }
     }
 }
@@ -140,11 +149,35 @@ fn collect_stream_policy_rejection(
             .trim()
             .is_empty()
     );
-    let _fresh = ok(session.issue_local_grant(Duration::from_secs(10)))?;
+    let fresh = ok(session.issue_local_grant(Duration::from_secs(10)))?;
+    let fresh_cancel = Cancellation::default();
     assert_eq!(
-        session.invoke(&grant, REQUEST, &Cancellation::default()),
+        session.invoke(&grant, REQUEST, &fresh_cancel),
         Err(InvocationError::Denied)
     );
+    // A replacement grant must actually execute in a different empty scope.
+    let next_group = Group::new()?;
+    let (mut next_fence, next_peer) = next_group.fence()?;
+    let mut next_peer = Some(next_peer);
+    assert_ne!(fence.identity(), next_fence.identity());
+    let mut next =
+        ok(session.admit_custodied_fixture(&fresh, REQUEST, &fresh_cancel, &mut next_fence))?;
+    ok(next.checkpoint())?;
+    let fixture = AtomicFixture::spawn_with(&next_group, next.fence, false, Some(executable))?;
+    let (result, observer) = finish(next, fixture, StartCase::Success, &mut next_peer)
+        .map_err(|e| format!("fresh summary after {rejection:?}: {e}"))?;
+    verify_reaped(&observer);
+    assert_summary(&result.map_err(|e| format!("fresh summary after {rejection:?}: {e:?}"))?)?;
+    assert_eq!(
+        ok(session.poll_retained_child_reap())?,
+        RetainedChildReap::NoRetainedOwner
+    );
+    assert_eq!(
+        ok(next_fence.observe())?.occupancy,
+        Occupancy::EmptyObserved
+    );
+    assert_eq!(ok(fence.observe())?.occupancy, Occupancy::EmptyObserved);
+    stdfs::remove_dir(&next_group.0)?;
     stdfs::remove_dir(&group.0)?;
     Ok(())
 }
@@ -202,11 +235,16 @@ fn collect_live_policy_rejection(
         std::thread::sleep(Duration::from_millis(2));
     }
     drop(observer_pipe);
-    // Move only the test permit deadline after proving a live blocked producer.
-    // This avoids wall-clock sleeps and does not change the production budget.
+    // Change policy only after proving a live blocked producer. The test-only
+    // expiry injections do not change production budgets.
     match rejection {
         StreamRejection::Cancel => permit.cancellation.cancel(),
         StreamRejection::Deadline => permit.deadline = Instant::now(),
+        StreamRejection::Revoke => ok(permit.session.revoke())?,
+        StreamRejection::ExpireGrant => {
+            let mut lease = ok(lock_available(&permit.session.lease))?;
+            lease.as_mut().ok_or("fixture lease missing")?.expires = Instant::now();
+        }
     }
     let result = permit.run_owned_child_with(owner, Some(bound), None);
     verify_reaped(&observer);
