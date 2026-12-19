@@ -1,5 +1,5 @@
 pub mod counters;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "windows"))]
 pub mod summary;
 mod types;
 pub use types::*;

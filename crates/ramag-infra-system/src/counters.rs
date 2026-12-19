@@ -123,9 +123,9 @@ pub(crate) fn delta(a: &RawObservation, b: &RawObservation, key: &str) -> Result
         .and_then(|(b, a)| b.checked_sub(*a))
         .ok_or_else(|| format!("Counter {key} missing or decreased; baseline reset"))
 }
-/// Shared Linux CPU aggregate/per-core delta semantics, excluding guest
-/// counters already counted by user and nice. Input is the first eight fields.
-#[cfg(target_os = "linux")]
+/// Shared CPU delta semantics, excluding guest counters already counted by user
+/// and nice. Windows maps user, idle, and non-idle kernel deltas into these slots.
+#[cfg(any(target_os = "linux", target_os = "windows"))]
 pub(crate) fn cpu_usage_from_deltas(deltas: &[u64]) -> Result<f64, String> {
     let [_, _, _, idle, iowait, _, _, _] = deltas else {
         return Err("CPU counter count mismatch".into());

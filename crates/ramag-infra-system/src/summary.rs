@@ -1,23 +1,37 @@
-//! Linux-only, bounded CPU/memory summary sampling for the J1-A prototype.
+//! Bounded Linux and Windows CPU/memory summary sampling for the J1-A prototype.
 //! This is a synchronous source primitive, not an authorized capability,
 //! Worker endpoint, background sampler, or proof of cancellable execution.
 //! It never constructs HostCollector or consumes SamplingService snapshots.
 
-use crate::{Availability, counters::cpu_usage_from_deltas};
+use crate::Availability;
+#[cfg(target_os = "linux")]
+use crate::counters::cpu_usage_from_deltas;
+#[cfg(target_os = "linux")]
 use rustix::fs::{FileType, Mode, OFlags, PROC_SUPER_MAGIC, fstat, fstatfs, open};
 use serde::Serialize;
+#[cfg(target_os = "linux")]
 use std::{
     fs::File,
     io::{self, Read},
     time::{SystemTime, UNIX_EPOCH},
 };
 
+#[cfg(target_os = "linux")]
 pub mod invocation;
+#[cfg(target_os = "linux")]
 pub mod scope_recovery;
+#[cfg(target_os = "windows")]
+mod windows;
+#[cfg(target_os = "linux")]
 pub mod worker_image;
+#[cfg(target_os = "windows")]
+pub use windows::WindowsSummarySampler;
 
+#[cfg(target_os = "linux")]
 const MAX_CPU_LINE: usize = 512;
+#[cfg(target_os = "linux")]
 const MAX_MEMORY_LINE: usize = 256;
+#[cfg(target_os = "linux")]
 const MAX_MEMORY_PREFIX: usize = 4096;
 
 #[derive(Debug, Serialize)]
@@ -58,10 +72,12 @@ pub struct SystemSummary {
 /// A single caller-owned CPU baseline. Failed reads invalidate continuity.
 /// No snapshot cache, external resource handles, or background tasks.
 #[derive(Default)]
+#[cfg(target_os = "linux")]
 pub struct LinuxSummarySampler {
     previous_cpu: Option<[u64; 8]>,
 }
 
+#[cfg(target_os = "linux")]
 impl LinuxSummarySampler {
     /// Read only fixed procfs sources, then return scalar summary fields.
     /// The caller must establish authorization and execution budgets before
@@ -124,6 +140,7 @@ impl LinuxSummarySampler {
     }
 }
 
+#[cfg(target_os = "linux")]
 fn open_proc(path: &'static str) -> Result<File, Availability> {
     let fd = open(
         path,
@@ -145,6 +162,7 @@ fn open_proc(path: &'static str) -> Result<File, Availability> {
 
 // Avoid a buffered read-ahead into per-core CPU or other memory records.
 // The shared byte budget also bounds traversal of a malformed source.
+#[cfg(target_os = "linux")]
 fn line(
     reader: &mut impl Read,
     buffer: &mut [u8],
@@ -170,6 +188,7 @@ fn line(
     }
 }
 
+#[cfg(target_os = "linux")]
 fn read_cpu(mut reader: impl Read) -> Result<[u64; 8], Availability> {
     let mut buffer = [0; MAX_CPU_LINE];
     let mut remaining = MAX_CPU_LINE + 1;
@@ -196,6 +215,7 @@ fn read_cpu(mut reader: impl Read) -> Result<[u64; 8], Availability> {
     Ok(values)
 }
 
+#[cfg(target_os = "linux")]
 fn read_memory(mut reader: impl Read) -> Result<MemoryBytes, Availability> {
     let mut buffer = [0; MAX_MEMORY_LINE];
     let mut remaining = MAX_MEMORY_PREFIX;
@@ -238,5 +258,5 @@ fn read_memory(mut reader: impl Read) -> Result<MemoryBytes, Availability> {
     Err(Availability::Unavailable)
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "linux"))]
 mod tests;

@@ -85,6 +85,13 @@ PAP 的 `system.get_metrics` 使用 `synthetic:system`，只产生合成结果�
 - 本地验收：Sprite Linux stable 1.100.1，`cargo tree --locked -p ramag-infra-system -e normal` 无 GPUI；`cargo fmt-check`、`make size-check log-check`、`cargo clippy --locked -p ramag-infra-system --all-targets -- -D warnings`、`cargo test --locked -p ramag-infra-system --lib -- --test-threads=1` 均通过，172 项测试通过。新增四项覆盖读取边界、非法/缺失/超限源、预热/回退/失败恢复、输出字段。`cargo run --locked -p ramag-infra-system --example system_summary_probe` 实际返回两份摘要，首次 CPU WarmingUp、第二次 Available，输出含换行 367 字节。示例为显式本地探针，不是 Worker/CLI 能力入口。
 - 未验证：Windows/MSVC、macOS 实际采样、系统调用级别读取范围追踪、完整授权与资源代次、请求级期限与取消回收、输入/输出上限负向和并发拒绝；同步读取不证明硬截止或可抢占。不开始 J1-B，不将此候选计作 J1-A 完整验收。回滚只撤销摘要模块、测试/示例、共享 CPU 公式抽取及本记录，保留原完整采集路径和发布历史。
 
+#### J1-A Windows CPU/物理内存摘要采样源候选（2026-12-19）
+
+- [`summary::WindowsSummarySampler`](../crates/ramag-infra-system/src/summary/windows.rs) 是调用者持有基线的同步采样源。只有 `GetActiveProcessorGroupCount()` 返回 1 时才调用 `GetSystemTimes()`；返回 0 或多个处理器组时，CPU 为 `Unavailable`，不把主处理器组数据当作整机结果。`GetSystemTimes()` 返回的内核时间（kernel time）包含空闲时间（idle）；采样源先拆出空闲时间，再复用共享 CPU 差值公式。`GlobalMemoryStatusEx()` 的返回结构只取用 `ullTotalPhys` 和 `ullAvailPhys`，按 `used = total - available` 返回字节；总量为零或可用量大于总量时返回 `Failed`。
+- 采样源不调用 `HostCollector` 或 `SamplingService`，不读取逐核、进程、用户、网络、磁盘、设备或其他指标，不创建后台线程、IPC、摘要结果缓存或 Agent 能力。CPU 失败时清除基线；内存和 CPU 可用性分别记录。Windows 示例为显式本地探针：[system_summary_windows_probe.rs](../crates/ramag-infra-system/examples/system_summary_windows_probe.rs)。
+- 验收环境为 Windows x64 MSVC、Rust stable `1.100.1`。`cargo fmt --all -- --check`、workspace 全目标 `cargo check`、严格 Clippy、workspace 测试、`ramag-bin` 构建及源码尺寸检查通过。调整 `serde_json` 的依赖范围后，复跑全目标检查、严格 Clippy、构建和 `ramag-infra-system` Windows 全目标测试，其中库测试 138 项通过、1 项忽略。实际 Windows 示例取得 CPU 首次 `WarmingUp`、后续 `Available`，百分比和物理内存字节数均在有效范围。`cargo tree --locked -p ramag-infra-system -e normal` 不含 GPUI。WSL `Ubuntu-24.04`、Linux stable `1.100.1` 的系统监控库测试 254 项通过、81 项忽略；原 Linux 示例仍取得首次 `WarmingUp` 和后续有效 CPU/内存摘要。生产代码仅在 Linux 依赖 `serde_json`，全平台测试和 Windows 示例通过开发依赖使用它。`Cargo.lock` 未变化。
+- 多处理器组拒绝由传入组数为 0 和 2 的单元测试覆盖；本机实际 Windows 示例走单组路径。未取得多组硬件采样、系统调用追踪或 macOS 采样证据。此候选不覆盖准入、隔离执行、请求取消和实际回收；J1-A 保持开放，J1-B 不开始。回滚范围为 Windows 采样模块、共享摘要模块的 Windows 条件导出、Windows 回归和示例、依赖声明及本节记录；Linux 采样实现和完整快照路径保持不变。
+
 #### J1-A 本地准入与结果预算候选（2026-12-13）
 
 PR #50 已合并，确切受测 main `f63b06cc5cbd10d41acb6bb81669327a60b5a497` 的 [Desktop CI](https://github.com/bruceblink/ramag-platform/actions/runs/49089338542) 四作业成功，Linux 172 项系统监控测试通过。此证据只关闭 Linux 同步采样源。
