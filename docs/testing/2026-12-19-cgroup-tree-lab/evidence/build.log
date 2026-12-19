@@ -1,0 +1,35 @@
+rustc 1.100.1 (20ddd0171 2026-11-25)
+cargo 1.100.1 (3acc79c0c 2026-11-05)
+   Compiling cgroup-tree-lab v0.1.0 (/home/sprite/workspace/cgroup-tree-lab-20261219-4d1Vzl)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.57s
+     Running unittests src/lib.rs (target/debug/build/cgroup-tree-lab/08a94693bc58be0d/out/cgroup_tree_lab-08a94693bc58be0d)
+
+running 5 tests
+test tests::cancellation_orderings ... ok
+test tests::all_evidence_combinations ... ok
+test tests::no_reauthorization_after_custody_loss ... ok
+test tests::parser_fail_closed ... ok
+test tests::root_empty_is_not_subtree_empty ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/debug/build/cgroup-tree-lab/8ed385e144ac3e90/out/cgroup_tree_lab-8ed385e144ac3e90)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests cgroup_tree_lab
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+    Checking cgroup-tree-lab v0.1.0 (/home/sprite/workspace/cgroup-tree-lab-20261219-4d1Vzl)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.23s
+   Compiling cgroup-tree-lab v0.1.0 (/home/sprite/workspace/cgroup-tree-lab-20261219-4d1Vzl)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.42s
+9d02cf8fcf3b865e0bc63f93cdfcb1f2cb4cddadad9540e15c346bcb6d9d51ea  Cargo.toml
+17dcc9ddad41642490c73f3bbcc194e35d5bdf64cf2dfe07400ec598458e5799  Cargo.lock
+1a28b66910f3adf7892c2dd7749705293bed536f10fc499b627ebbc4f378008a  src/lib.rs
+2e2c4520246c7ad667e5252c163436a75d2cd7df30edfdf90d7feccb2ea0efc6  src/main.rs

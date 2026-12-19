@@ -1,0 +1,10 @@
+record validation: PASS
+native cases: 30; scopes removed: 30
+nested 5/5; adopted: [2, 2, 2, 2, 2]
+pidfd-only 5/5; adopted: [2, 2, 2, 2, 2]
+parent-exit 5/5; adopted: [2, 2, 2, 2, 2]
+race-before-release 5/5; adopted: [2, 2, 2, 2, 2]
+race-after-fork 5/5; adopted: [4, 4, 4, 4, 4]
+race-release 5/5; adopted: [2, 2, 2, 2, 2]
+direct reaped: 30 adopted reaped: 70
+drain_us min / median / max: 2230 2300.5 2448
