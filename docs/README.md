@@ -23,6 +23,7 @@
 ## 历史证据与版本
 
 [2026-10-06 测试报告](testing/2026-10-06-ui-integration-test-report.md)保留当次测试和数据恢复记录。
+[2026-12-19 Rust/Linux cgroup v2 完整进程树回收研究](testing/2026-12-19-cgroup-tree-lab/RESEARCH.md)保留独立实验、[复跑说明](testing/2026-12-19-cgroup-tree-lab/README.md)、源码和原始证据，不改变主线验收状态。
 测试报告与截图按日期或版本命名，不参加现行说明文档的编号。
 [版本变更记录](../CHANGELOG.md)保留已交付版本的用户可见变化。
 

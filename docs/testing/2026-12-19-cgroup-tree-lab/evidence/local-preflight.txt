@@ -1,0 +1,6 @@
+0::/
+Linux fb6650ea154a 6.18.64 #1 SMP Fri Nov 20 00:21:14 UTC 2026 x86_64 GNU/Linux
+uid=1000(agent) gid=1000(agent) groups=1000(agent)
+rustc unavailable
+cargo unavailable
+cgroup mount unavailable

@@ -1,0 +1,137 @@
+uid=1001(sprite) gid=1001(sprite) groups=1001(sprite)
+0::/pr113-live-deadline-569/cg-tree-experiment-2SwALn
+round=1
+scope=/sys/fs/cgroup/pr113-live-deadline-569/cg-tree-experiment-2SwALn/cg-tree-lab-20581-1797645753172275984
+nested: pre root=1 nested=2 populated=1 leader_waitable=false nonchild_wait=ECHILD
+nested: kill_write=ok populated=0 root=0 nested=0 direct_reaped=1 adopted_reaped=2 drain_us=2289 ECHILD=true
+nested: scope_removed=true
+scope=/sys/fs/cgroup/pr113-live-deadline-569/cg-tree-experiment-2SwALn/cg-tree-lab-20581-1797645753182204804
+pidfd-only: pre root=1 nested=2 populated=1 leader_waitable=false nonchild_wait=ECHILD
+pidfd-only: leader_reaped=true root=0 nested=2 populated=1
+pidfd-only: kill_write=ok populated=0 root=0 nested=0 direct_reaped=1 adopted_reaped=2 drain_us=2312 ECHILD=true
+pidfd-only: scope_removed=true
+scope=/sys/fs/cgroup/pr113-live-deadline-569/cg-tree-experiment-2SwALn/cg-tree-lab-20581-1797645753194549274
+parent-exit: pre root=1 nested=2 populated=1 leader_waitable=false nonchild_wait=ECHILD
+parent-exit: leader_reaped=true root=0 nested=2 populated=1
+parent-exit: kill_write=ok populated=0 root=0 nested=0 direct_reaped=1 adopted_reaped=2 drain_us=2448 ECHILD=true
+parent-exit: scope_removed=true
+scope=/sys/fs/cgroup/pr113-live-deadline-569/cg-tree-experiment-2SwALn/cg-tree-lab-20581-1797645753209341184
+race-before-release: pre root=1 nested=2 populated=1 leader_waitable=false nonchild_wait=ECHILD
+race-before-release: kill_write=ok populated=0 root=0 nested=0 direct_reaped=1 adopted_reaped=2 drain_us=2316 ECHILD=true
+race-before-release: scope_removed=true
+scope=/sys/fs/cgroup/pr113-live-deadline-569/cg-tree-experiment-2SwALn/cg-tree-lab-20581-1797645753219263024
+race-after-fork: pre root=1 nested=2 populated=1 leader_waitable=false nonchild_wait=ECHILD
+race-after-fork: kill_write=ok populated=0 root=0 nested=0 direct_reaped=1 adopted_reaped=4 drain_us=2330 ECHILD=true
+race-after-fork: scope_removed=true
+scope=/sys/fs/cgroup/pr113-live-deadline-569/cg-tree-experiment-2SwALn/cg-tree-lab-20581-1797645753235481474
+race-release: pre root=1 nested=2 populated=1 leader_waitable=false nonchild_wait=ECHILD
+race-release: kill_write=ok populated=0 root=0 nested=0 direct_reaped=1 adopted_reaped=2 drain_us=2397 ECHILD=true
+race-release: scope_removed=true
+round=2
+scope=/sys/fs/cgroup/pr113-live-deadline-569/cg-tree-experiment-2SwALn/cg-tree-lab-20581-1797645753245320014
+nested: pre root=1 nested=2 populated=1 leader_waitable=false nonchild_wait=ECHILD
+nested: kill_write=ok populated=0 root=0 nested=0 direct_reaped=1 adopted_reaped=2 drain_us=2262 ECHILD=true
+nested: scope_removed=true
+scope=/sys/fs/cgroup/pr113-live-deadline-569/cg-tree-experiment-2SwALn/cg-tree-lab-20581-1797645753254984934
+pidfd-only: pre root=1 nested=2 populated=1 leader_waitable=false nonchild_wait=ECHILD
+pidfd-only: leader_reaped=true root=0 nested=2 populated=1
+pidfd-only: kill_write=ok populated=0 root=0 nested=0 direct_reaped=1 adopted_reaped=2 drain_us=2298 ECHILD=true
+pidfd-only: scope_removed=true
+scope=/sys/fs/cgroup/pr113-live-deadline-569/cg-tree-experiment-2SwALn/cg-tree-lab-20581-1797645753266922314
+parent-exit: pre root=1 nested=2 populated=1 leader_waitable=false nonchild_wait=ECHILD
+parent-exit: leader_reaped=true root=0 nested=2 populated=1
+parent-exit: kill_write=ok populated=0 root=0 nested=0 direct_reaped=1 adopted_reaped=2 drain_us=2338 ECHILD=true
+parent-exit: scope_removed=true
+scope=/sys/fs/cgroup/pr113-live-deadline-569/cg-tree-experiment-2SwALn/cg-tree-lab-20581-1797645753279535404
+race-before-release: pre root=1 nested=2 populated=1 leader_waitable=false nonchild_wait=ECHILD
+race-before-release: kill_write=ok populated=0 root=0 nested=0 direct_reaped=1 adopted_reaped=2 drain_us=2370 ECHILD=true
+race-before-release: scope_removed=true
+scope=/sys/fs/cgroup/pr113-live-deadline-569/cg-tree-experiment-2SwALn/cg-tree-lab-20581-1797645753289378554
+race-after-fork: pre root=1 nested=2 populated=1 leader_waitable=false nonchild_wait=ECHILD
+race-after-fork: kill_write=ok populated=0 root=0 nested=0 direct_reaped=1 adopted_reaped=4 drain_us=2309 ECHILD=true
+race-after-fork: scope_removed=true
+scope=/sys/fs/cgroup/pr113-live-deadline-569/cg-tree-experiment-2SwALn/cg-tree-lab-20581-1797645753305431704
+race-release: pre root=1 nested=2 populated=1 leader_waitable=false nonchild_wait=ECHILD
+race-release: kill_write=ok populated=0 root=0 nested=0 direct_reaped=1 adopted_reaped=2 drain_us=2291 ECHILD=true
+race-release: scope_removed=true
+round=3
+scope=/sys/fs/cgroup/pr113-live-deadline-569/cg-tree-experiment-2SwALn/cg-tree-lab-20581-1797645753315248404
+nested: pre root=1 nested=2 populated=1 leader_waitable=false nonchild_wait=ECHILD
+nested: kill_write=ok populated=0 root=0 nested=0 direct_reaped=1 adopted_reaped=2 drain_us=2294 ECHILD=true
+nested: scope_removed=true
+scope=/sys/fs/cgroup/pr113-live-deadline-569/cg-tree-experiment-2SwALn/cg-tree-lab-20581-1797645753324743344
+pidfd-only: pre root=1 nested=2 populated=1 leader_waitable=false nonchild_wait=ECHILD
+pidfd-only: leader_reaped=true root=0 nested=2 populated=1
+pidfd-only: kill_write=ok populated=0 root=0 nested=0 direct_reaped=1 adopted_reaped=2 drain_us=2253 ECHILD=true
+pidfd-only: scope_removed=true
+scope=/sys/fs/cgroup/pr113-live-deadline-569/cg-tree-experiment-2SwALn/cg-tree-lab-20581-1797645753336475624
+parent-exit: pre root=1 nested=2 populated=1 leader_waitable=false nonchild_wait=ECHILD
+parent-exit: leader_reaped=true root=0 nested=2 populated=1
+parent-exit: kill_write=ok populated=0 root=0 nested=0 direct_reaped=1 adopted_reaped=2 drain_us=2230 ECHILD=true
+parent-exit: scope_removed=true
+scope=/sys/fs/cgroup/pr113-live-deadline-569/cg-tree-experiment-2SwALn/cg-tree-lab-20581-1797645753348297134
+race-before-release: pre root=1 nested=2 populated=1 leader_waitable=false nonchild_wait=ECHILD
+race-before-release: kill_write=ok populated=0 root=0 nested=0 direct_reaped=1 adopted_reaped=2 drain_us=2347 ECHILD=true
+race-before-release: scope_removed=true
+scope=/sys/fs/cgroup/pr113-live-deadline-569/cg-tree-experiment-2SwALn/cg-tree-lab-20581-1797645753357995144
+race-after-fork: pre root=1 nested=2 populated=1 leader_waitable=false nonchild_wait=ECHILD
+race-after-fork: kill_write=ok populated=0 root=0 nested=0 direct_reaped=1 adopted_reaped=4 drain_us=2340 ECHILD=true
+race-after-fork: scope_removed=true
+scope=/sys/fs/cgroup/pr113-live-deadline-569/cg-tree-experiment-2SwALn/cg-tree-lab-20581-1797645753373964844
+race-release: pre root=1 nested=2 populated=1 leader_waitable=false nonchild_wait=ECHILD
+race-release: kill_write=ok populated=0 root=0 nested=0 direct_reaped=1 adopted_reaped=2 drain_us=2303 ECHILD=true
+race-release: scope_removed=true
+round=4
+scope=/sys/fs/cgroup/pr113-live-deadline-569/cg-tree-experiment-2SwALn/cg-tree-lab-20581-1797645753383654404
+nested: pre root=1 nested=2 populated=1 leader_waitable=false nonchild_wait=ECHILD
+nested: kill_write=ok populated=0 root=0 nested=0 direct_reaped=1 adopted_reaped=2 drain_us=2246 ECHILD=true
+nested: scope_removed=true
+scope=/sys/fs/cgroup/pr113-live-deadline-569/cg-tree-experiment-2SwALn/cg-tree-lab-20581-1797645753393074114
+pidfd-only: pre root=1 nested=2 populated=1 leader_waitable=false nonchild_wait=ECHILD
+pidfd-only: leader_reaped=true root=0 nested=2 populated=1
+pidfd-only: kill_write=ok populated=0 root=0 nested=0 direct_reaped=1 adopted_reaped=2 drain_us=2287 ECHILD=true
+pidfd-only: scope_removed=true
+scope=/sys/fs/cgroup/pr113-live-deadline-569/cg-tree-experiment-2SwALn/cg-tree-lab-20581-1797645753404695124
+parent-exit: pre root=1 nested=2 populated=1 leader_waitable=false nonchild_wait=ECHILD
+parent-exit: leader_reaped=true root=0 nested=2 populated=1
+parent-exit: kill_write=ok populated=0 root=0 nested=0 direct_reaped=1 adopted_reaped=2 drain_us=2309 ECHILD=true
+parent-exit: scope_removed=true
+scope=/sys/fs/cgroup/pr113-live-deadline-569/cg-tree-experiment-2SwALn/cg-tree-lab-20581-1797645753416643134
+race-before-release: pre root=1 nested=2 populated=1 leader_waitable=false nonchild_wait=ECHILD
+race-before-release: kill_write=ok populated=0 root=0 nested=0 direct_reaped=1 adopted_reaped=2 drain_us=2272 ECHILD=true
+race-before-release: scope_removed=true
+scope=/sys/fs/cgroup/pr113-live-deadline-569/cg-tree-experiment-2SwALn/cg-tree-lab-20581-1797645753426125394
+race-after-fork: pre root=1 nested=2 populated=1 leader_waitable=false nonchild_wait=ECHILD
+race-after-fork: kill_write=ok populated=0 root=0 nested=0 direct_reaped=1 adopted_reaped=4 drain_us=2325 ECHILD=true
+race-after-fork: scope_removed=true
+scope=/sys/fs/cgroup/pr113-live-deadline-569/cg-tree-experiment-2SwALn/cg-tree-lab-20581-1797645753442177964
+race-release: pre root=1 nested=2 populated=1 leader_waitable=false nonchild_wait=ECHILD
+race-release: kill_write=ok populated=0 root=0 nested=0 direct_reaped=1 adopted_reaped=2 drain_us=2317 ECHILD=true
+race-release: scope_removed=true
+round=5
+scope=/sys/fs/cgroup/pr113-live-deadline-569/cg-tree-experiment-2SwALn/cg-tree-lab-20581-1797645753451853044
+nested: pre root=1 nested=2 populated=1 leader_waitable=false nonchild_wait=ECHILD
+nested: kill_write=ok populated=0 root=0 nested=0 direct_reaped=1 adopted_reaped=2 drain_us=2282 ECHILD=true
+nested: scope_removed=true
+scope=/sys/fs/cgroup/pr113-live-deadline-569/cg-tree-experiment-2SwALn/cg-tree-lab-20581-1797645753461520194
+pidfd-only: pre root=1 nested=2 populated=1 leader_waitable=false nonchild_wait=ECHILD
+pidfd-only: leader_reaped=true root=0 nested=2 populated=1
+pidfd-only: kill_write=ok populated=0 root=0 nested=0 direct_reaped=1 adopted_reaped=2 drain_us=2243 ECHILD=true
+pidfd-only: scope_removed=true
+scope=/sys/fs/cgroup/pr113-live-deadline-569/cg-tree-experiment-2SwALn/cg-tree-lab-20581-1797645753473378624
+parent-exit: pre root=1 nested=2 populated=1 leader_waitable=false nonchild_wait=ECHILD
+parent-exit: leader_reaped=true root=0 nested=2 populated=1
+parent-exit: kill_write=ok populated=0 root=0 nested=0 direct_reaped=1 adopted_reaped=2 drain_us=2269 ECHILD=true
+parent-exit: scope_removed=true
+scope=/sys/fs/cgroup/pr113-live-deadline-569/cg-tree-experiment-2SwALn/cg-tree-lab-20581-1797645753485423354
+race-before-release: pre root=1 nested=2 populated=1 leader_waitable=false nonchild_wait=ECHILD
+race-before-release: kill_write=ok populated=0 root=0 nested=0 direct_reaped=1 adopted_reaped=2 drain_us=2326 ECHILD=true
+race-before-release: scope_removed=true
+scope=/sys/fs/cgroup/pr113-live-deadline-569/cg-tree-experiment-2SwALn/cg-tree-lab-20581-1797645753495393984
+race-after-fork: pre root=1 nested=2 populated=1 leader_waitable=false nonchild_wait=ECHILD
+race-after-fork: kill_write=ok populated=0 root=0 nested=0 direct_reaped=1 adopted_reaped=4 drain_us=2252 ECHILD=true
+race-after-fork: scope_removed=true
+scope=/sys/fs/cgroup/pr113-live-deadline-569/cg-tree-experiment-2SwALn/cg-tree-lab-20581-1797645753511358084
+race-release: pre root=1 nested=2 populated=1 leader_waitable=false nonchild_wait=ECHILD
+race-release: kill_write=ok populated=0 root=0 nested=0 direct_reaped=1 adopted_reaped=2 drain_us=2255 ECHILD=true
+race-release: scope_removed=true
