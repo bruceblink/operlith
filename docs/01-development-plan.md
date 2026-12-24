@@ -72,7 +72,7 @@ Ramag 保留数据库、Redis、MongoDB、API、Kafka、MQTT、Git、SSH/SFTP/PT
 - 验收：[Desktop CI #51508238443](https://github.com/bruceblink/ramag-platform/actions/runs/51508238443) 的 Source、macOS、Windows、Linux 四作业均成功；macOS CI 实际调用 sampler 两次，验证首次预热、第二次 CPU 值有限且在 0–100%、内存 total 非零且 used 不超过 total；回归测试覆盖无效 CPU 与不可能内存值。Sprite Linux 的 macOS 目标 check/严格 Clippy、Linux crate 测试（254 passed、0 failed、81 ignored）、进程边界集成测试（4/4）、Rustfmt、源码尺寸、日志规范与 diff 检查通过；Cargo.lock 不变。并行默认测试中的两项现有锁竞争回归在串行重跑通过，验收以仓库规定的串行结果及四平台 CI 为准。
 - 回滚：移除 macOS sampler、导出和新增测试及本次计划记录，保留 Linux/Windows 摘要源与既有完整采集路径。该切片不关闭 J1-A，后续仍须验收生产 Launcher/安装身份、持续资源保管与完整后代回收、取消回收及 PAP S4-B。
 
-下一联合切片：沿 PAP 唯一实施队列推进可信 Linux Launcher 的无账户 App Server 启动；先完成固定启动前置与真实进程/stdio 核验，不开放任意命令或真实账户。既有独立协议探针运行正式包和本地合成模型，不等同于 Rust `PreparedAppServerCommand`、OwnedDirectChild 与冻结执行视图的集成验收。PAP S4-B 和 Ramag J1-A 均保持开放。
+下一联合切片：沿 PAP 唯一实施队列推进可信 Linux Launcher 的无账户 App Server 启动；先完成固定启动前置与真实进程/stdio 核验，不开放任意命令或真实账户。exec 前严格确认无额外继承 FD 且三条 stdio 管道绑定；exec 后核验 0/1/2 仍绑定原管道，同时允许 App Server 自己打开运行时 FD。既有独立协议探针运行正式包和本地合成模型，不等同于 Rust `PreparedAppServerCommand`、OwnedDirectChild 与冻结执行视图的集成验收。PAP S4-B 和 Ramag J1-A 均保持开放。
 
 2026-12-13 核对历史版本 [v0.10.0 Release](https://github.com/bruceblink/ramag-platform/releases/tag/v0.10.0)，发布于 2026-11-28，附注标签解析为 `d86081d2ed845eb41d4af3008127c52567fdfd7e`。GitHub API 返回 4 个完整安装包、3 个差分包、SHA256SUMS.txt 和 update-manifest.json 的资产与摘要元数据；本轮未重新下载这些历史资产或复验平台签名，不扩大为独立验收。PR #42 已 Rebase 合并至 `a297c96ed82b0243b3c5c9b42df73ff80477af1e`，PR 源码与三平台 CI 均通过。
 
