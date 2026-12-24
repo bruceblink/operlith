@@ -1,9 +1,10 @@
 # Ramag Platform 主线开发计划
 
 > 状态：唯一现行开发计划
-> 更新日期：2026-12-13
-> 代码核对基线：2026-11-07 审查使用提交 `b41cf9eb`；本轮开发以同步后的 `543fe13d` 为起点，历史记录不能替代本轮验收
-> 当前主线代码基线：`main` 当前提交，workspace 版本为 `0.11.0`。
+> 更新日期：2026-12-24
+> 历史完整代码审查基线：2026-11-07 提交 `b41cf9eb`；本次为计划和进度核对，不替代新的全仓代码审查。
+> 本次主线核对基线：`origin/main` 与本地分支 `work` 的 `HEAD` 均为 `baa0d203e4ad1f93df9c18d270a2d5ed5d993d33`；本计划文件有本轮未提交的对齐修改。
+> 当前主线代码基线：提交 `baa0d203`，workspace 版本为 `0.11.0`。
 > 最近正式版本：`v0.11.0`，标签提交为 `9894d57924a95b735b07feb703089df00e9d3c74`。
 > 计划状态：保留原生开发与运维工作台，并向面向人类与 AI Agent 的本地能力和执行平台演进，作为 PAP 的可选 Desktop Worker。现有维护、静态插件、可安装插件基础和发布要求保留；新增联合执行路线见第 4 节 J0–J7。浏览器工具产品和宿主渲染插件平台仍属外部独立范围。
 
@@ -58,10 +59,13 @@ Ramag 保留数据库、Redis、MongoDB、API、Kafka、MQTT、Git、SSH/SFTP/PT
 | 数据库规模与取消 | PostgreSQL 100,000 行分页、10,000 行只读查询、1,000 张表、长表头、双轴滚动、多标签隔离与页面/统计查询取消已验收 | 取消到服务端活动查询归零曾测得约 `629 ms`；这是单次环境记录，不能作为普遍时限 |
 | 共享 UI 与监控 | System Pulse 迁入、公共样式、状态反馈、首页响应式网格及卡片视觉维护已进入基线；过渡时长统一为重排 `180ms`、加载 `160ms` | 页面功能、硬件准确性、发布性能和跨平台结果分别判断 |
 | 静态插件 | 系统监控试点及 API、剪贴板、VCS、SSH、对象存储、容器、数据库、Kafka、MQTT 九批迁移完成 | 静态装配和代码验证不表示支持外部插件加载 |
+| J1-A 系统摘要与受控执行验证 | Linux 与 Windows CPU/内存摘要源已进入主线；Linux 固定 probe、授权/预算/回收原型及密封 Worker 测试夹具持续补齐 | 最新密封 Worker 活跃流与残留成员切片在 Sprite Linux 6.12.119-fly 上重复 5/5，atomic 组 19/19；主线 `baa0d203` 的 Source、Windows、macOS、Linux CI 全通过。仍未验收生产 Launcher/安装信任、完整后代树与持续保管、macOS 摘要源及 PAP S4-B；不据此关闭 J1-A |
 | MQTT 独立文案 | 本地服务页已移除外部项目引用，保留配置生效时间和网络暴露提示 | MQTT 库测试 33 项通过；Windows 隔离预览窗口已核对文案，未启动 Broker |
 | 更新检测与下载 | 自动检测开关、手动检查、进度、取消、错误反馈和已校验文件入口已实现；支持可选 BSDIFF40 差分，失败时回退完整包 | 2026-11-01 在 Windows 隔离开发构建中验证正式 `v0.9.0` 的发现、下载、取消、错误及目录打开；完整下载与差分重建文件的 SHA-256 均匹配正式安装包。该构建标记为 `0.8.0`，包含新的更新实现，不是正式 `v0.8.0` 安装包 |
 | 更新页面反馈 | 已校验下载切换“安装安装包”；手动检查无更新时显示明确结果；整理版本信息与操作区，复用 Ramag 品牌标识并修正产品说明 | 2026-11-01 Windows 明暗主题真实窗口已核对标识、说明、布局和无更新提示；Headless GPUI 验证下载到安装按钮的切换及回调。未执行正式安装器，不能据此认定覆盖安装已验收；这些修复尚未包含在 `v0.9.0` 安装包中 |
 | 发布（历史记录） | `v0.9.2` 已正式发布 | 2026-11-07 核对 [v0.9.2 Release](https://github.com/bruceblink/ramag-platform/releases/tag/v0.9.2) 及 [发布任务 `42289929133`](https://github.com/bruceblink/ramag-platform/actions/runs/42289929133)：Linux、macOS、Windows 打包和发布任务均成功；Release 为正式版本，包含 5 个安装包、4 个差分包、`SHA256SUMS.txt` 和 `update-manifest.json`。9 个资产的 SHA-256 均重算匹配，更新清单的 5 个安装包名称、大小和标签均与 Release 一致。标签 `v0.9.2` 是附注标签，解析到提交 `37ae32b5` |
+
+2026-12-24 J1-A 最新切片验收记录：在 Sprite Linux 6.12.119-fly、UID 1001、Rust stable 1.100.1 上，活跃密封流与四类残留成员策略拒绝专项重复 5/5，完整 atomic 组 19/19；crate 常规测试 254 passed / 81 ignored，进程边界集成 4/4，Rustfmt、严格 Clippy、源码尺寸、日志规范和 diff 检查通过，未留测试 cgroup。主线 `baa0d203` 的 [Desktop CI #50607414490](https://github.com/bruceblink/ramag-platform/actions/runs/50607414490) Source、Windows、macOS、Linux 全部成功。范围仅为固定密封 Worker 和测试夹具，不代表生产 Launcher、连续隔离或完整树回收通过。
 
 2026-12-13 核对历史版本 [v0.10.0 Release](https://github.com/bruceblink/ramag-platform/releases/tag/v0.10.0)，发布于 2026-11-28，附注标签解析为 `d86081d2ed845eb41d4af3008127c52567fdfd7e`。GitHub API 返回 4 个完整安装包、3 个差分包、SHA256SUMS.txt 和 update-manifest.json 的资产与摘要元数据；本轮未重新下载这些历史资产或复验平台签名，不扩大为独立验收。PR #42 已 Rebase 合并至 `a297c96ed82b0243b3c5c9b42df73ff80477af1e`，PR 源码与三平台 CI 均通过。
 
@@ -155,7 +159,9 @@ host 为 `x86_64-pc-windows-msvc`，得到以下本地结果。Cargo 使用离�
 
 ## 4. 当前执行队列
 
-2026-12-19 J1-A Windows CPU/物理内存摘要采样源候选：`WindowsSummarySampler` 在 `GetActiveProcessorGroupCount() == 1` 时读取 `GetSystemTimes()` 并复用共享 CPU 差值公式；零组或多组时 CPU 为 `Unavailable`，`GlobalMemoryStatusEx()` 只提供物理内存 used/total 字节。Windows stable `1.100.1` MSVC 下，workspace 格式、全目标检查、严格 Clippy、全量测试、`ramag-bin` 构建及源码尺寸检查通过。调整 `serde_json` 的依赖范围后，复跑全目标检查、严格 Clippy、构建和系统监控 Windows 全目标测试，其中库测试 138 项通过、1 项忽略，实际 Windows 示例验证首次预热、后续 CPU 百分比和内存字节。正常依赖树不含 GPUI。WSL `Ubuntu-24.04` Linux stable `1.100.1` 下，系统监控库 254 项通过、81 项忽略，原 Linux 摘要示例保持有效；`Cargo.lock` 不变。多组拒绝仅有组数 0/2 的单元测试，实际硬件采样来自单组 Windows 主机；未验证系统调用追踪、授权、执行隔离、请求取消回收或 macOS 采样。本候选只补齐 Windows 摘要源，不关闭 J1-A、不进入 J1-B；回滚仅撤销 Windows 采样、Windows 导出条件、共享公式条件、示例、回归和对应记录，保留 Linux 实现与完整采集路径。详细边界见[联合集成设计第 6.1 节](09-pap-desktop-worker-integration.md#61-j1-独立验收方法)。
+2026-12-19 J1-A Windows CPU/物理内存摘要采样源已实施：`WindowsSummarySampler` 在 `GetActiveProcessorGroupCount() == 1` 时读取 `GetSystemTimes()` 并复用共享 CPU 差值公式；零组或多组时 CPU 为 `Unavailable`，`GlobalMemoryStatusEx()` 只提供物理内存 used/total 字节。Windows stable `1.100.1` MSVC 下，workspace 格式、全目标检查、严格 Clippy、全量测试、`ramag-bin` 构建及源码尺寸检查通过。调整 `serde_json` 的依赖范围后，复跑全目标检查、严格 Clippy、构建和系统监控 Windows 全目标测试，其中库测试 138 项通过、1 项忽略，实际 Windows 示例验证首次预热、后续 CPU 百分比和内存字节。正常依赖树不含 GPUI。WSL `Ubuntu-24.04` Linux stable `1.100.1` 下，系统监控库 254 项通过、81 项忽略，原 Linux 摘要示例保持有效；`Cargo.lock` 不变。提交 `14a48a9207136316ea4bce1254ef927f0caeaacd` 的 [Desktop CI #50441546697](https://github.com/bruceblink/ramag-platform/actions/runs/50441546697) 四项门禁成功。多组拒绝仅有组数 0/2 的单元测试，实际硬件采样来自单组 Windows 主机；未验证系统调用追踪、授权、执行隔离、请求取消回收或 macOS 采样。本切片关闭 Windows 摘要源实现，不关闭 J1-A；回滚仅撤销 Windows 采样、Windows 导出条件、共享公式条件、示例、回归和对应记录，保留 Linux 实现与完整采集路径。详细边界见[联合集成设计第 6.1 节](09-pap-desktop-worker-integration.md#61-j1-独立验收方法)。
+
+本节的日期条目保留已完成切片的过程与证据；唯一当前执行顺序以本节末尾的顺序表为准。较早条目中的“待验收/下一步”仅描述当时状态，只有仍列在当前表或条件表中的事项才是现行待办。
 
 2026-12-13 增量：[PR #54](https://github.com/bruceblink/ramag-platform/pull/54) 的 [PR CI 49097706432](https://github.com/bruceblink/ramag-platform/actions/runs/49097706432) 四项全部成功，Linux 185 项库及 3 项集成测试通过，Rebase 合并 main `d1bc825cd92f3a84da329a28ab14165e903ac0f4`，tree 完全一致。[主线 CI 49100591884](https://github.com/bruceblink/ramag-platform/actions/runs/49100591884) Source/Linux/macOS 通过，Windows API 取消重试回归失败；[PR #55](https://github.com/bruceblink/ramag-platform/pull/55) 的 [CI 49112984198](https://github.com/bruceblink/ramag-platform/actions/runs/49112984198) 四门禁全部通过（原 Windows 失败用例通过），Rebase 合并为 `dfa74f2e30794f71e98cd6d1640c2fed88be8e4b`，文件树一致；本地 Docker 辅助脚本及纯 Markdown 不触发自动质量门禁。
 
@@ -323,12 +329,12 @@ J1-A 受控独立执行夹具候选：`LocalSummarySession::admit_isolated_fixtu
 
 | 顺序 | 任务 | 状态与依赖 |
 |---|---|---|
-| 9 | `RAMAG-UI-PLUGIN-CATALOG-TRUST-001` 签名目录设置页接入 | 已合并，三平台 CI 和 Linux/macOS 回归通过；隔离 HTTPS 与真实 Windows 窗口验收仍待补齐 |
-| 10 | `RAMAG-UI-CONSISTENCY-001` 全工具布局与视觉统一 | 进行中；已按最新交互原型迁移共享外壳、主题、首页和 API 代表页，继续完成各工具和原生窗口验收，范围见第 4.48 节 |
+| 当前优先 | 联合 J1-A：`RAMAG-J1` 无 GUI 只读原型 | J1-A 正在进行；当前密封 Worker 活跃流/残留成员切片已验收。主线已有 Linux/Windows 摘要源和 Linux 固定执行夹具。剩余生产可信 Launcher/安装身份、持续资源保管与完整后代回收、真实取消回收、macOS 摘要源及 PAP S4-B 独立前置。继续实现前先在本计划写明下一条窄切片、验收和回滚；J1-A 关闭前不开始 J1-B |
+| 9 | `RAMAG-UI-PLUGIN-CATALOG-TRUST-001` 签名目录设置页接入 | 代码已合并，CI 和 Linux/macOS 回归通过；隔离 HTTPS 流程及真实 Windows 设置窗口仍未验收 |
+| 10 | `RAMAG-UI-CONSISTENCY-001` 全工具布局与视觉统一 | 进行中；共享外壳、主题、首页和代表页面已迁移。KRC-3 消费者组分页真实数据回读、KRC-4 移除 Registry/Connect 端点后的真实窗口回归，以及 KRC-5 全工具原生视觉/辅助功能验收仍未完成，范围见第 4.48 节及 Kafka 队列 |
 | 条件等待 | `RAMAG-UI-001AC-2` 发布构建性能验收 | 保留现有 Windows `input/draw/present p95` 和空闲证据；点击到可见反馈仍需显示合成器时间或高帧率同步录像。动画保持重排 `180ms`、加载 `160ms` |
 | 条件等待 | `RAMAG-PLATFORM-001` 跨平台补验 | 先完成 `RAMAG-STORE-001`，再运行凭据测试。保留 WSL 编译和 CI 入口；Linux/macOS 退出重启回读、缺少密钥错误、独立测试账户和真实窗口证据仍未取得 |
 | 持续 | `RAMAG-RELEASE-001` 平台与发布维护 | `v0.11.0` 已正式发布。后续发布按第 4.7 节核对目标提交、三平台打包、标签保护和公开 Release |
-| 联合 J1 | `RAMAG-J1` 无 GUI 只读原型 | J0 与 0.11.0 发布维护均已收口。先 J1-A 系统 CPU/内存摘要，再 J1-B 隔离 Git status；不读取正常用户 redb/凭据、不监听网络。验证独立构建、实际采集、请求级预算、取消/线程及子进程回收、拒绝、Git 文件/refs/index/工作树不变；PAP Phase 1 独立推进 |
 | 联合 J2 | `RAMAG-J2` 能力门面、CLI 与 MCP | J1 验收后，能力描述、结构化错误、只读 CLI JSON、MCP stdio、本地授权与审计；GUI/CLI/MCP 同语义。正常用户存储先证明唯一 Runtime 所有者、本地 IPC 身份/ACL、回读和恢复；对齐 PAP Phase 2 Provider 合同 |
 | 联合 J3 | `RAMAG-J3` 审批、持久化与协议合同 | J2 验收后，实现本地审批绑定、去重、租约/状态、outbox 和未知结果；与 PAP Phase 3 制定 Schema/规范化/摘要/状态/错误向量，J4 接入前冻结并通过双端合同测试；拒绝重复、过期、撤销、错资源与出站越权 |
 | 联合 J4 | `RAMAG-J4` PAP Desktop Worker | J3 与 PAP Phase 1–3/Phase 4 Worker 安全前置及双端合同测试通过后，隔离节点 mTLS 配对、ramag.system.get_metrics 与 ramag.git.status 端到端、租约、ACK、断线、重启、取消及实际回收、出站拒绝；不连接真实用户设备或开放写入 |
