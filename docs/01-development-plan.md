@@ -334,6 +334,8 @@ J1-A 受控独立执行夹具候选：`LocalSummarySession::admit_isolated_fixtu
 每项先确认环境和现有证据，再实施、验证并记录结果。缺少某项前提时，记录阻塞原因，
 继续处理不依赖该前提的任务；不以其他证据代替。新出现的明确缺陷可单独调整优先级。
 
+2026-12-24 PAP 联合状态同步：PAP main `bbe6b72678ee89247fdfe3e3a50cccadcefef5cd` 的真实特权探针已收到 initialize 回复并发送 initialized，但在输出刷新时拒绝了 Codex v0.167.0 带可选 `emittedAtMs` 的有效 `configWarning`。PAP 修复 `fdc4c5e2b825d23fe6c517170ed7c875485b111f` 已直接进入 main，限制为通知时间戳和 schema 校验后的启动告警；本地全工作区与特性检查通过，Rust CI #51538332277 排队中、Desktop CI #51538332368 执行中。当前仅推进 PAP 的真实启动协议诊断，不代表 initialize/initialized/EOF/回收整体验收，不关闭 PAP S4-B 或 Ramag J1-A。
+
 | 顺序 | 任务 | 状态与依赖 |
 |---|---|---|
 | 当前优先 | 联合 J1-A：`RAMAG-J1` 无 GUI 只读原型 | PAP PR #76 拒绝回收子切片已验收，PAP S4-B 整体仍为独立前置；Ramag macOS `MacOsSummarySampler` 候选已实现，等待 macOS 原生 CI 验收。生产可信 Launcher/安装身份、持续资源保管、完整后代回收和真实取消回收仍未完成；J1-A 关闭前不开始 J1-B |
