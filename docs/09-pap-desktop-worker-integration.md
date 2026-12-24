@@ -78,6 +78,20 @@ J1-A 只授权整机 CPU 使用率、内存用量和总量。独立采样路径�
 
 PAP 的 `system.get_metrics` 使用 `synthetic:system`，只产生合成结果。PAP Phase 1 应拒绝将任一 Ramag 能力名称路由到该入口。真实设备配对和跨项目调用留到 J4。
 
+#### J1-A 当前证据与退出边界
+
+下表对齐现有实现与已记录验收，不增加新的执行顺序；开发顺序仍以[主线开发计划](01-development-plan.md)为准。
+
+| 范围 | 当前可复核证据 | 目前不能声称 | 并行事项、阻断关系与下一项验收证据 |
+|---|---|---|---|
+| 生产安装与版本身份 | Linux [`worker_image.rs`](../crates/ramag-infra-system/src/summary/worker_image.rs) 固定本地镜像准备及 [`worker_image/tests.rs`](../crates/ramag-infra-system/src/summary/worker_image/tests.rs) 的文件元数据、大小、摘要和 sealing 负向测试；固定密封样本已进入活跃流专项。 | 固定测试镜像与调用者提供的摘要不证明生产安装身份、发布来源可信或升级后仍为同一受信版本。 | 可并行梳理安装信任与升级验收要求。信任根、版本身份如何锚定、更新轮换及平台策略均待决；确定这些输入后，需用实际安装产物验证合法版本启动、替换/篡改版本拒绝及升级前后身份处理。真实 PAP Worker/J4 另受 PAP S4-B 与联合前置阻断。 |
+| 启动所有权与文件描述符 | [`fixture_child.rs`](../crates/ramag-infra-system/src/summary/invocation/fixture_child.rs) 保留固定直接 `Child`、pidfd 与输出读端；[`custodied/tests/atomic.rs`](../crates/ramag-infra-system/src/summary/invocation/custodied/tests/atomic.rs) 的固定 clone3 夹具核验原 pidfd 移交及闭集 FD；[`real_sample/post_exec_fds.rs`](../crates/ramag-infra-system/src/summary/invocation/custodied/tests/atomic/real_sample/post_exec_fds.rs) 覆盖固定密封样本的额外 FD 拒绝。 | 这些测试不构成生产 Launcher；不证明生产创建者、执行文件及所有权移交可信，也不证明任意启动路径在 exec 前后都只保留获准 FD。 | 可并行完成启动者、父子所有权和 FD 清单的本地设计。信任输入与 Launcher 明确后，需验收实际安装文件的启动身份、原始句柄直接交给唯一 owner、exec 前后 FD 清单及失败启动后的实际回收。真实 PAP Launcher/配对调用属于 PAP S4-B/J4 前置范围。 |
+| 持续保管与资源作用域 | [`scope_recovery/kernel/custody.rs`](../crates/ramag-infra-system/src/summary/scope_recovery/kernel/custody.rs)、[`custodied.rs`](../crates/ramag-infra-system/src/summary/invocation/custodied.rs) 提供原型 fence 与固定 fixture 门禁；`custodied/tests/atomic.rs`、`descendant.rs`、`membership.rs`、`residual_scope.rs` 覆盖委派 cgroup 中的身份/成员观察、固定后代及残留成员拒绝。Sprite 专项及 [Ramag Desktop CI #50607414490](https://github.com/bruceblink/ramag-platform/actions/runs/50607414490) 通过；范围仍限固定 Worker 与测试夹具。 | 瞬时 pidfd、成员列表、lifeline 或空组观察不能证明执行全程持续隔离、所有进程均留在作用域，或生产 owner/guardian 故障后仍有完整回收权。 | 可并行定义需由谁持有作用域及故障状态如何失败关闭；信任根与平台策略待决。下一验收须由真实本地启动路径证明作用域身份、执行前后连续保管、成员变化拒绝、owner/guardian 失效处理及最终所有自有成员实际清理。跨项目联调仍由 J4 阻断。 |
+| 取消与完整后代回收 | [`invocation/tests.rs`](../crates/ramag-infra-system/src/summary/invocation/tests.rs)、[`system_summary_process_boundary.rs`](../crates/ramag-infra-system/tests/system_summary_process_boundary.rs)、`custodied/tests/atomic.rs` 与 `descendant.rs` 覆盖预算、策略拒绝、固定子进程实际 wait、双流 EOF，以及委派 cgroup 内的固定后代与残留成员场景。 | 同步采样不可抢占；fixture 的取消/回收证据不等于生产 Launcher 的取消，也不证明任意后代树、异常退出或各平台进程均已停止。不能将取消意图单独报告为 `Cancelled`。 | 可并行确定本地取消结果分类和资源回收记录要求。下一验收须通过实际受控启动路径触发启动前/执行中取消及完成竞争，确认子进程和所有受控后代实际退出、管道关闭、owner 收尾；无法确认时保留未回收状态并拒绝成功。真实 PAP Worker 的端到端取消回收仍受 PAP S4-B/J4 阻断。 |
+| 跨平台摘要能力 | [`summary.rs`](../crates/ramag-infra-system/src/summary.rs)、[`windows.rs`](../crates/ramag-infra-system/src/summary/windows.rs)、[`macos.rs`](../crates/ramag-infra-system/src/summary/macos.rs) 提供摘要源；[`summary/tests.rs`](../crates/ramag-infra-system/src/summary/tests.rs)、[`windows/tests.rs`](../crates/ramag-infra-system/src/summary/windows/tests.rs) 及 macOS sampler 测试覆盖预热、数值范围和失败状态。Windows/MSVC 与 Linux 的采样记录见上文候选条目；macOS 实际采样由 [Desktop CI #51508238443](https://github.com/bruceblink/ramag-platform/actions/runs/51508238443) 验收。 | 采样源已覆盖三平台，不等于授权调用门面、无 GUI 原型运行或取消回收也跨平台可用；`summary::invocation` 当前为 Linux-only。无缓存，故没有缓存年龄证据，也不能由此声称缓存新鲜度。 | 可并行维护各平台摘要源与实际采样证据；不得借此扩展采集指标。跨平台调用/运行范围仍待决定；确认支持平台后，需在相应隔离环境实际运行无 GUI 摘要入口，核对返回字段、平台错误状态、未授权拒绝及禁止资源未访问。各平台的启动和取消/回收证据按其实际机制单独记录。真实跨项目调用由 J4 阻断。 |
+
+本表中的 Ramag 本地设计、安装/启动验收和隔离运行可与 PAP S4-B 并行推进；信任根、版本轮换和各平台生产启动策略尚未决定，本表不预设其方案。PAP S4-B 整体安全门禁以及双方 J1–J3/合同前置仍阻断真实 PAP-Ramag Worker 配对、跨仓库调用和 J4 联合验收。文档记录、合成结果、编译或 fixture 测试均不替代表中要求的实际安装身份、资源所有权与回收证据。
+
 #### J1-A Linux 采样源实现候选（2026-12-13）
 
 - `ramag-infra-system::summary::LinuxSummarySampler` 是 Linux 专用同步采样原语，不是已注册的 `ramag.system.get_metrics` 能力。固定打开 `/proc/stat` 与 `/proc/meminfo`，拒绝最终路径符号链接、非 procfs 与非普通文件。逐字节读取整机 CPU 首行（512 字节行上限），内存只解析 MemTotal 和 MemAvailable（单行 256 字节、总前缀 4096 字节），到达目标记录即停止。内存前缀中的其他必要经过记录不解析、不返回；不采集完整快照。CPU 复用前八项计数差值算法，不重复计入 guest；首次、计数回退或未推进返回 WarmingUp，失败后丢弃基线。内存单位为字节，缺失字段或失败不伪造零。
