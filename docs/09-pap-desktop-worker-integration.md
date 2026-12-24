@@ -1,7 +1,7 @@
 # Ramag Platform — PAP Desktop Worker 集成设计
 
-- 日期：2026-12-13
-- 联合设计 J0/0.2 已于 2026-12-13 关闭，双方主线记录见第 7 节。J1 独立原型待验收。
+- 日期：2026-12-24
+- 联合设计 J0/0.2 已于 2026-12-13 关闭，双方主线记录见第 7 节。J1-A 已有 Linux/Windows 摘要源及 Linux 固定执行夹具的分阶段证据；截至主线 `baa0d203`，活跃密封流和残留成员策略拒绝切片已通过专项与三平台 CI。J1-A 整体仍未验收：生产 Launcher/安装信任、完整进程树回收和持续保管、macOS 摘要源及 PAP S4-B 仍未关闭。
 - 权威联合决策：[PAP ADR 0009](https://github.com/bruceblink/personal-agent-platform/blob/main/docs/adr/0009-ramag-desktop-worker-integration.md)（[PAP #63](https://github.com/bruceblink/personal-agent-platform/pull/63) 已合并）。
 - 本文仅描述 Ramag 实施设计与验收边界，不是第二份开发计划；执行顺序以 [01-development-plan.md](01-development-plan.md) 为准。0.11.0 发布与维护证据见主线开发计划第 4.7 节。
 - 代码评估基线：[af3010af](https://github.com/bruceblink/ramag-platform/commit/af3010af233cd81c97680f8b1124a6dfaf25f59b)，PAP [aa445b80](https://github.com/bruceblink/personal-agent-platform/commit/aa445b80a7792ae2b3f8b1d0b5dd97a773546a95)。
