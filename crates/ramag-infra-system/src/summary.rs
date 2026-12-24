@@ -18,12 +18,16 @@ use std::{
 
 #[cfg(target_os = "linux")]
 pub mod invocation;
+#[cfg(target_os = "macos")]
+mod macos;
 #[cfg(target_os = "linux")]
 pub mod scope_recovery;
 #[cfg(target_os = "windows")]
 mod windows;
 #[cfg(target_os = "linux")]
 pub mod worker_image;
+#[cfg(target_os = "macos")]
+pub use macos::MacOsSummarySampler;
 #[cfg(target_os = "windows")]
 pub use windows::WindowsSummarySampler;
 
