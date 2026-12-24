@@ -340,7 +340,7 @@ J1-A 受控独立执行夹具候选：`LocalSummarySession::admit_isolated_fixtu
 
 | 顺序 | 任务 | 状态与依赖 |
 |---|---|---|
-| 当前优先 | 联合 J1-A：`RAMAG-J1` 无 GUI 只读原型 | PAP PR #76 拒绝回收子切片和 main-only 无账户 App Server 启动 smoke（main `61d0486` / Rust CI #51544657306）已按受限范围验收，PAP S4-B 整体仍为独立前置；Ramag macOS `MacOsSummarySampler` 子切片已由 Desktop CI #51508238443 四项成功验收。双方可并行完成各自不依赖 J4 的安全切片；Ramag J1-A 的证据/退出边界矩阵已同步至[集成设计第 6.1 节](09-pap-desktop-worker-integration.md#61-j1-独立验收方法)（main `91128363`）；仍缺生产可信安装身份、持续资源保管、完整后代回收和真实取消回收，完成前不开始 J1-B |
+| 当前优先 | 联合 J1-A：`RAMAG-J1` 无 GUI 只读原型 | PAP PR #76 拒绝回收子切片和 main-only 无账户 App Server 启动 smoke（main `61d0486` / Rust CI #51544657306）已按受限范围验收，PAP S4-B 整体仍为独立前置；Ramag macOS `MacOsSummarySampler` 子切片已由 Desktop CI #51508238443 四项成功验收。双方可并行完成各自不依赖 J4 的安全切片；Ramag J1-A 的证据/退出边界矩阵已同步至[集成设计第 6.1 节](09-pap-desktop-worker-integration.md#61-j1-独立验收方法)（main `91128363`）；仍缺生产可信安装身份、持续资源保管、完整后代回收和真实取消回收。下一步先明确本地 Worker 信任根与版本来源/更新轮换、首发平台安装与启动身份策略，以及唯一 owner/guardian 的生命周期和故障契约，再制定实际安装身份与原句柄移交验收；这些门禁完成前不开始 J1-B |
 | 9 | `RAMAG-UI-PLUGIN-CATALOG-TRUST-001` 签名目录设置页接入 | 代码已合并，CI 和 Linux/macOS 回归通过；隔离 HTTPS 流程及真实 Windows 设置窗口仍未验收 |
 | 10 | `RAMAG-UI-CONSISTENCY-001` 全工具布局与视觉统一 | 进行中；共享外壳、主题、首页和代表页面已迁移。KRC-3 消费者组分页真实数据回读、KRC-4 移除 Registry/Connect 端点后的真实窗口回归，以及 KRC-5 全工具原生视觉/辅助功能验收仍未完成，范围见第 4.48 节及 Kafka 队列 |
 | 条件等待 | `RAMAG-UI-001AC-2` 发布构建性能验收 | 保留现有 Windows `input/draw/present p95` 和空闲证据；点击到可见反馈仍需显示合成器时间或高帧率同步录像。动画保持重排 `180ms`、加载 `160ms` |
