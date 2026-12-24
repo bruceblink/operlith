@@ -72,9 +72,9 @@ Ramag 保留数据库、Redis、MongoDB、API、Kafka、MQTT、Git、SSH/SFTP/PT
 - 验收：[Desktop CI #51508238443](https://github.com/bruceblink/ramag-platform/actions/runs/51508238443) 的 Source、macOS、Windows、Linux 四作业均成功；macOS CI 实际调用 sampler 两次，验证首次预热、第二次 CPU 值有限且在 0–100%、内存 total 非零且 used 不超过 total；回归测试覆盖无效 CPU 与不可能内存值。Sprite Linux 的 macOS 目标 check/严格 Clippy、Linux crate 测试（254 passed、0 failed、81 ignored）、进程边界集成测试（4/4）、Rustfmt、源码尺寸、日志规范与 diff 检查通过；Cargo.lock 不变。并行默认测试中的两项现有锁竞争回归在串行重跑通过，验收以仓库规定的串行结果及四平台 CI 为准。
 - 回滚：移除 macOS sampler、导出和新增测试及本次计划记录，保留 Linux/Windows 摘要源与既有完整采集路径。该切片不关闭 J1-A，后续仍须验收生产 Launcher/安装身份、持续资源保管与完整后代回收、取消回收及 PAP S4-B。
 
-下一联合切片：沿 PAP 唯一实施队列推进可信 Linux Launcher 的无账户 App Server 启动；先完成固定启动前置与真实进程/stdio 核验，不开放任意命令或真实账户。exec 前严格确认无额外继承 FD 且三条 stdio 管道绑定；exec 后核验 0/1/2 仍绑定原管道，同时允许 App Server 自己打开运行时 FD。既有独立协议探针运行正式包和本地合成模型，不等同于 Rust `PreparedAppServerCommand`、OwnedDirectChild 与冻结执行视图的集成验收。PAP S4-B 和 Ramag J1-A 均保持开放。
+PAP main-only 无账户固定 App Server 启动 smoke 已由 main `61d0486` / Rust CI #51544657306 实际验收；PAP 继续按唯一计划完成剩余 S4-B 安全门禁，Ramag 继续独立推进 J1-A 中不依赖 J4/真实 Worker 的只读能力与本地授权/回收验收。双方可并行实施各自可独立验收的切片；真实 Worker、跨仓库调用及 J4 仍须等待 PAP S4-B 和双方 J1–J3/合同前置全部通过。PAP S4-B 与 Ramag J1-A 均保持开放。
 
-2026-12-24 PAP #157 的特权作业通过 `LAUNCH_PASS` 前置后因 Codex v0.167.0 的 `remoteControl/status/changed` 启动通知被严格 schema 拒绝；官方固定 schema 与上游无 enrollment 测试确认可安全辨识的状态是 `disabled` 且 `environmentId=null`。PAP 当前候选仅接受该精确无环境状态及有界身份字符串，其他连接状态和字段仍 fail-closed；Sprite Rust 1.100.1 全 workspace、191 项 probe 库和两项新增通知边界测试、严格 Clippy、fmt/check 及 Linux musl 静态构建通过。新候选主线特权 CI 待验证；不关闭 PAP S4-B 或 Ramag J1-A。
+2026-12-24 PAP main `61d0486ad0305d96279807e7724c56d7b8edb9bf` 的 [Rust CI #51544657306](https://github.com/bruceblink/personal-agent-platform/actions/runs/51544657306) 五项作业全部成功；特权 job [159301702533](https://github.com/bruceblink/personal-agent-platform/actions/runs/51544657306/job/159301702533) 对固定 Codex v0.167.0 实际验收无账户 `initialize/initialized`、EOF 双流排空和直接子进程退出 0，安全启动通知计数为 `config_warning_count=1 remote_control_disabled_count=1`。本项只关闭 PAP main-only 启动 smoke 子切片；不证明产品 Launcher、持续隔离或完整进程树回收，PAP S4-B 与 Ramag J1-A 继续开放。
 
 2026-12-13 核对历史版本 [v0.10.0 Release](https://github.com/bruceblink/ramag-platform/releases/tag/v0.10.0)，发布于 2026-11-28，附注标签解析为 `d86081d2ed845eb41d4af3008127c52567fdfd7e`。GitHub API 返回 4 个完整安装包、3 个差分包、SHA256SUMS.txt 和 update-manifest.json 的资产与摘要元数据；本轮未重新下载这些历史资产或复验平台签名，不扩大为独立验收。PR #42 已 Rebase 合并至 `a297c96ed82b0243b3c5c9b42df73ff80477af1e`，PR 源码与三平台 CI 均通过。
 
@@ -340,7 +340,7 @@ J1-A 受控独立执行夹具候选：`LocalSummarySession::admit_isolated_fixtu
 
 | 顺序 | 任务 | 状态与依赖 |
 |---|---|---|
-| 当前优先 | 联合 J1-A：`RAMAG-J1` 无 GUI 只读原型 | PAP PR #76 拒绝回收子切片已验收，PAP S4-B 整体仍为独立前置；Ramag macOS `MacOsSummarySampler` 子切片已由 Desktop CI #51508238443 四项成功验收。生产可信 Launcher/安装身份、持续资源保管、完整后代回收和真实取消回收仍未完成；J1-A 关闭前不开始 J1-B |
+| 当前优先 | 联合 J1-A：`RAMAG-J1` 无 GUI 只读原型 | PAP PR #76 拒绝回收子切片和 main-only 无账户 App Server 启动 smoke（main `61d0486` / Rust CI #51544657306）已按受限范围验收，PAP S4-B 整体仍为独立前置；Ramag macOS `MacOsSummarySampler` 子切片已由 Desktop CI #51508238443 四项成功验收。双方可并行完成各自不依赖 J4 的安全切片；Ramag J1-A 仍缺生产可信安装身份、持续资源保管、完整后代回收和真实取消回收，完成前不开始 J1-B |
 | 9 | `RAMAG-UI-PLUGIN-CATALOG-TRUST-001` 签名目录设置页接入 | 代码已合并，CI 和 Linux/macOS 回归通过；隔离 HTTPS 流程及真实 Windows 设置窗口仍未验收 |
 | 10 | `RAMAG-UI-CONSISTENCY-001` 全工具布局与视觉统一 | 进行中；共享外壳、主题、首页和代表页面已迁移。KRC-3 消费者组分页真实数据回读、KRC-4 移除 Registry/Connect 端点后的真实窗口回归，以及 KRC-5 全工具原生视觉/辅助功能验收仍未完成，范围见第 4.48 节及 Kafka 队列 |
 | 条件等待 | `RAMAG-UI-001AC-2` 发布构建性能验收 | 保留现有 Windows `input/draw/present p95` 和空闲证据；点击到可见反馈仍需显示合成器时间或高帧率同步录像。动画保持重排 `180ms`、加载 `160ms` |
