@@ -3,8 +3,8 @@
 > 状态：唯一现行开发计划
 > 更新日期：2026-12-24
 > 历史完整代码审查基线：2026-11-07 提交 `b41cf9eb`；本次为计划和进度核对，不替代新的全仓代码审查。
-> 本次主线核对基线：`origin/main` 与本地分支 `work` 的 `HEAD` 均为 `baa0d203e4ad1f93df9c18d270a2d5ed5d993d33`；本计划文件有本轮未提交的对齐修改。
-> 当前主线代码基线：提交 `baa0d203`，workspace 版本为 `0.11.0`。
+> 本次计划同步基线：Ramag `main` 与 `origin/main` 已包含代码提交 `3a61502a0062e8b10b8488ecba952992d5202db0`；本轮只同步文档，不改代码。
+> 当前主线代码基线：提交 `3a61502a0062e8b10b8488ecba952992d5202db0`，workspace 版本为 `0.11.0`。
 > 最近正式版本：`v0.11.0`，标签提交为 `9894d57924a95b735b07feb703089df00e9d3c74`。
 > 计划状态：保留原生开发与运维工作台，并向面向人类与 AI Agent 的本地能力和执行平台演进，作为 PAP 的可选 Desktop Worker。现有维护、静态插件、可安装插件基础和发布要求保留；新增联合执行路线见第 4 节 J0–J7。浏览器工具产品和宿主渲染插件平台仍属外部独立范围。
 
@@ -66,6 +66,8 @@ Ramag 保留数据库、Redis、MongoDB、API、Kafka、MQTT、Git、SSH/SFTP/PT
 | 发布（历史记录） | `v0.9.2` 已正式发布 | 2026-11-07 核对 [v0.9.2 Release](https://github.com/bruceblink/ramag-platform/releases/tag/v0.9.2) 及 [发布任务 `42289929133`](https://github.com/bruceblink/ramag-platform/actions/runs/42289929133)：Linux、macOS、Windows 打包和发布任务均成功；Release 为正式版本，包含 5 个安装包、4 个差分包、`SHA256SUMS.txt` 和 `update-manifest.json`。9 个资产的 SHA-256 均重算匹配，更新清单的 5 个安装包名称、大小和标签均与 Release 一致。标签 `v0.9.2` 是附注标签，解析到提交 `37ae32b5` |
 
 2026-12-24 J1-A 最新切片验收记录：在 Sprite Linux 6.12.119-fly、UID 1001、Rust stable 1.100.1 上，活跃密封流与四类残留成员策略拒绝专项重复 5/5，完整 atomic 组 19/19；crate 常规测试 254 passed / 81 ignored，进程边界集成 4/4，Rustfmt、严格 Clippy、源码尺寸、日志规范和 diff 检查通过，未留测试 cgroup。主线 `baa0d203` 的 [Desktop CI #50607414490](https://github.com/bruceblink/ramag-platform/actions/runs/50607414490) Source、Windows、macOS、Linux 全部成功。范围仅为固定密封 Worker 和测试夹具，不代表生产 Launcher、连续隔离或完整树回收通过。
+
+2026-12-24 J1-A 固定密封 Worker 字节身份夹具：Ramag main `3a61502a0062e8b10b8488ecba952992d5202db0` 新增 `sealed_probe_exec_reports_exact_self_image_digest`；以固定 Cargo example 产物字节计算 expected digest，篡改镜像和错误摘要均被拒绝，再从 sealed fd 实际启动该 example，核对子进程 `/proc/self/exe` 摘要与 sealed digest 相等。Linux 显式专项 1/1、系统库 254 passed / 82 ignored、`system_summary_process_boundary` 4/4；全目标严格 Clippy、Rustfmt、源码尺寸、日志规范与 `git diff --check` 通过。[Desktop CI #51563172631](https://github.com/bruceblink/ramag-platform/actions/runs/51563172631) Source、Linux、Windows、macOS 四项作业全部成功。该结果只证明固定本地 fixture 的实际执行字节与 sealed digest 一致；不证明生产安装身份、发布信任根、版本轮换、真实 owner/guardian 保管或后代回收。J1-A 保持开放，J1-B 不启动。
 
 2026-12-24 联合进度：PAP PR #76 的显式拒绝回收子切片已合并并由主线 Rust CI #49423742068、Linux 特权 job 152130569211 的 PAP_SYNTHETIC_REJECTION_REAP=PASS 验收；PAP S4-B 整体仍未关闭。Ramag main `b2aa13e8b5344762b04ea97d1f604ad63ea67e74` 的 macOS 摘要采样切片已验收：
 - 范围：增加 macOS `MacOsSummarySampler`，只刷新 `sysinfo` CPU 使用率和物理内存；首个 CPU 样本为 `WarmingUp`，后续值限于有限的 0–100%，内存只返回 used/total 字节。不得构造 `HostCollector`/`SamplingService`，不得注册能力、启动线程或接入 PAP Worker。
@@ -340,7 +342,7 @@ J1-A 受控独立执行夹具候选：`LocalSummarySession::admit_isolated_fixtu
 
 | 顺序 | 任务 | 状态与依赖 |
 |---|---|---|
-| 当前优先 | 联合 J1-A：`RAMAG-J1` 无 GUI 只读原型 | PAP PR #76 拒绝回收子切片和 main-only 无账户 App Server 启动 smoke（main `61d0486` / Rust CI #51544657306）已按受限范围验收；其后 main `b729b4d` 的 Rust CI #159 验收退出后网络拓扑时点复核；main `22688f2` 增加 feature-only 错误 gate 拒绝与 helper 回收场景，main `6c6caf2` 将特权脚本总预算有界调整至 420 秒后 [Rust CI #51558039974](https://github.com/bruceblink/personal-agent-platform/actions/runs/51558039974) 五项通过；特权 job [159346043484](https://github.com/bruceblink/personal-agent-platform/actions/runs/51558039974/job/159346043484) 验证 `wrong_gate_rejected=true`、双流 EOF、helper 实际回收及 `codex_exec=false`，并保留正常启动验收，PAP S4-B 整体仍为独立前置；Ramag macOS `MacOsSummarySampler` 子切片已由 Desktop CI #51508238443 四项成功验收。双方可并行完成各自不依赖 J4 的安全切片；Ramag J1-A 的证据/退出边界矩阵已同步至[集成设计第 6.1 节](09-pap-desktop-worker-integration.md#61-j1-独立验收方法)（main `91128363`）；仍缺生产可信安装身份、持续资源保管、完整后代回收和真实取消回收。下一步先明确本地 Worker 信任根与版本来源/更新轮换、首发平台安装与启动身份策略，以及唯一 owner/guardian 的生命周期和故障契约，再制定实际安装身份与原句柄移交验收；这些门禁完成前不开始 J1-B |
+| 当前优先 | 联合 J1-A：`RAMAG-J1` 无 GUI 只读原型 | PAP PR #76 拒绝回收子切片和 main-only 无账户 App Server 启动 smoke（main `61d0486` / Rust CI #51544657306）已按受限范围验收；其后 main `b729b4d` 的 Rust CI #159 验收退出后网络拓扑时点复核；main `22688f2` 增加 feature-only 错误 gate 拒绝与 helper 回收场景，main `6c6caf2` 将特权脚本总预算有界调整至 420 秒后 [Rust CI #51558039974](https://github.com/bruceblink/personal-agent-platform/actions/runs/51558039974) 五项通过；特权 job [159346043484](https://github.com/bruceblink/personal-agent-platform/actions/runs/51558039974/job/159346043484) 验证 `wrong_gate_rejected=true`、双流 EOF、helper 实际回收及 `codex_exec=false`，并保留正常启动验收，PAP S4-B 整体仍为独立前置；Ramag macOS `MacOsSummarySampler` 子切片已由 Desktop CI #51508238443 四项成功验收。双方可并行完成各自不依赖 J4 的安全切片；Ramag J1-A 的证据/退出边界矩阵已同步至[集成设计第 6.1 节](09-pap-desktop-worker-integration.md#61-j1-独立验收方法)（main `91128363`）；其后 Ramag main `3a61502a0062e8b10b8488ecba952992d5202db0` 的固定密封 Worker 字节身份专项本地 1/1、系统库 254 passed / 82 ignored、边界集成 4/4，[Desktop CI #51563172631](https://github.com/bruceblink/ramag-platform/actions/runs/51563172631) 四项成功；该夹具仅证明实际执行的固定 example 字节与 sealed digest 一致，不证明生产安装/发布身份或真实 reaper。仍缺生产可信安装身份、版本轮换、持续资源保管、完整后代回收和真实取消回收。下一步先明确本地 Worker 信任根与版本来源/更新轮换、首发平台安装与启动身份策略，以及唯一 owner/guardian 的生命周期和故障契约，再制定实际安装身份与原句柄移交、生产回收验收；这些门禁完成前不开始 J1-B |
 | 9 | `RAMAG-UI-PLUGIN-CATALOG-TRUST-001` 签名目录设置页接入 | 代码已合并，CI 和 Linux/macOS 回归通过；隔离 HTTPS 流程及真实 Windows 设置窗口仍未验收 |
 | 10 | `RAMAG-UI-CONSISTENCY-001` 全工具布局与视觉统一 | 进行中；共享外壳、主题、首页和代表页面已迁移。KRC-3 消费者组分页真实数据回读、KRC-4 移除 Registry/Connect 端点后的真实窗口回归，以及 KRC-5 全工具原生视觉/辅助功能验收仍未完成，范围见第 4.48 节及 Kafka 队列 |
 | 条件等待 | `RAMAG-UI-001AC-2` 发布构建性能验收 | 保留现有 Windows `input/draw/present p95` 和空闲证据；点击到可见反馈仍需显示合成器时间或高帧率同步录像。动画保持重排 `180ms`、加载 `160ms` |
