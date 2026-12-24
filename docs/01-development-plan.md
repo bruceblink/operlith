@@ -59,7 +59,7 @@ Ramag 保留数据库、Redis、MongoDB、API、Kafka、MQTT、Git、SSH/SFTP/PT
 | 数据库规模与取消 | PostgreSQL 100,000 行分页、10,000 行只读查询、1,000 张表、长表头、双轴滚动、多标签隔离与页面/统计查询取消已验收 | 取消到服务端活动查询归零曾测得约 `629 ms`；这是单次环境记录，不能作为普遍时限 |
 | 共享 UI 与监控 | System Pulse 迁入、公共样式、状态反馈、首页响应式网格及卡片视觉维护已进入基线；过渡时长统一为重排 `180ms`、加载 `160ms` | 页面功能、硬件准确性、发布性能和跨平台结果分别判断 |
 | 静态插件 | 系统监控试点及 API、剪贴板、VCS、SSH、对象存储、容器、数据库、Kafka、MQTT 九批迁移完成 | 静态装配和代码验证不表示支持外部插件加载 |
-| J1-A 系统摘要与受控执行验证 | Linux 与 Windows CPU/内存摘要源已进入主线；Linux 固定 probe、授权/预算/回收原型及密封 Worker 测试夹具持续补齐 | 最新密封 Worker 活跃流与残留成员切片在 Sprite Linux 6.12.119-fly 上重复 5/5，atomic 组 19/19；PAP PR #76 拒绝回收子切片已由 Rust CI #49423742068 与真实特权 marker 验收。仍未验收生产 Launcher/安装信任、完整后代树与持续保管、macOS 摘要源及 PAP S4-B 整体；不据此关闭 J1-A |
+| J1-A 系统摘要与受控执行验证 | Linux、Windows 与 macOS CPU/内存摘要源已进入主线；Linux 固定 probe、授权/预算/回收原型及密封 Worker 测试夹具持续补齐 | macOS 摘要采样切片已由 Ramag main `b2aa13e8` 的 [Desktop CI #51508238443](https://github.com/bruceblink/ramag-platform/actions/runs/51508238443) Source、macOS、Windows、Linux 四作业验收，macOS 两次原生采样 smoke test 通过。PAP PR #76 拒绝回收子切片仍由 Rust CI #49423742068 与真实特权 marker 验收。仍未验收生产 Launcher/安装信任、完整后代树与持续保管、取消回收及 PAP S4-B 整体；不据此关闭 J1-A |
 | MQTT 独立文案 | 本地服务页已移除外部项目引用，保留配置生效时间和网络暴露提示 | MQTT 库测试 33 项通过；Windows 隔离预览窗口已核对文案，未启动 Broker |
 | 更新检测与下载 | 自动检测开关、手动检查、进度、取消、错误反馈和已校验文件入口已实现；支持可选 BSDIFF40 差分，失败时回退完整包 | 2026-11-01 在 Windows 隔离开发构建中验证正式 `v0.9.0` 的发现、下载、取消、错误及目录打开；完整下载与差分重建文件的 SHA-256 均匹配正式安装包。该构建标记为 `0.8.0`，包含新的更新实现，不是正式 `v0.8.0` 安装包 |
 | 更新页面反馈 | 已校验下载切换“安装安装包”；手动检查无更新时显示明确结果；整理版本信息与操作区，复用 Ramag 品牌标识并修正产品说明 | 2026-11-01 Windows 明暗主题真实窗口已核对标识、说明、布局和无更新提示；Headless GPUI 验证下载到安装按钮的切换及回调。未执行正式安装器，不能据此认定覆盖安装已验收；这些修复尚未包含在 `v0.9.0` 安装包中 |
@@ -67,10 +67,12 @@ Ramag 保留数据库、Redis、MongoDB、API、Kafka、MQTT、Git、SSH/SFTP/PT
 
 2026-12-24 J1-A 最新切片验收记录：在 Sprite Linux 6.12.119-fly、UID 1001、Rust stable 1.100.1 上，活跃密封流与四类残留成员策略拒绝专项重复 5/5，完整 atomic 组 19/19；crate 常规测试 254 passed / 81 ignored，进程边界集成 4/4，Rustfmt、严格 Clippy、源码尺寸、日志规范和 diff 检查通过，未留测试 cgroup。主线 `baa0d203` 的 [Desktop CI #50607414490](https://github.com/bruceblink/ramag-platform/actions/runs/50607414490) Source、Windows、macOS、Linux 全部成功。范围仅为固定密封 Worker 和测试夹具，不代表生产 Launcher、连续隔离或完整树回收通过。
 
-2026-12-24 联合进度：PAP PR #76 的显式拒绝回收子切片已合并并由主线 Rust CI #49423742068、Linux 特权 job 152130569211 的 PAP_SYNTHETIC_REJECTION_REAP=PASS 验收；PAP S4-B 整体仍未关闭。macOS 摘要采样切片已先在本记录定义范围、验收和回滚后进入实现；当前候选待 macOS 原生 CI 验收：
+2026-12-24 联合进度：PAP PR #76 的显式拒绝回收子切片已合并并由主线 Rust CI #49423742068、Linux 特权 job 152130569211 的 PAP_SYNTHETIC_REJECTION_REAP=PASS 验收；PAP S4-B 整体仍未关闭。Ramag main `b2aa13e8b5344762b04ea97d1f604ad63ea67e74` 的 macOS 摘要采样切片已验收：
 - 范围：增加 macOS `MacOsSummarySampler`，只刷新 `sysinfo` CPU 使用率和物理内存；首个 CPU 样本为 `WarmingUp`，后续值限于有限的 0–100%，内存只返回 used/total 字节。不得构造 `HostCollector`/`SamplingService`，不得注册能力、启动线程或接入 PAP Worker。
-- 验收：macOS CI 实际调用 sampler 两次，验证首次预热、第二次 CPU 值有限且在 0–100%、内存 total 非零且 used 不超过 total；回归测试覆盖无效 CPU 与不可能内存值。Linux/Windows 现有摘要回归、全目标 Clippy、Rustfmt、源码尺寸与日志规范继续通过；Cargo.lock 不变。
+- 验收：[Desktop CI #51508238443](https://github.com/bruceblink/ramag-platform/actions/runs/51508238443) 的 Source、macOS、Windows、Linux 四作业均成功；macOS CI 实际调用 sampler 两次，验证首次预热、第二次 CPU 值有限且在 0–100%、内存 total 非零且 used 不超过 total；回归测试覆盖无效 CPU 与不可能内存值。Sprite Linux 的 macOS 目标 check/严格 Clippy、Linux crate 测试（254 passed、0 failed、81 ignored）、进程边界集成测试（4/4）、Rustfmt、源码尺寸、日志规范与 diff 检查通过；Cargo.lock 不变。并行默认测试中的两项现有锁竞争回归在串行重跑通过，验收以仓库规定的串行结果及四平台 CI 为准。
 - 回滚：移除 macOS sampler、导出和新增测试及本次计划记录，保留 Linux/Windows 摘要源与既有完整采集路径。该切片不关闭 J1-A，后续仍须验收生产 Launcher/安装身份、持续资源保管与完整后代回收、取消回收及 PAP S4-B。
+
+下一联合切片：沿 PAP 唯一实施队列推进可信 Linux Launcher 的无账户 App Server 启动；先完成固定启动前置与真实进程/stdio 核验，不开放任意命令或真实账户。既有独立协议探针运行正式包和本地合成模型，不等同于 Rust `PreparedAppServerCommand`、OwnedDirectChild 与冻结执行视图的集成验收。PAP S4-B 和 Ramag J1-A 均保持开放。
 
 2026-12-13 核对历史版本 [v0.10.0 Release](https://github.com/bruceblink/ramag-platform/releases/tag/v0.10.0)，发布于 2026-11-28，附注标签解析为 `d86081d2ed845eb41d4af3008127c52567fdfd7e`。GitHub API 返回 4 个完整安装包、3 个差分包、SHA256SUMS.txt 和 update-manifest.json 的资产与摘要元数据；本轮未重新下载这些历史资产或复验平台签名，不扩大为独立验收。PR #42 已 Rebase 合并至 `a297c96ed82b0243b3c5c9b42df73ff80477af1e`，PR 源码与三平台 CI 均通过。
 
