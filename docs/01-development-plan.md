@@ -74,6 +74,8 @@ Ramag 保留数据库、Redis、MongoDB、API、Kafka、MQTT、Git、SSH/SFTP/PT
 
 下一联合切片：沿 PAP 唯一实施队列推进可信 Linux Launcher 的无账户 App Server 启动；先完成固定启动前置与真实进程/stdio 核验，不开放任意命令或真实账户。exec 前严格确认无额外继承 FD 且三条 stdio 管道绑定；exec 后核验 0/1/2 仍绑定原管道，同时允许 App Server 自己打开运行时 FD。既有独立协议探针运行正式包和本地合成模型，不等同于 Rust `PreparedAppServerCommand`、OwnedDirectChild 与冻结执行视图的集成验收。PAP S4-B 和 Ramag J1-A 均保持开放。
 
+2026-12-24 PAP #157 的特权作业通过 `LAUNCH_PASS` 前置后因 Codex v0.167.0 的 `remoteControl/status/changed` 启动通知被严格 schema 拒绝；官方固定 schema 与上游无 enrollment 测试确认可安全辨识的状态是 `disabled` 且 `environmentId=null`。PAP 当前候选仅接受该精确无环境状态及有界身份字符串，其他连接状态和字段仍 fail-closed；Sprite Rust 1.100.1 全 workspace、191 项 probe 库和两项新增通知边界测试、严格 Clippy、fmt/check 及 Linux musl 静态构建通过。新候选主线特权 CI 待验证；不关闭 PAP S4-B 或 Ramag J1-A。
+
 2026-12-13 核对历史版本 [v0.10.0 Release](https://github.com/bruceblink/ramag-platform/releases/tag/v0.10.0)，发布于 2026-11-28，附注标签解析为 `d86081d2ed845eb41d4af3008127c52567fdfd7e`。GitHub API 返回 4 个完整安装包、3 个差分包、SHA256SUMS.txt 和 update-manifest.json 的资产与摘要元数据；本轮未重新下载这些历史资产或复验平台签名，不扩大为独立验收。PR #42 已 Rebase 合并至 `a297c96ed82b0243b3c5c9b42df73ff80477af1e`，PR 源码与三平台 CI 均通过。
 
 ### 3.1 2026-11-06 代码审查结论
