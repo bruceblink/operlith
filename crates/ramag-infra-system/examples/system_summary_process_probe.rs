@@ -6,15 +6,18 @@ mod linux {
         invocation::{
             Cancellation, InvocationError, LocalGrant, LocalSummarySession, MAX_RESULT_BYTES,
         },
+        worker_image::MAX_WORKER_IMAGE_BYTES,
     };
     use rustix::fs::{
         Dir, FileType, Mode as FsMode, OFlags, PROC_SUPER_MAGIC, fstat, fstatfs, open,
     };
     use rustix::io::{Errno, FdFlags, fcntl_getfd};
     use rustix::process::{Pid, PidfdFlags, WaitId, WaitIdOptions, pidfd_open, waitid};
+    use sha2::{Digest, Sha256};
     use std::{
         error::Error,
-        io::{self, Write},
+        fs::File,
+        io::{self, Read, Write},
         num::NonZeroU64,
         os::fd::{AsFd, AsRawFd, OwnedFd},
         process::{Child, Command, Stdio},
@@ -115,8 +118,49 @@ mod linux {
         Ok(())
     }
 
+    // Report the bytes of the image that actually entered this fixed probe.
+    // This is a fixture assertion for sealed-memfd tests, not a release trust
+    // anchor or an installation/version authentication mechanism.
+    fn self_image_sha256() -> Result<()> {
+        let proc = open(
+            "/proc",
+            OFlags::PATH | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+            FsMode::empty(),
+        )?;
+        if fstatfs(&proc)?.f_type != PROC_SUPER_MAGIC {
+            return Err("fixture procfs identity rejected".into());
+        }
+        let executable = open(
+            "/proc/self/exe",
+            OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NONBLOCK,
+            FsMode::empty(),
+        )?;
+        let stat = fstat(&executable)?;
+        if FileType::from_raw_mode(stat.st_mode) != FileType::RegularFile
+            || stat.st_ino == 0
+            || stat.st_mode & 0o111 == 0
+            || stat.st_size <= 0
+            || u64::try_from(stat.st_size)? > MAX_WORKER_IMAGE_BYTES
+        {
+            return Err("fixture executable image rejected".into());
+        }
+        let mut bytes = Vec::new();
+        File::from(executable)
+            .take(MAX_WORKER_IMAGE_BYTES + 1)
+            .read_to_end(&mut bytes)?;
+        if bytes.is_empty() || bytes.len() as u64 > MAX_WORKER_IMAGE_BYTES {
+            return Err("fixture executable image exceeds bounds".into());
+        }
+        for byte in Sha256::digest(&bytes) {
+            write!(io::stdout().lock(), "{byte:02x}")?;
+        }
+        writeln!(io::stdout().lock())?;
+        Ok(())
+    }
+
     fn worker(mode: &str) -> Result<()> {
         match mode {
+            "--fixed-self-image-sha256" => self_image_sha256()?,
             "--fixed-sample" | "--fixed-sample-fd-audit" => {
                 if mode == "--fixed-sample-fd-audit" {
                     audit_inherited_descriptors()?;

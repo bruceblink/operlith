@@ -15,8 +15,10 @@ use rustix::io::{FdFlags, fcntl_getfd};
 use sha2::{Digest, Sha256};
 use std::{
     io::Read,
+    os::fd::AsRawFd,
     os::unix::fs::PermissionsExt,
     path::Path,
+    process::{Command, Stdio},
     sync::atomic::{AtomicU64, Ordering},
 };
 
@@ -167,6 +169,64 @@ fn atomic_sealed_summary_obeys_authorization_and_publication() -> TestResult {
         Some(WorkerImageError::DigestMismatch)
     );
     run_sample_cases(image.descriptor())
+}
+
+#[test]
+#[ignore = "requires Linux 6.3+ executable memfd seals and built fixed probe"]
+fn sealed_probe_exec_reports_exact_self_image_digest() -> TestResult {
+    let installation = Installation::new()?;
+    let dir = fs::open(
+        &installation.0,
+        OFlags::PATH | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        Mode::empty(),
+    )?;
+    let source = installation.0.join("ramag-system-summary-worker");
+    let bytes = read_probe_bytes()?;
+    let digest: [u8; 32] = Sha256::digest(&bytes).into();
+    let uid = rustix::process::geteuid().as_raw();
+
+    // The expected value is derived from the fixed Cargo example fixture,
+    // not from the unit-test harness or a production release trust source.
+    let mut altered = bytes.clone();
+    altered[0] ^= 1;
+    stdfs::write(&source, altered)?;
+    stdfs::set_permissions(&source, stdfs::Permissions::from_mode(0o700))?;
+    assert_eq!(
+        prepare_worker_image(dir.as_fd(), uid, digest).err(),
+        Some(WorkerImageError::DigestMismatch)
+    );
+
+    stdfs::write(&source, &bytes)?;
+    stdfs::set_permissions(&source, stdfs::Permissions::from_mode(0o700))?;
+    let mut wrong_digest = digest;
+    wrong_digest[0] ^= 1;
+    assert_eq!(
+        prepare_worker_image(dir.as_fd(), uid, wrong_digest).err(),
+        Some(WorkerImageError::DigestMismatch)
+    );
+
+    let image = ok(prepare_worker_image(dir.as_fd(), uid, digest))?;
+    assert_eq!(image.digest(), digest);
+    let executable = format!("/proc/self/fd/{}", image.descriptor().as_raw_fd());
+    let output = Command::new(executable)
+        .arg("--fixed-self-image-sha256")
+        .env_clear()
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .output()?;
+    assert!(
+        output.status.success(),
+        "sealed probe failed to execute: {}",
+        output.status
+    );
+    let actual = String::from_utf8(output.stdout)?;
+    let expected = digest
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<String>();
+    assert_eq!(actual, format!("{expected}\n"));
+    Ok(())
 }
 
 fn run_sample_cases(executable: BorrowedFd<'_>) -> TestResult {
