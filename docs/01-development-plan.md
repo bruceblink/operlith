@@ -358,6 +358,7 @@ J1-A 受控独立执行夹具候选：`LocalSummarySession::admit_isolated_fixtu
 联合顺序见 [PAP ADR 0009](https://github.com/bruceblink/personal-agent-platform/blob/main/docs/adr/0009-ramag-desktop-worker-integration.md)。J1 的验收方法见[集成设计第 6 节](09-pap-desktop-worker-integration.md#6-阶段对齐与验收)。PAP 可独立推进 Phase 1，J4 联调须满足双方前置条件。
 
 上表是唯一执行队列；第 4.8 节保留七个审查修复切片的范围和结果，第 4.44 和 4.47 节定义插件补验及接入范围，第 4.48 节定义功能验收后的 UI 统一阶段。
+联合 J1-A 的 Worker 信任、Linux 首期范围及 custodian/guardian 生命周期待所有者评审；当前仅为未冻结建议，见[集成设计的 owner-review 提案](09-pap-desktop-worker-integration.md#j1-a-worker-信任与保管-owner-review-提案未冻结)。PAP S4-B 对应的 [App Server 启动与身份前置](https://github.com/bruceblink/personal-agent-platform/blob/main/docs/PHASE-1-S4-B-APP-SERVER-LAUNCH-PREFLIGHT.md) 和[当前合同冻结要求](https://github.com/bruceblink/personal-agent-platform/blob/main/docs/DEVELOPMENT_PLAN.md#13-当前执行队列与文档职责)仍须由各自所有者确认；决策冻结前不实施生产 Launcher/自动接管或 J1-B。
 已完成任务的历史结果继续保留在第 3 节和下文记录中，不再占用当前队列。
 本轮按独立切片实施、验收、提交并推送；完成一个切片后再开始下一个。
 性能和平台任务在条件满足后继续，release 按触发条件启动。

@@ -92,6 +92,16 @@ PAP 的 `system.get_metrics` 使用 `synthetic:system`，只产生合成结果�
 
 本表中的 Ramag 本地设计、安装/启动验收和隔离运行可与 PAP S4-B 并行推进；信任根、版本轮换和各平台生产启动策略尚未决定，本表不预设其方案。PAP S4-B 整体安全门禁以及双方 J1–J3/合同前置仍阻断真实 PAP-Ramag Worker 配对、跨仓库调用和 J4 联合验收。文档记录、合成结果、编译或 fixture 测试均不替代表中要求的实际安装身份、资源所有权与回收证据。
 
+#### J1-A Worker 信任与保管 owner-review 提案（未冻结）
+
+**状态：待所有者审阅；以下建议不是已批准决策、生产合同或实施授权。** PAP S4-B 的相关 owner 合同前置见 [PAP 当前开发计划的合同冻结要求](https://github.com/bruceblink/personal-agent-platform/blob/main/docs/DEVELOPMENT_PLAN.md#13-当前执行队列与文档职责) 与 [App Server 启动及运行中身份前置](https://github.com/bruceblink/personal-agent-platform/blob/main/docs/PHASE-1-S4-B-APP-SERVER-LAUNCH-PREFLIGHT.md)。
+
+- **Worker 身份与更新。** 本地试验建议只 pin 当前固定 Worker 构建的摘要，用来验证摘要拒绝与 sealed 执行字节相等；摘要从固定 Worker 产物取得，不从 Ramag App、测试 harness 或可变安装路径推导。生产候选为 Worker 专用签名清单，独立于插件目录签名密钥；建议 Ramag release 维护者负责清单签名及密钥轮换/撤销，Ramag installer 执行版本防回滚，PAP 只消费已验证的 Worker 身份。信任根存放、密钥保管、版本下限持久化及紧急轮换规则仍待所有者冻结。
+- **首期平台与能力缺失。** 建议 J1-A 受控 Worker 调用先仅支持 Linux；所需的可执行 sealed memfd、procfs 身份核验、pidfd 及选定隔离 profile 的内核能力缺失或不可确认时，拒绝调用并保持关闭，不回退到路径执行或未封存映像。Windows/macOS 的 Worker 启动与回收另行定义并验收；现有三平台摘要采样不表示这些平台已支持 Worker 执行。
+- **唯一 owner 与 guardian。** 建议每次调用由短生命周期 custodian 独占直接子进程句柄并承担唯一实际 wait/reaper；guardian 仅观察和 fence，不接管实际回收。唯一 custodian 失联或 guardian 无法继续提供保管/fence 证据时，记为 `Unknown`、拒绝新调用且不恢复授权，不把信号、EOF 或作用域观测当作回收。自动接管需另行决策，并先冻结身份、移交与恢复证据合同。
+
+以上默认值须经所有者确认后，才能转为实施门禁；特别是生产信任根、签名密钥轮换/撤销、防回滚状态保存及 guardian/custodian 接管策略仍未决定。该提案不关闭 J1-A，也不解除 PAP S4-B/J4 前置。
+
 #### J1-A Linux 采样源实现候选（2026-12-13）
 
 - `ramag-infra-system::summary::LinuxSummarySampler` 是 Linux 专用同步采样原语，不是已注册的 `ramag.system.get_metrics` 能力。固定打开 `/proc/stat` 与 `/proc/meminfo`，拒绝最终路径符号链接、非 procfs 与非普通文件。逐字节读取整机 CPU 首行（512 字节行上限），内存只解析 MemTotal 和 MemAvailable（单行 256 字节、总前缀 4096 字节），到达目标记录即停止。内存前缀中的其他必要经过记录不解析、不返回；不采集完整快照。CPU 复用前八项计数差值算法，不重复计入 guest；首次、计数回退或未推进返回 WarmingUp，失败后丢弃基线。内存单位为字节，缺失字段或失败不伪造零。
