@@ -334,7 +334,7 @@ J1-A 受控独立执行夹具候选：`LocalSummarySession::admit_isolated_fixtu
 每项先确认环境和现有证据，再实施、验证并记录结果。缺少某项前提时，记录阻塞原因，
 继续处理不依赖该前提的任务；不以其他证据代替。新出现的明确缺陷可单独调整优先级。
 
-2026-12-24 PAP 联合状态同步：PAP main `bbe6b72678ee89247fdfe3e3a50cccadcefef5cd` 的真实特权探针发现 Codex v0.167.0 的有效 `configWarning` 带可选 `emittedAtMs`；PAP main `fdc4c5e2b825d23fe6c517170ed7c875485b111f` 已允许通知时间戳与 schema 合法的启动告警，三平台 Rust/协议作业和 Desktop 两平台均通过，但特权 job 在 `LAUNCH_PASS` 后 EOF drain 因额外协议帧被拒绝。后续修复 `9c5022a62a4aace54211e79a36dd1be3b60b6e61` 仅在有界 drain 中继续容忍不超过四条 schema 合法的 `configWarning`，其他帧仍 fail-closed；本地全工作区、191 项特性测试及严格检查均通过，新的主线 CI 待跑。该真实启动验收尚未完整通过，不关闭 PAP S4-B 或 Ramag J1-A。
+2026-12-24 PAP 联合状态同步：PAP main `bbe6b72678ee89247fdfe3e3a50cccadcefef5cd` 的真实特权探针发现 Codex v0.167.0 有效 `configWarning` 带可选 `emittedAtMs`；PAP main `fdc4c5e2b825d23fe6c517170ed7c875485b111f` 已适配该时间戳与受限告警，但 EOF drain 发现额外协议帧。后续 main `9c5022a62a4aace54211e79a36dd1be3b60b6e61` 将最多四条 schema 合法告警的容忍范围延伸至有界 EOF drain；Rust CI #156 的三平台常规检查和协议 job 成功，特权 job [159287892756](https://github.com/bruceblink/personal-agent-platform/actions/runs/51540469170/job/159287892756) 再次到达 `LAUNCH_PASS`，但拒绝一条不符合受限告警校验的启动通知，method 尚未知。最新主线修复 `8ed7264d24b168a3da8435c9b4d41702be47803f` 增加仅记录 kind/method/拒绝原因/字段名的有界诊断，并对齐 schema 的 summary 字符串要求；本地全工作区与 191 项特性检查通过，新的主线 CI 待跑。该真实启动验收尚未完整通过，不关闭 PAP S4-B 或 Ramag J1-A。
 
 | 顺序 | 任务 | 状态与依赖 |
 |---|---|---|
