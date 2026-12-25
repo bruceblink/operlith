@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: 安全漏洞报告
-    url: https://github.com/bruceblink/ramag-platform/security/advisories/new
+    url: https://github.com/bruceblink/operlith/security/advisories/new
     about: 请勿公开披露漏洞、凭据或敏感业务数据。
   - name: 开发与构建说明
-    url: https://github.com/bruceblink/ramag-platform/blob/main/docs/development-guide.md
+    url: https://github.com/bruceblink/operlith/blob/main/docs/03-development-guide.md
     about: 查看首次构建、测试和调试说明。

@@ -1,4 +1,4 @@
-# Ramag 架构说明
+# Operlith 架构说明（现行 Ramag 内核兼容基线）
 
 ## 设计目标
 
@@ -15,7 +15,7 @@ VNext 重设计以 [产品设计与参考源码研究](10-vnext-product-design.m
 
 ### 已有实现与边界（源码证据）
 
-本次只读核对固定提交 [`254a4b61c3273624b43ee19d8584b318419e37ef`](https://github.com/bruceblink/ramag-platform/commit/254a4b61c3273624b43ee19d8584b318419e37ef)，workspace 0.11.0。本次文档未新增运行实验，不将历史编译或 fixture 证据记为当前生产验收。
+本次只读核对固定提交 [`254a4b61c3273624b43ee19d8584b318419e37ef`](https://github.com/bruceblink/operlith/commit/254a4b61c3273624b43ee19d8584b318419e37ef)，workspace 0.11.0。本次文档未新增运行实验，不将历史编译或 fixture 证据记为当前生产验收。
 
 - [Cargo.toml](../Cargo.toml) 包含 37 个 workspace crate，以 Rust 2024、GPUI Kit 1.0 系列及领域层、应用层、工具层、基础设施分层组织。未声明 PAP 运行时依赖。
 - [ramag-bin/src/main.rs](../crates/ramag-bin/src/main.rs) 及 [composition.rs](../crates/ramag-bin/src/composition.rs) 是目前 GUI 装配根，构造独立业务服务与驱动，共用 `Arc<dyn Storage>`，启动时注册静态插件。没有已交付的通用 Headless/API/MCP 组合根；插件 helper 不能等同能力服务器。

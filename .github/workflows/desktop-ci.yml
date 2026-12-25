@@ -127,6 +127,7 @@ jobs:
           shellcheck scripts/find-desktop-ci-artifacts.sh scripts/generate-release-notes.sh \
             scripts/verify-desktop-release-assets.sh scripts/test-desktop-release-gates.sh
           bash scripts/test-desktop-release-gates.sh
+          python3 scripts/icons/check-icons.py
 
   platform-quality:
     name: ${{ matrix.name }}

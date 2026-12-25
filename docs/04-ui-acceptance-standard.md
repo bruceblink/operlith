@@ -1,6 +1,6 @@
 # Ramag VNext UI、功能与性能验收标准
 
-状态：现行最低验收规范，跨框架适用。当前产品设计见 [VNext](10-vnext-product-design.md)，任务和状态仅在 [唯一开发计划](01-development-plan.md)。旧 Pulse 视觉、固定像素、卡片黄金分割和蓝黑主题不再是未来设计门禁。历史 UI 结果见 [清理前固定证据](https://github.com/bruceblink/ramag-platform/blob/6468e6fc1b34e0cf7d1462fb40c7da7b7cff992c/docs/04-ui-acceptance-standard.md)；用于旧版回归，不假定新客户端通过。
+状态：现行最低验收规范，跨框架适用。当前产品设计见 [VNext](10-vnext-product-design.md)，任务和状态仅在 [唯一开发计划](01-development-plan.md)。旧 Pulse 视觉、固定像素、卡片黄金分割和蓝黑主题不再是未来设计门禁。历史 UI 结果见 [清理前固定证据](https://github.com/bruceblink/operlith/blob/6468e6fc1b34e0cf7d1462fb40c7da7b7cff992c/docs/04-ui-acceptance-standard.md)；用于旧版回归，不假定新客户端通过。
 
 ## 1. 视觉与交互
 

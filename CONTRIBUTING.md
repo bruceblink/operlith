@@ -1,6 +1,6 @@
 # 参与贡献
 
-感谢你愿意改进 Ramag Platform。Ramag Platform 是基于 `tools-rs/ramag` 演进的独立、本地优先跨平台开发者桌面项目；应用仍保留 Ramag 工作台和 `ramag-*` crate。欢迎 Bug 报告、功能建议、文档改进和代码贡献。
+感谢你愿意改进 Operlith。Operlith（原 Ramag Platform）是基于 `tools-rs/ramag` 演进的独立、本地优先跨平台开发者桌面项目；应用仍保留 Ramag 工作台和 `ramag-*` crate。欢迎 Bug 报告、功能建议、文档改进和代码贡献。
 
 本仓库负责平台化架构、内置工具和独立产品方向。确认某项修改对上游也通用时，请从上游基线单独整理一个小范围 PR；不要把平台专属设计、未完成的插件 API 或下游产品决策混入上游贡献。
 
