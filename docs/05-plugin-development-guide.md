@@ -228,7 +228,7 @@ git diff --check
 
 ## 当前未实现能力
 
-当前版本可以解析可安装插件清单、按调用方请求获取并保存受限 HTTPS 目录、在设置页保存目录源并手动刷新、下载并安全安装已校验的本地缓存包、安装本地目录或受限 `tar.gz` 归档并保存本地安装状态，也有最小独立插件进程宿主。Unix 平台已经清理插件进程组，Windows 已加入 Job Object 进程树清理实现，应用层已具备 signed catalog 核心校验；远程获取器、目录缓存和设置页动作尚未接入信任状态，正式第三方插件执行仍缺少完整签名门控、操作系统沙箱、资源配额和安装回滚。Windows Job Object 仍需在 Windows 真实环境验证入口创建子孙进程后的关闭结果。用户明确要求这些能力时，先更新[主线开发计划](01-development-plan.md)，完成威胁模型、权限边界和协议决策，再安排实现。
+当前版本可以解析可安装插件清单、按调用方请求获取并保存受限 HTTPS 目录、在设置页保存目录源并手动刷新、下载并安全安装已校验的本地缓存包、安装本地目录或受限 `tar.gz` 归档并保存本地安装状态，也有最小独立插件进程宿主。Unix 平台已经清理插件进程组，Windows 已加入 Job Object 进程树清理实现，应用层具备 signed catalog 核心校验；设置页信任状态和缓存门控已接入（见 `crates/ramag-ui/src/plugin_diagnostics/catalog_state.rs` 及 `plugin_diagnostics_tests_catalog.rs`）。隔离 HTTPS 全流程和实际 Windows 设置页证据仍待补充，正式第三方插件执行仍缺少完整签名门控、操作系统沙箱、资源配额和安装回滚。Windows Job Object 仍需在 Windows 真实环境验证入口创建子孙进程后的关闭结果。用户明确要求这些能力时，先更新[主线开发计划](01-development-plan.md)，完成威胁模型、权限边界和协议决策，再安排实现。
 
 ## 承载与兼容决策
 
