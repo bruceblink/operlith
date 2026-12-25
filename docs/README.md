@@ -18,7 +18,7 @@
 | 06 | [桌面端构建与发布](06-desktop-release.md) | 唯一发布规范：版本准备、打包 CI、Tag 前置门禁、发布资产、签名与验收 |
 | 07 | [Kafka 工作台说明](07-kafka-workbench.md) | 工作台、传输、指标和验收边界 |
 | 08 | [性能报告](08-performance.md) | 历史测量及环境限制，不作为当前性能保证 |
-| 09 | [PAP Desktop Worker 集成设计](09-pap-desktop-worker-integration.md) | 历史联合架构、可复用本地执行边界与验收证据；不规定当前产品依赖或实施队列 |
+| 09 | [本地能力安全合同](09-local-capability-security.md) | 独立资源授权、进程所有权、真实回收、实际 J1 证据与未决条件；不再保留联合开发队列 |
 | 10 | [VNext 产品设计与参考源码研究](10-vnext-product-design.md) | 新产品体验、工具工作流、三个固定源码参考及性能比较方法；排期只在 01 维护 |
 
 ## 历史证据与版本
@@ -27,6 +27,8 @@
 [2026-12-19 Rust/Linux cgroup v2 完整进程树回收研究](testing/2026-12-19-cgroup-tree-lab/RESEARCH.md)保留独立实验、[复跑说明](testing/2026-12-19-cgroup-tree-lab/README.md)、源码和原始证据，不改变主线验收状态。
 测试报告与截图按日期或版本命名，不参加现行说明文档的编号。
 [版本变更记录](../CHANGELOG.md)保留已交付版本的用户可见变化。
+
+旧联合设计、旧 UI 原型和冗长计划已退出主分支，完整历史可由 [清理前固定 Git 提交](https://github.com/bruceblink/ramag-platform/tree/6468e6fc1b34e0cf7d1462fb40c7da7b7cff992c) 复核。现行产品设计只有 10，执行顺序只有 01。
 
 新增技术文档先明确职责，再更新此索引；已有主题优先更新所属文档，不创建重复说明。
 技术规范不承担任务状态和执行排期。所有设计图、流程图、架构图、状态图和文本图按 A4

@@ -11,7 +11,7 @@
 
 VNext 重设计以 [产品设计与参考源码研究](10-vnext-product-design.md) 为设计输入；下文描述现行实现和必须验证的领域边界。现有界面只作回归基线，不限定 VNext 视觉或工具布局。
 
-**决策（2026-12-25）**：Ramag 是面向独立开发者的本地工作站，同时服务人类和 AI。它不是个人 Agent 调度平台、通用模型运行器，也不属于 PAP 体系。用户不需要安装或连接 PAP、其他管理平台或者云服务即可使用 Ramag。PAP 仅可作为外部客户端，通过通用能力接口和明确本地授权访问。维护现有工具的功能、界面和独立发布是产品价值的核心；不能为了 AI 接入将工具重写为通用 Agent，或迁移全部原生界面。
+**决策（2026-12-25）**：Ramag 是面向独立开发者的本地工作站，同时服务人类和 AI。它不是个人 Agent 调度平台、通用模型运行器，也不属于 PAP 体系。用户不需要安装或连接 PAP、其他管理平台或者云服务即可使用 Ramag。PAP 仅可作为外部客户端，通过通用能力接口和明确本地授权访问。现行原生工具是功能与可靠性基线，VNext 允许重新设计完整界面和工具工作流。人类使用不依赖 AI；不将产品重写为通用 Agent。
 
 ### 已有实现与边界（源码证据）
 
@@ -22,7 +22,7 @@ VNext 重设计以 [产品设计与参考源码研究](10-vnext-product-design.m
 - [ToolRegistry](../crates/ramag-app/src/tool_registry.rs) 管理工具对象、启用状态、首页/侧栏可见性与顺序；[StaticPluginHost](../crates/ramag-app/src/plugin_host.rs) 管理插件生命周期和宿主权限。可见性或插件权限不等同于 AI 调用许可。
 - [ramag-app/src/usecases](../crates/ramag-app/src/usecases) 编排数据库连接、API、Kafka、MQTT、容器、对象存储、Redis、MongoDB、SSH、剪贴板等业务；[domain traits](../crates/ramag-domain/src/traits) 保留专用领域接口语义。部分工具的交互状态与操作仍在 GUI 层，按实际调用链逐项抽取，不能假定每项均可直接 Headless。
 - [ramag-infra-storage](../crates/ramag-infra-storage/src) 使用 redb、加密记录和系统密钥库；缺失原密钥时不应重置用户数据库。现有正常用户存储由 GUI 组合根持有，不能创建第二份独立写入者。
-- [系统摘要源](../crates/ramag-infra-system/src/summary.rs) 与 [Linux 本地准入原型](../crates/ramag-infra-system/src/summary/invocation.rs) 提供有限 CPU/内存摘要及执行夹具，不是生产 API。既有 Linux/Windows/macOS 采样证据、固定密封执行和回收实验见[历史执行边界记录](09-pap-desktop-worker-integration.md#61-j1-独立验收方法)。完整生产身份、持续保管、真实取消和所有后代回收尚未验收。
+- [系统摘要源](../crates/ramag-infra-system/src/summary.rs) 与 [Linux 本地准入原型](../crates/ramag-infra-system/src/summary/invocation.rs) 提供有限 CPU/内存摘要及执行夹具，不是生产 API。既有 Linux/Windows/macOS 采样证据、固定密封执行和回收实验见[本地能力安全合同](09-local-capability-security.md#j1-a-确切证据与未验收条件)。完整生产身份、持续保管、真实取消和所有后代回收尚未验收。
 - [历史性能报告](08-performance.md) 区分数据量、操作时延、编译与真实窗口；[UI 验收规范](04-ui-acceptance-standard.md) 已要求区别原生窗口与 Headless GPUI、平台提交与可见反馈。本轮仅引用其历史方法。
 
 ### 目标组件与依赖（设计建议，尚未全部实现）
@@ -63,7 +63,7 @@ GUI 保留原生交互与高度专业化的工作台；它不是单纯 CLI 包�
 实际验收以[唯一主线开发计划](01-development-plan.md)、[UI 验收规范](04-ui-acceptance-standard.md)和[桌面发布规范](06-desktop-release.md)为准。
 
 - 独立性：不安装或启动 PAP、无云登录，验证本机启动、各保留工作台、离线持久回读；外部客户端未连接、失效、超时或撤销时 GUI 仍可使用。新能力等价请求、未授权、超限一字节、重复、错版本/资源代次、并发饱和、执行中取消、进程和存储故障均须有真实或明确标注的合成证据；不能以合成替代生产回收。
-- 原生界面：目前保留 GPUI Kit，验收 macOS Apple Silicon、Windows x64 和 Linux x86_64 的实际支持范围。通过真实窗口验证输入法、键盘、焦点、DPI、多显示器、布局、数据虚拟化和无障碍，不以编译、Headless 或 Present 提交等同可见反馈。
+- 原生界面：当前发布版使用 GPUI Kit；V1 通过实际比较选择新框架，验收 macOS Apple Silicon、Windows x64 和 Linux x86_64 的实际支持范围。通过真实窗口验证输入法、键盘、焦点、DPI、多显示器、布局、数据虚拟化和无障碍，不以编译、Headless 或 Present 提交等同可见反馈。
 - 资源与 GPU：同一固定提交、Release profile、操作系统/硬件、驱动、分辨率、缩放、主题、测试数据与重复次数。分别报告冷/热启动、空闲 CPU、进程 RSS/峰值、线程与子进程数、可用的 GPU 内存/利用率及帧时间、点击到可见反馈 p50/p95/p99、任务取消至资源实际回收时间。使用系统提供的 GPU/显示跟踪或同步录像；环境无权限、GPU 不可见或无原生窗口则记录未测，绝不填零或用软件渲染代替。资源增长和可见反馈回归用同硬件重复测量并保留原始分布，预算由 baseline 明确后冻结，不捏造 SLA。
 - Rune：仅独立可行性研究，不预设迁移。固定上游提交和锁定依赖；用同一数据集、交互脚本、Release 配置和实际平台，对照 GPUI 与 Rune 的大数据虚拟表、编辑器/终端、图表和中文输入、焦点/辅助技术、GPU 与资源表，记录可见性和打包/恢复差异。只有实际优势和功能等价、迁移成本及许可证可接受，才提交独立 ADR 分阶段决定迁移；没有证据保持 GPUI。
 
@@ -358,7 +358,7 @@ features = ["rustls-tls", "bson-2", "compat-3-3-0"]
 
 ## 扩展边界
 
-当前只维护已有原生功能；新增业务功能须由用户明确提出，并先更新[主线开发计划](01-development-plan.md)。本项目不扩展外部浏览器工具产品，也不恢复重复桌面工作台。
+按 VNext 产品和用例取舍演进；新增业务能力须有明确范围，并先更新[主线开发计划](01-development-plan.md)。本项目不扩展外部浏览器工具产品，也不恢复重复桌面工作台。
 插件接口、宿主注册和测试方法统一见[静态插件接口与开发手册](05-plugin-development-guide.md)。
 SQL、KV、文档数据库和其他领域保留各自的接口语义，不为统一形式合并不兼容的驱动。
 

@@ -45,7 +45,7 @@ Ramag 自主管理本地资源、授权、执行、数据、凭据、安装、�
 
 VNext 将重新设计产品信息架构、工具工作流和界面，旧版保留为可运行的回归基线。新方案优先吸收 Arke、Argus 与 Tabletist 的交互、性能和人机共用能力经验，具体源码依据及验收边界见 [VNext 产品设计](docs/10-vnext-product-design.md)。
 
-目前 v0.11.0 已正式发布；J1-A 已取得受限的系统摘要采样和 Linux 执行夹具证据，生产启动、完整回收、跨平台能力门面、CLI/API/MCP 尚未交付。详见[独立工作站架构](docs/02-architecture.md#独立开发者工作站架构)和[唯一主线开发计划](docs/01-development-plan.md)。旧联合设计仅作为[历史技术证据](docs/09-pap-desktop-worker-integration.md)保留。
+目前 v0.11.0 已正式发布；J1-A 已取得受限的系统摘要采样和 Linux 执行夹具证据，生产启动、完整回收、跨平台能力门面、CLI/API/MCP 尚未交付。详见[独立工作站架构](docs/02-architecture.md#独立开发者工作站架构)和[唯一主线开发计划](docs/01-development-plan.md)。本地能力与验收边界见[本地能力安全合同](docs/09-local-capability-security.md)。旧联合路线已退役，历史从固定提交可回读。
 
 Ramag is an independent local developer workstation, not a component of Personal Agent Platform (PAP). Existing GPUI tools remain the core product. Humans continue to work independently; authorized AI clients may later use the same versioned capabilities through CLI, local API or MCP. PAP is only an optional external client. Ramag owns its local runtime, data, credentials and release lifecycle. No production headless capability endpoint or PAP connection has shipped.
 
@@ -85,7 +85,7 @@ Ramag 的价值来自 Rust/GPUI 原生工作区、远程连接、本地安全边
 连接数据库处理数据  ↔  在 Git 中检查改动  ↔  通过 SSH 操作远程主机  ↔  管理云端对象  ↔  找回剪贴上下文
 ```
 
-## 核心工作台
+## 当前已发布版本工作台（VNext 回归参考）
 
 | 工作台 | 解决的问题 | 核心能力 |
 |---|---|---|
@@ -177,7 +177,7 @@ cargo test-all
 
 Linux 和 macOS 直接执行同样的 Cargo 命令；Windows 原生构建和打包脚本会在内部加载同一套 MSVC host/target，不需要用户手动配置 GNU 或 MinGW 环境。
 
-## 功能细节
+## 当前已发布版本功能细节（待 VNext 用例复核）
 
 ### 数据库工作台
 
