@@ -503,3 +503,13 @@ Windows 应在受保护任务中签名应用、Inno Setup 安装器和卸载器�
 - [Apple CFBundleShortVersionString](https://developer.apple.com/documentation/bundleresources/information-property-list/cfbundleshortversionstring)
 - [Apple Notarizing macOS software before distribution](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)
 - [Inno Setup 商业许可证说明](https://jrsoftware.org/isorder.php)
+
+### 仓库更名兼容桥接（Operlith）
+
+仓库更名不能自动改变已发布的客户端代码。v0.11.0 更新器只认可旧仓库路径。GitHub 将旧地址重定向到新地址时，旧版可能拒绝最新版本地址，不能依赖其自我修复。
+
+兼容更新器固定允许 `bruceblink/ramag-platform` 与 `bruceblink/operlith` 两个准确仓库路径。首次检查保留旧 `releases/latest` 入口，允许 GitHub 重定向到新仓库同一资源。使用已确认的稳定 Tag 构造清单地址；清单版本和 Tag 必须一致。完整包、差分包、校验清单均使用该 Release 来源。GitHub 下载 CDN 只允许已核验的仓库数字 ID `1358779651` 对应路径；允许 GitHub 签名下载参数，但拒绝 GitHub Release 路径本身的查询参数、分片及其他仓库。保留 SHA-256、大小校验、差分校验和全量回退。
+
+本次源码变更不更名、不发布、不重写历史 Tag，不更改安装包名称、应用 ID、用户数据或缓存目录。GitHub 仓库数字 ID 必须在真正更名后再次核验。若希望现有用户保持自动更新，应先发布并安装兼容桥接版本，再改仓库名称；未安装桥接版本的客户端仍需要通过可信 Release 手动升级。保持旧仓库名称空闲，不创建同名替代仓库。更名后独立验证旧地址跳转、新地址和兼容客户端的更新元数据，不以源码测试代替原生安装验收。
+
+本地验证：`cargo test --locked -p ramag-infra-update` 检查解析与差分。macOS/Linux 在安装 Python 3、OpenSSL、Rust 后执行 `python3 scripts/update-test/run-local-release-tests.py`，分别使用旧仓库和更名重定向的合成 HTTPS 夹具，验证精确 Tag 清单、差分成功/失败回退、取消及错误摘要。该脚本不修改用户数据、不请求真实 GitHub，不是原生安装验收。

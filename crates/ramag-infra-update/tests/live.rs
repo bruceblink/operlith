@@ -10,8 +10,10 @@ fn latest_release_check_works_without_rest_api() {
         return;
     }
     let _ = rustls::crypto::ring::default_provider().install_default();
-    let driver = GitHubUpdateDriver::new(env!("CARGO_PKG_VERSION"))
-        .expect("update driver should initialize");
+    let current_version = std::env::var("RAMAG_TEST_UPDATE_CURRENT_VERSION")
+        .unwrap_or_else(|_| env!("CARGO_PKG_VERSION").to_string());
+    let driver =
+        GitHubUpdateDriver::new(&current_version).expect("update driver should initialize");
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -21,10 +23,20 @@ fn latest_release_check_works_without_rest_api() {
         .expect("latest release should be reachable");
 
     assert!(!release.version.is_empty());
+    if current_version == "0.0.0" {
+        assert!(
+            !release.assets.is_empty(),
+            "expected a published update manifest"
+        );
+    }
     assert_eq!(release.tag_name, format!("v{}", release.version));
     assert!(
-        release
-            .release_url
-            .starts_with("https://github.com/bruceblink/ramag-platform/releases/tag/")
+        ["ramag-platform", "operlith"]
+            .iter()
+            .any(|repo| release.release_url
+                == format!(
+                    "https://github.com/bruceblink/{repo}/releases/tag/{}",
+                    release.tag_name
+                ))
     );
 }
