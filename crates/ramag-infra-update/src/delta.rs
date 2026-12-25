@@ -58,14 +58,13 @@ pub(super) async fn try_delta(
     {
         return Ok(None);
     }
+    let source = super::validate_download_url(&asset.download_url, &release.tag_name, &asset.name)?;
     let patch_asset = ReleaseAsset {
         name: delta.patch_name.clone(),
-        download_url: format!(
-            "{}{}/{}",
-            super::RELEASE_DOWNLOAD_PREFIX,
-            release.tag_name,
-            delta.patch_name
-        ),
+        download_url: source.release_url(&format!(
+            "download/{}/{}",
+            release.tag_name, delta.patch_name
+        )),
         size: delta.patch_size,
         sha256: Some(delta.patch_sha256.clone()),
         delta: None,

@@ -44,9 +44,12 @@ async fn downloads_stable_release_rebuilds_delta_and_falls_back_to_full_asset() 
     let package_hash = sha256(&new_package);
     let patch_hash = sha256(&patch);
     let patch_name = format!("{RELEASE_ASSET}.from-1.0.0.bsdiff");
-    let release_files = html_root.join("bruceblink/ramag-platform/releases/download/v1.1.0");
-    let manifest_file =
-        html_root.join("bruceblink/ramag-platform/releases/latest/download/update-manifest.json");
+    let repo = std::env::var("RAMAG_UPDATE_TEST_REPOSITORY")
+        .unwrap_or_else(|_| "ramag-platform".to_string());
+    assert!(["ramag-platform", "operlith"].contains(&repo.as_str()));
+    let release_path = format!("bruceblink/{repo}/releases");
+    let release_files = html_root.join(format!("{release_path}/download/v1.1.0"));
+    let manifest_file = release_files.join("update-manifest.json");
     std::fs::create_dir_all(&release_files).expect("create release fixture directory");
     std::fs::create_dir_all(manifest_file.parent().expect("manifest parent"))
         .expect("create manifest fixture directory");
@@ -132,27 +135,26 @@ async fn downloads_stable_release_rebuilds_delta_and_falls_back_to_full_asset() 
     let first_log = wait_for_log_counts(
         &access_log,
         &[
-            ("HEAD /bruceblink/ramag-platform/releases/latest HTTP/1.1", 1),
             (
-                "HEAD /bruceblink/ramag-platform/releases/tag/v1.1.0 HTTP/1.1",
+                "HEAD /bruceblink/ramag-platform/releases/latest HTTP/1.1",
+                1,
+            ),
+            (&format!("HEAD /{release_path}/tag/v1.1.0 HTTP/1.1"), 1),
+            (
+                &format!("GET /{release_path}/download/v1.1.0/update-manifest.json HTTP/1.1"),
                 1,
             ),
             (
-                "GET /bruceblink/ramag-platform/releases/latest/download/update-manifest.json HTTP/1.1",
+                &format!("GET /{release_path}/download/v1.1.0/{patch_name} HTTP/1.1"),
                 1,
             ),
-            (
-                "GET /bruceblink/ramag-platform/releases/download/v1.1.0/",
-                1,
-            ),
-        ])
+        ],
+    )
     .await;
     assert_eq!(
         count_log_lines(
             &first_log,
-            &format!(
-                "GET /bruceblink/ramag-platform/releases/download/v1.1.0/{RELEASE_ASSET} HTTP/1.1"
-            )
+            &format!("GET /{release_path}/download/v1.1.0/{RELEASE_ASSET} HTTP/1.1")
         ),
         0,
         "valid delta should avoid downloading the full installer"
@@ -184,13 +186,11 @@ async fn downloads_stable_release_rebuilds_delta_and_falls_back_to_full_asset() 
         &access_log,
         &[
             (
-                "GET /bruceblink/ramag-platform/releases/download/v1.1.0/",
-                3,
+                &format!("GET /{release_path}/download/v1.1.0/{patch_name} HTTP/1.1"),
+                2,
             ),
             (
-                &format!(
-                    "GET /bruceblink/ramag-platform/releases/download/v1.1.0/{RELEASE_ASSET} HTTP/1.1"
-                ),
+                &format!("GET /{release_path}/download/v1.1.0/{RELEASE_ASSET} HTTP/1.1"),
                 1,
             ),
         ],
@@ -199,9 +199,7 @@ async fn downloads_stable_release_rebuilds_delta_and_falls_back_to_full_asset() 
     assert_eq!(
         count_log_lines(
             &fallback_log,
-            &format!(
-                "GET /bruceblink/ramag-platform/releases/download/v1.1.0/{patch_name} HTTP/1.1"
-            )
+            &format!("GET /{release_path}/download/v1.1.0/{patch_name} HTTP/1.1")
         ),
         2,
         "the patch endpoint should receive both delta requests"
@@ -274,6 +272,27 @@ async fn downloads_stable_release_rebuilds_delta_and_falls_back_to_full_asset() 
     );
     assert!(!cache_dir.join(RELEASE_ASSET).exists());
     assert!(!cache_dir.join(format!("{RELEASE_ASSET}.part")).exists());
+
+    // The pinned tag must not silently accept a manifest advertising a different release.
+    let mut wrong_manifest = manifest.clone();
+    wrong_manifest["version"] = json!("1.2.0");
+    wrong_manifest["tag_name"] = json!("v1.2.0");
+    std::fs::write(
+        &manifest_file,
+        serde_json::to_vec(&wrong_manifest).expect("serialize mismatched manifest"),
+    )
+    .expect("write mismatched manifest");
+    assert!(
+        metadata::fetch_latest_release(&client, TEST_CURRENT_VERSION)
+            .await
+            .is_err()
+    );
+    std::fs::remove_file(&manifest_file).expect("remove manifest");
+    let fallback = metadata::fetch_latest_release(&client, TEST_CURRENT_VERSION)
+        .await
+        .expect("missing manifest preserves permalink-only fallback");
+    assert_eq!(fallback.tag_name, "v1.1.0");
+    assert!(fallback.assets.is_empty());
 }
 
 fn package_bytes() -> (Vec<u8>, Vec<u8>) {

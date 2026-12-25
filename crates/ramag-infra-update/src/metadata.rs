@@ -10,14 +10,13 @@ use ramag_domain::entities::{ReleaseAsset, ReleaseDelta, ReleaseInfo};
 use ramag_domain::error::{DomainError, Result};
 
 use super::{
-    MAX_DOWNLOAD_BYTES, RELEASE_DOWNLOAD_PREFIX, bounded_response_body, ensure_success,
-    is_safe_asset_name, request_error, truncate_utf8, validate_download_url, validate_sha256,
+    MAX_DOWNLOAD_BYTES, bounded_response_body, ensure_success, is_safe_asset_name, request_error,
+    truncate_utf8, validate_download_url, validate_sha256,
 };
 
-const LATEST_MANIFEST_URL: &str =
-    "https://github.com/bruceblink/ramag-platform/releases/latest/download/update-manifest.json";
 const LATEST_RELEASE_URL: &str = "https://github.com/bruceblink/ramag-platform/releases/latest";
-const RELEASE_PAGE_PREFIX: &str = "https://github.com/bruceblink/ramag-platform/releases/tag/";
+use super::source::ReleaseSource;
+
 const UPDATE_MANIFEST_SCHEMA_VERSION: u32 = 1;
 const MAX_METADATA_BYTES: usize = 2 * 1024 * 1024;
 const MAX_RELEASE_NOTES_BYTES: usize = 64 * 1024;
@@ -67,12 +66,24 @@ pub(super) async fn fetch_latest_release(
     if latest_semver <= current {
         return Ok(latest);
     }
-    Ok(fetch_latest_manifest(client).await?.unwrap_or(latest))
+    Ok(fetch_latest_manifest(client, &latest)
+        .await?
+        .unwrap_or(latest))
 }
 
-async fn fetch_latest_manifest(client: &Client) -> Result<Option<ReleaseInfo>> {
+async fn fetch_latest_manifest(
+    client: &Client,
+    latest: &ReleaseInfo,
+) -> Result<Option<ReleaseInfo>> {
+    let permalink = Url::parse(&latest.release_url)
+        .map_err(|error| DomainError::Other(format!("Release 地址无效：{error}")))?;
+    let (source, _) = ReleaseSource::from_url(&permalink)
+        .ok_or_else(|| DomainError::Other("Release 来源无效".into()))?;
     let response = client
-        .get(LATEST_MANIFEST_URL)
+        .get(source.release_url(&format!(
+            "download/{}/update-manifest.json",
+            latest.tag_name
+        )))
         .send()
         .await
         .map_err(|error| request_error("检查 GitHub Release", error))?;
@@ -80,7 +91,13 @@ async fn fetch_latest_manifest(client: &Client) -> Result<Option<ReleaseInfo>> {
         return Ok(None);
     }
     let body = bounded_response_body(response, "检查 GitHub Release", MAX_METADATA_BYTES).await?;
-    parse_manifest(&body).map(Some)
+    let release = parse_manifest(&body, source)?;
+    if release.tag_name != latest.tag_name {
+        return Err(DomainError::Other(
+            "更新清单与已确认 Release 标签不一致".into(),
+        ));
+    }
+    Ok(Some(release))
 }
 
 async fn fetch_latest_release_permalink(client: &Client) -> Result<ReleaseInfo> {
@@ -93,7 +110,7 @@ async fn fetch_latest_release_permalink(client: &Client) -> Result<ReleaseInfo> 
     parse_release_permalink(response.url())
 }
 
-pub(super) fn parse_manifest(body: &[u8]) -> Result<ReleaseInfo> {
+pub(super) fn parse_manifest(body: &[u8], source: ReleaseSource) -> Result<ReleaseInfo> {
     let manifest: UpdateManifest = serde_json::from_slice(body)
         .map_err(|error| DomainError::Other(format!("更新清单格式无效：{error}")))?;
     if manifest.schema_version != UPDATE_MANIFEST_SCHEMA_VERSION {
@@ -145,10 +162,8 @@ pub(super) fn parse_manifest(body: &[u8]) -> Result<ReleaseInfo> {
             )));
         }
         validate_sha256(&asset.sha256)?;
-        let download_url = format!(
-            "{RELEASE_DOWNLOAD_PREFIX}{}/{}",
-            manifest.tag_name, asset.name
-        );
+        let download_url =
+            source.release_url(&format!("download/{}/{}", manifest.tag_name, asset.name));
         validate_download_url(&download_url, &manifest.tag_name, &asset.name)?;
         let delta = asset.delta.and_then(|delta| {
             // 补丁为可选优化；元数据错误时仍保留已经校验的完整安装包。
@@ -174,7 +189,7 @@ pub(super) fn parse_manifest(body: &[u8]) -> Result<ReleaseInfo> {
     Ok(ReleaseInfo {
         version,
         tag_name: manifest.tag_name.clone(),
-        release_url: format!("{RELEASE_PAGE_PREFIX}{}", manifest.tag_name),
+        release_url: source.release_url(&format!("tag/{}", manifest.tag_name)),
         notes: truncate_utf8(manifest.notes.trim(), MAX_RELEASE_NOTES_BYTES).to_string(),
         published_at: manifest.published_at,
         assets,
@@ -219,18 +234,9 @@ fn parse_delta(delta: ManifestDelta, version: &str, name: &str, size: u64) -> Re
 }
 
 pub(super) fn parse_release_permalink(url: &Url) -> Result<ReleaseInfo> {
-    let prefix = "/bruceblink/ramag-platform/releases/tag/";
-    if url.scheme() != "https"
-        || url.host_str() != Some("github.com")
-        || url.query().is_some()
-        || url.fragment().is_some()
-        || !url.path().starts_with(prefix)
-    {
-        return Err(DomainError::ConnectionFailed(
-            "GitHub 最新版本跳转地址无效".into(),
-        ));
-    }
-    let tag_name = &url.path()[prefix.len()..];
+    let tag_name = ReleaseSource::from_url(url)
+        .and_then(|(_, path)| path.strip_prefix("tag/"))
+        .ok_or_else(|| DomainError::ConnectionFailed("GitHub 最新版本跳转地址无效".into()))?;
     let raw_version = tag_name
         .strip_prefix('v')
         .ok_or_else(|| DomainError::Other(format!("GitHub Release 标签格式无效：{tag_name}")))?;

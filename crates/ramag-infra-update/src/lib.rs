@@ -9,6 +9,7 @@ mod local_release_tests;
 mod metadata;
 mod platform;
 mod runtime;
+mod source;
 #[cfg(test)]
 mod tests;
 
@@ -29,8 +30,6 @@ use ramag_domain::traits::UpdateDriver;
 
 use crate::runtime::run_in_tokio;
 
-const RELEASE_DOWNLOAD_PREFIX: &str =
-    "https://github.com/bruceblink/ramag-platform/releases/download/";
 const MAX_CHECKSUM_BYTES: usize = 64 * 1024;
 const MAX_DOWNLOAD_BYTES: u64 = 512 * 1024 * 1024;
 const MAX_REDIRECTS: usize = 5;
@@ -152,10 +151,14 @@ fn trusted_redirect_policy() -> redirect::Policy {
         if attempt.previous().len() >= MAX_REDIRECTS {
             return attempt.error("update request exceeded redirect limit");
         }
-        if is_allowed_http_url(attempt.url()) {
+        if attempt
+            .previous()
+            .last()
+            .is_some_and(|previous| source::redirect_allowed(previous, attempt.url()))
+        {
             attempt.follow()
         } else {
-            attempt.error("update request redirected to an untrusted host")
+            attempt.error("update request redirected outside the trusted release source")
         }
     })
 }
@@ -164,7 +167,7 @@ fn validate_release_and_asset(release: &ReleaseInfo, asset: &ReleaseAsset) -> Re
     let version = Version::parse(&release.version)
         .map_err(|error| DomainError::InvalidConfig(format!("更新版本无效：{error}")))?;
     let expected_tag = format!("v{version}");
-    if release.tag_name != expected_tag {
+    if release.tag_name != expected_tag || !source::stable_tag(&release.tag_name) {
         return Err(DomainError::InvalidConfig(
             "更新版本与 Release 标签不一致".into(),
         ));
@@ -172,7 +175,16 @@ fn validate_release_and_asset(release: &ReleaseInfo, asset: &ReleaseAsset) -> Re
     if !is_safe_asset_name(&asset.name) || asset.size == 0 || asset.size > MAX_DOWNLOAD_BYTES {
         return Err(DomainError::InvalidConfig("更新资产元数据无效".into()));
     }
-    validate_download_url(&asset.download_url, &release.tag_name, &asset.name)?;
+    let asset_source = validate_download_url(&asset.download_url, &release.tag_name, &asset.name)?;
+    let permalink = Url::parse(&release.release_url)
+        .map_err(|error| DomainError::InvalidConfig(format!("Release 地址无效：{error}")))?;
+    if source::ReleaseSource::from_url(&permalink)
+        != Some((asset_source, format!("tag/{}", release.tag_name).as_str()))
+    {
+        return Err(DomainError::InvalidConfig(
+            "更新资产与 Release 来源不一致".into(),
+        ));
+    }
     if let Some(hash) = &asset.sha256 {
         validate_sha256(hash)?;
     }
@@ -192,7 +204,7 @@ async fn download_verified_asset(
     }
     let expected_hash = match &asset.sha256 {
         Some(hash) => hash.clone(),
-        None => fetch_checksum(client, &release.tag_name, &asset.name).await?,
+        None => fetch_checksum(client, &release.tag_name, &asset.name, &asset.download_url).await?,
     };
     prepare_cache_dir(&cache_dir).await?;
     let destination = cache_dir.join(&asset.name);
@@ -312,7 +324,9 @@ async fn download_to_partial(
     .map_err(|_| DomainError::ConnectionFailed("等待安装包响应超过 30 秒".into()))?
     .map_err(|error| request_error("下载安装包", error))?;
     ensure_success(&response, "下载安装包")?;
-    if !is_allowed_http_url(response.url()) {
+    let initial_url = Url::parse(&asset.download_url)
+        .map_err(|error| DomainError::Other(format!("更新下载地址无效：{error}")))?;
+    if !source::redirect_allowed(&initial_url, response.url()) {
         return Err(DomainError::ConnectionFailed(
             "安装包下载跳转到了不受信任的地址".into(),
         ));
@@ -413,8 +427,14 @@ async fn verify_file(path: &Path, expected_size: u64, expected_hash: &str) -> Re
     Ok(hex::encode(hasher.finalize()) == expected_hash)
 }
 
-async fn fetch_checksum(client: &Client, tag: &str, asset_name: &str) -> Result<String> {
-    let url = format!("{RELEASE_DOWNLOAD_PREFIX}{tag}/SHA256SUMS.txt");
+async fn fetch_checksum(
+    client: &Client,
+    tag: &str,
+    asset_name: &str,
+    asset_url: &str,
+) -> Result<String> {
+    let source = validate_download_url(asset_url, tag, asset_name)?;
+    let url = source.release_url(&format!("download/{tag}/SHA256SUMS.txt"));
     let response = tokio::time::timeout(DOWNLOAD_IDLE_TIMEOUT, client.get(url).send())
         .await
         .map_err(|_| DomainError::ConnectionFailed("等待更新校验清单超过 30 秒".into()))?
@@ -503,31 +523,24 @@ fn validate_sha256(value: &str) -> Result<()> {
     }
 }
 
-fn validate_download_url(value: &str, tag: &str, asset_name: &str) -> Result<()> {
+fn validate_download_url(
+    value: &str,
+    tag: &str,
+    asset_name: &str,
+) -> Result<source::ReleaseSource> {
     let url = Url::parse(value)
         .map_err(|error| DomainError::Other(format!("更新下载地址无效：{error}")))?;
-    let expected_path = format!("/bruceblink/ramag-platform/releases/download/{tag}/{asset_name}");
-    if url.scheme() != "https"
-        || url.host_str() != Some("github.com")
-        || url.path() != expected_path
-        || url.query().is_some()
-        || url.fragment().is_some()
+    if source::stable_tag(tag)
+        && is_safe_asset_name(asset_name)
+        && let Some((source, path)) = source::ReleaseSource::from_url(&url)
+        && path == format!("download/{tag}/{asset_name}")
+        && value == source.release_url(path)
     {
-        return Err(DomainError::Other(format!(
-            "更新下载地址不属于预期 Release：{value}"
-        )));
+        return Ok(source);
     }
-    Ok(())
-}
-
-fn is_allowed_http_url(url: &Url) -> bool {
-    if url.scheme() != "https" {
-        return false;
-    }
-    url.host_str() == Some("github.com")
-        || url
-            .host_str()
-            .is_some_and(|host| host.ends_with(".githubusercontent.com"))
+    Err(DomainError::Other(format!(
+        "更新下载地址不属于预期 Release：{value}"
+    )))
 }
 
 fn is_safe_asset_name(name: &str) -> bool {
