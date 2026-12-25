@@ -19,6 +19,7 @@
 | 07 | [Kafka 工作台说明](07-kafka-workbench.md) | 工作台、传输、指标和验收边界 |
 | 08 | [性能报告](08-performance.md) | 历史测量及环境限制，不作为当前性能保证 |
 | 09 | [PAP Desktop Worker 集成设计](09-pap-desktop-worker-integration.md) | 历史联合架构、可复用本地执行边界与验收证据；不规定当前产品依赖或实施队列 |
+| 10 | [VNext 产品设计与参考源码研究](10-vnext-product-design.md) | 新产品体验、工具工作流、三个固定源码参考及性能比较方法；排期只在 01 维护 |
 
 ## 历史证据与版本
 

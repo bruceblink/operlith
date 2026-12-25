@@ -43,6 +43,8 @@
 
 Ramag 自主管理本地资源、授权、执行、数据、凭据、安装、发布与更新。它不属于 Personal Agent Platform（PAP）体系，不要求安装 PAP 或连接任何管理平台；PAP 与其他 AI 客户端只可作为可选外部消费者，经相同的版本化、受授权的 CLI/API/MCP 能力接口调用。默认关闭外部调用和数据出站。Ramag 不承担通用 Agent 编排、模型托管或云端任务调度。人类原生操作继续可用，不等待 AI 能力或外部项目开发。
 
+VNext 将重新设计产品信息架构、工具工作流和界面，旧版保留为可运行的回归基线。新方案优先吸收 Arke、Argus 与 Tabletist 的交互、性能和人机共用能力经验，具体源码依据及验收边界见 [VNext 产品设计](docs/10-vnext-product-design.md)。
+
 目前 v0.11.0 已正式发布；J1-A 已取得受限的系统摘要采样和 Linux 执行夹具证据，生产启动、完整回收、跨平台能力门面、CLI/API/MCP 尚未交付。详见[独立工作站架构](docs/02-architecture.md#独立开发者工作站架构)和[唯一主线开发计划](docs/01-development-plan.md)。旧联合设计仅作为[历史技术证据](docs/09-pap-desktop-worker-integration.md)保留。
 
 Ramag is an independent local developer workstation, not a component of Personal Agent Platform (PAP). Existing GPUI tools remain the core product. Humans continue to work independently; authorized AI clients may later use the same versioned capabilities through CLI, local API or MCP. PAP is only an optional external client. Ramag owns its local runtime, data, credentials and release lifecycle. No production headless capability endpoint or PAP connection has shipped.
