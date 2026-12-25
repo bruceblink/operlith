@@ -130,9 +130,9 @@ pub use workbench_components::{
     workbench_section_heading_with_theme, workbench_toolbar,
 };
 
-pub const FEEDBACK_ISSUE_URL: &str = "https://github.com/bruceblink/ramag-platform/issues/new";
+pub const FEEDBACK_ISSUE_URL: &str = "https://github.com/bruceblink/operlith/issues/new";
 pub const COMMUNITY_URL: &str =
-    "https://github.com/bruceblink/ramag-platform/blob/main/README.md#社区--community";
+    "https://github.com/bruceblink/operlith/blob/main/README.md#平台与文档";
 /// Shared aspect ratio for the default window and home tool cards.
 /// The standard library constant requires Rust 1.94; keep the exact f32 value on our 1.91 MSRV.
 pub const GOLDEN_RATIO: f32 = f32::from_bits(0x3fcf_1bbd);

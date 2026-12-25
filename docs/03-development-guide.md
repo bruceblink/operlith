@@ -1,12 +1,12 @@
-# Ramag Platform 开发入门指南
+# Operlith 开发入门指南
 
-本文面向第一次参与 Ramag Platform 开发的贡献者，目标是帮助开发者先建立可运行基线，再沿一条真实功能调用链理解项目，而不是从头阅读全部 crate。当前应用仍称为 Ramag，本仓库负责独立下游平台化演进。
+本文面向第一次参与 Operlith 开发的贡献者，目标是帮助开发者先建立可运行基线，再沿一条真实功能调用链理解项目，而不是从头阅读全部 crate。旧版应用仍使用 Ramag 标识，新产品名为 Operlith。
 
 架构细节请配合阅读[架构说明](02-architecture.md)，任务范围和执行顺序统一参考[主线开发计划](01-development-plan.md)，构建和发布流程请参考[桌面端构建与发布](06-desktop-release.md)。
 
 ## 1. 开始之前
 
-Ramag Platform 是一个 Rust 2024 Cargo workspace，桌面界面使用 GPUI。仓库通过 [`rust-toolchain.toml`](../rust-toolchain.toml) 固定使用 Rust stable channel，进入仓库后 rustup 会自动选择对应工具链。
+Operlith 是一个 Rust 2024 Cargo workspace，桌面界面使用 GPUI。仓库通过 [`rust-toolchain.toml`](../rust-toolchain.toml) 固定使用 Rust stable channel，进入仓库后 rustup 会自动选择对应工具链。
 
 ### 1.1 通用依赖
 
@@ -57,7 +57,7 @@ ssh -V
 在修改代码前，先从当前分支启动未修改的应用。Windows、Linux 和 macOS 都执行同一条命令：
 
 ```text
-cd ramag-platform
+cd operlith
 cargo dev
 ```
 
@@ -74,7 +74,7 @@ cargo dev
 ## 3. 项目结构
 
 ```text
-ramag-platform
+operlith
 ├── Cargo.toml（workspace 配置）
 ├── crates/
 │   ├── ramag-bin

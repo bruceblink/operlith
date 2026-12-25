@@ -46,7 +46,7 @@ edition = "2024"
 authors = ["bruceblink"]
 license = "GPL-3.0-only"
 rust-version = "1.100.1"
-repository = "https://github.com/bruceblink/ramag-platform"
+repository = "https://github.com/bruceblink/operlith"
 
 [workspace.dependencies]
 # 内部 crate

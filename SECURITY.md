@@ -24,7 +24,7 @@
 
 ## 安全边界
 
-Ramag Platform 将数据库、SSH、JumpServer 和云存储的敏感配置加密保存于本机；主密钥由操作系统凭据库管理。Ramag Platform 不提供托管服务，也不主动上传数据库内容、SSH 凭据、云存储凭据或剪贴板历史。
+Operlith 将数据库、SSH、JumpServer 和云存储的敏感配置加密保存于本机；主密钥由操作系统凭据库管理。Operlith 不提供托管服务，也不主动上传数据库内容、SSH 凭据、云存储凭据或剪贴板历史。
 
 本项目的 Release 提供 SHA-256 校验清单。Windows 安装包尚未进行 Authenticode 签名；macOS 安装包尚未完成 Developer ID 签名与 Apple 公证。安装前请核对发布来源和校验值；各平台的具体状态见[桌面端构建与发布](docs/06-desktop-release.md#签名与公证状态)。
 

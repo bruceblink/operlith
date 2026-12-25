@@ -70,14 +70,14 @@ Describe "Get-AppMetadata" {
                 @{
                     name = "ramag-bin"
                     version = "1.2.3-beta.1"
-                    repository = "https://github.com/bruceblink/ramag-platform"
+                    repository = "https://github.com/bruceblink/operlith"
                 }
             )
         } | ConvertTo-Json -Depth 3
 
         $Metadata = ConvertTo-AppMetadata -MetadataJson $MetadataJson -RepositoryOwner ""
         $Metadata.Version | Should -BeExactly "1.2.3-beta.1"
-        $Metadata.Repository | Should -BeExactly "https://github.com/bruceblink/ramag-platform"
+        $Metadata.Repository | Should -BeExactly "https://github.com/bruceblink/operlith"
         $Metadata.Author | Should -BeExactly "bruceblink"
     }
 
@@ -87,7 +87,7 @@ Describe "Get-AppMetadata" {
                 @{
                     name = "ramag-bin"
                     version = "1.2.3"
-                    repository = "https://github.com/bruceblink/ramag-platform"
+                    repository = "https://github.com/bruceblink/operlith"
                 }
             )
         } | ConvertTo-Json -Depth 3
@@ -102,7 +102,7 @@ Describe "Get-AppMetadata" {
                 @{
                     name = "ramag-bin"
                     version = "1.2.3"
-                    repository = "https://github.com/bruceblink/ramag-platform"
+                    repository = "https://github.com/bruceblink/operlith"
                 }
             )
         } | ConvertTo-Json -Depth 3
@@ -129,7 +129,7 @@ Describe "Get-AppMetadata" {
     It "reads version and repository from ramag-bin metadata" -Tag "RequiresCargo" {
         $Metadata = Get-AppMetadata
         $Metadata.Version | Should -Match '^\d+\.\d+\.\d+(?:[-+].+)?$'
-        $Metadata.Repository | Should -BeExactly "https://github.com/bruceblink/ramag-platform"
+        $Metadata.Repository | Should -BeExactly "https://github.com/bruceblink/operlith"
     }
 }
 

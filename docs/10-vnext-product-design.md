@@ -1,6 +1,6 @@
-# Ramag VNext：独立的人机共用本地开发者工作站
+# Operlith VNext：独立的人机共用本地开发者工作站
 
-日期：2026-12-26。设计候选，不代表实现或验收完成。Ramag 基线：`86fb093a42e90f0007427d5018bbe91155a30cd3`。现行工作队列只在 [01-development-plan.md](01-development-plan.md) 维护。
+日期：2026-12-26。Operlith 产品名与 Facet 图标已获用户确认；设计候选，不代表实现或验收完成。Ramag 基线：`86fb093a42e90f0007427d5018bbe91155a30cd3`。现行工作队列只在 [01-development-plan.md](01-development-plan.md) 维护。
 
 ## 产品定位与设计取舍
 
@@ -50,7 +50,7 @@ VNext 允许重新设计全部 UI、信息架构、功能入口和工具工作�
 
 ## 性能设计原则及比较办法
 
-复用 Ramag 已有 [结果分页](https://github.com/bruceblink/ramag-platform/blob/86fb093a42e90f0007427d5018bbe91155a30cd3/crates/ramag-ui/src/result_paging.rs)、[结果内存预算](https://github.com/bruceblink/ramag-platform/blob/86fb093a42e90f0007427d5018bbe91155a30cd3/crates/ramag-ui/src/result_memory.rs) 与 [性能采集](https://github.com/bruceblink/ramag-platform/blob/86fb093a42e90f0007427d5018bbe91155a30cd3/crates/ramag-ui/src/profiling.rs) 的可靠机制，不能以旧性能记录推断新客户端已经达到目标。复核实现是否独立可抽取。
+复用 Ramag 已有 [结果分页](https://github.com/bruceblink/operlith/blob/86fb093a42e90f0007427d5018bbe91155a30cd3/crates/ramag-ui/src/result_paging.rs)、[结果内存预算](https://github.com/bruceblink/operlith/blob/86fb093a42e90f0007427d5018bbe91155a30cd3/crates/ramag-ui/src/result_memory.rs) 与 [性能采集](https://github.com/bruceblink/operlith/blob/86fb093a42e90f0007427d5018bbe91155a30cd3/crates/ramag-ui/src/profiling.rs) 的可靠机制，不能以旧性能记录推断新客户端已经达到目标。复核实现是否独立可抽取。
 
 - 固定相同合成数据、操作脚本、Release 构建、机器、OS、显示刷新率、DPI 及采样窗口，至少 5 次；分别报告冷启动和热启动、P50/P95/P99、峰值 RSS、CPU/GPU、帧呈现与资源回收，不把提交帧当实际呈现。
 - 代表负载 A：1k/10k/100k Git 或文件对象，目录进入、刷新与筛选切换；同帧渲染对象数受可见区限制，旧代次零覆盖、选中对象保持；测输入到可见反馈、首屏、内存、取消时间。

@@ -1,6 +1,6 @@
 # Ramag 本地能力安全合同与证据边界
 
-状态：现行独立安全规范。研发顺序只在 [01-development-plan.md](01-development-plan.md) 维护。不依赖 PAP；外部客户端只有经本地授权的可选互操作。来源：[清理前完整历史技术记录](https://github.com/bruceblink/ramag-platform/blob/6468e6fc1b34e0cf7d1462fb40c7da7b7cff992c/docs/09-pap-desktop-worker-integration.md)。历史联合路线、PAP Phase 排期已经退役，实际安全证据不因此失效或扩大。
+状态：现行独立安全规范。研发顺序只在 [01-development-plan.md](01-development-plan.md) 维护。不依赖 PAP；外部客户端只有经本地授权的可选互操作。来源：[清理前完整历史技术记录](https://github.com/bruceblink/operlith/blob/6468e6fc1b34e0cf7d1462fb40c7da7b7cff992c/docs/09-pap-desktop-worker-integration.md)。历史联合路线、PAP Phase 排期已经退役，实际安全证据不因此失效或扩大。
 
 ## 权限、资源、执行和结果
 
@@ -13,10 +13,10 @@
 
 ## J1-A 确切证据与未验收条件
 
-- [采样入口](../crates/ramag-infra-system/src/summary.rs)、Linux [受控调用原型](../crates/ramag-infra-system/src/summary/invocation.rs)：三平台 CPU/内存摘要源，Linux-only 执行路径。macOS 采样 [Desktop CI 51508238443](https://github.com/bruceblink/ramag-platform/actions/runs/51508238443) 四项成功。未验证三平台生产授权门面与取消回收。
-- [Worker 镜像](../crates/ramag-infra-system/src/summary/worker_image.rs) 及 [固定真实样本测试](../crates/ramag-infra-system/src/summary/invocation/custodied/tests/atomic/real_sample.rs)：`3a61502a0062e8b10b8488ecba952992d5202db0` 真实 sealed fixture 与 `/proc/self/exe` 字节摘要一致，篡改与错误摘要被拒绝。Linux 专项 1/1、254 通过/82 忽略、进程边界 4/4，[Desktop CI 51563172631](https://github.com/bruceblink/ramag-platform/actions/runs/51563172631) 四项成功。不是对生产 Launcher、安装身份或信任根验收。
-- [原始子进程夹具](../crates/ramag-infra-system/src/summary/invocation/fixture_child.rs)、[custodied 原型](../crates/ramag-infra-system/src/summary/invocation/custodied.rs) 和 [scope custody](../crates/ramag-infra-system/src/summary/scope_recovery/kernel/custody.rs)：固定直接 child、原 pidfd、闭集 FD、实际双流 EOF、成员拒绝、有限作用域/后代及故障恢复的实验。Sprite Linux 专项 5/5、atomic 19/19、库 254/81 ignored、边界 4/4，[CI 50607414490](https://github.com/bruceblink/ramag-platform/actions/runs/50607414490) 四项成功。瞬时成员集合、pidfd、EOF 或固定 fixture 不能证明生产持续隔离、任意后代树或所有真实取消。
-- 更早故障矩阵、持久化中断、owner/guardian 故障和实际原始日志索引保存在 [旧完整证据](https://github.com/bruceblink/ramag-platform/blob/6468e6fc1b34e0cf7d1462fb40c7da7b7cff992c/docs/09-pap-desktop-worker-integration.md)；完整 cgroup 实验另见 [2026-12-19 实验](testing/2026-12-19-cgroup-tree-lab/RESEARCH.md)。
+- [采样入口](../crates/ramag-infra-system/src/summary.rs)、Linux [受控调用原型](../crates/ramag-infra-system/src/summary/invocation.rs)：三平台 CPU/内存摘要源，Linux-only 执行路径。macOS 采样 [Desktop CI 51508238443](https://github.com/bruceblink/operlith/actions/runs/51508238443) 四项成功。未验证三平台生产授权门面与取消回收。
+- [Worker 镜像](../crates/ramag-infra-system/src/summary/worker_image.rs) 及 [固定真实样本测试](../crates/ramag-infra-system/src/summary/invocation/custodied/tests/atomic/real_sample.rs)：`3a61502a0062e8b10b8488ecba952992d5202db0` 真实 sealed fixture 与 `/proc/self/exe` 字节摘要一致，篡改与错误摘要被拒绝。Linux 专项 1/1、254 通过/82 忽略、进程边界 4/4，[Desktop CI 51563172631](https://github.com/bruceblink/operlith/actions/runs/51563172631) 四项成功。不是对生产 Launcher、安装身份或信任根验收。
+- [原始子进程夹具](../crates/ramag-infra-system/src/summary/invocation/fixture_child.rs)、[custodied 原型](../crates/ramag-infra-system/src/summary/invocation/custodied.rs) 和 [scope custody](../crates/ramag-infra-system/src/summary/scope_recovery/kernel/custody.rs)：固定直接 child、原 pidfd、闭集 FD、实际双流 EOF、成员拒绝、有限作用域/后代及故障恢复的实验。Sprite Linux 专项 5/5、atomic 19/19、库 254/81 ignored、边界 4/4，[CI 50607414490](https://github.com/bruceblink/operlith/actions/runs/50607414490) 四项成功。瞬时成员集合、pidfd、EOF 或固定 fixture 不能证明生产持续隔离、任意后代树或所有真实取消。
+- 更早故障矩阵、持久化中断、owner/guardian 故障和实际原始日志索引保存在 [旧完整证据](https://github.com/bruceblink/operlith/blob/6468e6fc1b34e0cf7d1462fb40c7da7b7cff992c/docs/09-pap-desktop-worker-integration.md)；完整 cgroup 实验另见 [2026-12-19 实验](testing/2026-12-19-cgroup-tree-lab/RESEARCH.md)。
 
 ## 尚待冻结的设计决策
 

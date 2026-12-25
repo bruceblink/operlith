@@ -1,14 +1,15 @@
-# Ramag VNext 唯一开发计划
+# Operlith VNext 唯一开发计划
 
-更新：2026-12-26（UTC+8）。状态：V0 进行中。产品设计唯一目标为 [Ramag VNext](10-vnext-product-design.md)。现有 v0.11.0 客户端是可运行的兼容和回归基线，不再以旧 UI 修饰、旧截图或 PAP 联合排期为长期研发主线。
+更新：2026-12-26（UTC+8）。状态：V0 进行中。产品设计唯一目标为 [Operlith VNext](10-vnext-product-design.md)。现有 v0.11.0 客户端是可运行的兼容和回归基线，不再以旧 UI 修饰、旧截图或 PAP 联合排期为长期研发主线。
 
 ## 1. 实际进度与证据基线
 
+- 产品名称 Operlith、Facet 图标已由用户确认。当前源码和旧版内部 Ramag 标识保持兼容；GitHub 已正式更名为 `bruceblink/operlith`（ID 1358779651），原 main 和历史 Release 资产未变。旧更新器兼容候选见 [PR #122](https://github.com/bruceblink/operlith/pull/122)，新源码待 CI；不补发历史 Release。
 - 当前审计提交：`6468e6fc1b34e0cf7d1462fb40c7da7b7cff992c`。GitHub 主分支和本地检出一致，审计时无开放 PR。#119 独立产品定位、#120 VNext 设计已合并，尚未实现新的高保真原型、候选客户端或新功能。
-- Cargo workspace 为 0.11.0、Rust 1.100.1、GPL-3.0-only。正式 [v0.11.0](https://github.com/bruceblink/ramag-platform/releases/tag/v0.11.0) 发布于 2026-12-13，附注标签解析为 `9894d57924a95b735b07feb703089df00e9d3c74`，GitHub 发布页记录九项资产。此次未重新下载、运行或验签旧包。
-- 最近实际代码主线 [Desktop CI 51563172631](https://github.com/bruceblink/ramag-platform/actions/runs/51563172631)，提交 `3a61502a0062e8b10b8488ecba952992d5202db0` 四项作业成功；随后两个纯设计 PR 不触发产品 CI，不等于新客户端已验收。
-- 静态第一方工具、SQL/Redis/MongoDB 数据驱动、Git、SSH/SFTP/PTY、API、消息、对象存储、容器、剪贴板、系统监控、本地加密存储、更新和现有 GPUI Shell 已存在。已发布功能与真实旧版测试证据见 [旧计划固定提交](https://github.com/bruceblink/ramag-platform/blob/6468e6fc1b34e0cf7d1462fb40c7da7b7cff992c/docs/01-development-plan.md#3-已有基线)、[性能历史报告](08-performance.md) 和 [CHANGELOG](../CHANGELOG.md)。已有代码/历史局部验收不表示每个工具和平台均已通过端到端验收。
-- RAMAG-J1-A 已有 Linux、Windows、macOS 的只读 CPU/内存摘要源与固定 Linux 密封执行夹具、预算和回收负例。[macOS 采样 CI 51508238443](https://github.com/bruceblink/ramag-platform/actions/runs/51508238443)、[作用域 CI 50607414490](https://github.com/bruceblink/ramag-platform/actions/runs/50607414490) 及最新 CI 可核验。固定 Worker 的字节身份、原句柄和部分实际子进程回收不是生产启动/持续保管/完整进程树验收。J1-A 未关闭，J1-B、CLI/API/MCP 生产门面和 AI 真实调用均不宣称交付。[本地能力安全合同及原始证据](09-local-capability-security.md)。
+- Cargo workspace 为 0.11.0、Rust 1.100.1、GPL-3.0-only。正式 [v0.11.0](https://github.com/bruceblink/operlith/releases/tag/v0.11.0) 发布于 2026-12-13，附注标签解析为 `9894d57924a95b735b07feb703089df00e9d3c74`，GitHub 发布页记录九项资产。此次未重新下载、运行或验签旧包。
+- 最近实际代码主线 [Desktop CI 51563172631](https://github.com/bruceblink/operlith/actions/runs/51563172631)，提交 `3a61502a0062e8b10b8488ecba952992d5202db0` 四项作业成功；随后两个纯设计 PR 不触发产品 CI，不等于新客户端已验收。
+- 静态第一方工具、SQL/Redis/MongoDB 数据驱动、Git、SSH/SFTP/PTY、API、消息、对象存储、容器、剪贴板、系统监控、本地加密存储、更新和现有 GPUI Shell 已存在。已发布功能与真实旧版测试证据见 [旧计划固定提交](https://github.com/bruceblink/operlith/blob/6468e6fc1b34e0cf7d1462fb40c7da7b7cff992c/docs/01-development-plan.md#3-已有基线)、[性能历史报告](08-performance.md) 和 [CHANGELOG](../CHANGELOG.md)。已有代码/历史局部验收不表示每个工具和平台均已通过端到端验收。
+- RAMAG-J1-A 已有 Linux、Windows、macOS 的只读 CPU/内存摘要源与固定 Linux 密封执行夹具、预算和回收负例。[macOS 采样 CI 51508238443](https://github.com/bruceblink/operlith/actions/runs/51508238443)、[作用域 CI 50607414490](https://github.com/bruceblink/operlith/actions/runs/50607414490) 及最新 CI 可核验。固定 Worker 的字节身份、原句柄和部分实际子进程回收不是生产启动/持续保管/完整进程树验收。J1-A 未关闭，J1-B、CLI/API/MCP 生产门面和 AI 真实调用均不宣称交付。[本地能力安全合同及原始证据](09-local-capability-security.md)。
 - 插件签名目录核心与设置页门控已进入代码（`crates/ramag-app/src/plugin_package_catalog_signature.rs`、`crates/ramag-ui/src/plugin_diagnostics_tests_catalog.rs`），不代表正式第三方插件执行安全、隔离 HTTPS 全流程或原生 Windows 设置页已验收。
 - 旧版仍有明确业务/环境缺口：Kafka 消费者组真实分页回读、Registry/Connect 端点移除后的真实窗口回归、跨平台原生/辅助技术、独立账户与密钥缺失/退出重启回读、真实渲染呈现性能、第三方插件签名与完整进程树收口。详细未验收项映射见第 4 节。既有 v0.11.0 的 CI 或历史截图不能关闭 VNext 工作。
 
@@ -88,4 +89,4 @@ Ramag 为独立、本地优先、人类与 AI 共用的开发者工作站。不�
 - Rust：仓库锁定工具链；`cargo fmt --all -- --check`、`cargo check --locked --workspace --all-targets`、严格 Clippy、目标与适用工作区测试、`cargo build --locked -p ramag-bin`、源文件和安全规则；依 [开发指南](03-development-guide.md) 初始化 Windows MSVC、真实目标平台。GitHub Desktop CI exact head、普通审查、分支保护通过后 Rebase，核验 main。
 - UI：合成 headless、真实原生窗口、真实输入/IME/辅助技术、实际服务与硬件、实际显示呈现和发布包分别记证。小窗口、缩放、明暗主题、长数据、取消、错误和恢复不能略过。DB 实验仅隔离合成数据与授权测试服务，不连接生产。
 - 每个状态附 commit SHA、环境、命令、样本、失败及未经验证范围；保存原始证据，不能以历史 CI 当候选结果。
-- 单一开发计划，不新建平行路线图。历史设计及执行日志可通过 [清理前固定主线](https://github.com/bruceblink/ramag-platform/tree/6468e6fc1b34e0cf7d1462fb40c7da7b7cff992c) 或 Git 历史读取。回滚仅涉及对应切片，不删除用户数据、不覆盖历史标签、不擅自改变其他项目。
+- 单一开发计划，不新建平行路线图。历史设计及执行日志可通过 [清理前固定主线](https://github.com/bruceblink/operlith/tree/6468e6fc1b34e0cf7d1462fb40c7da7b7cff992c) 或 Git 历史读取。回滚仅涉及对应切片，不删除用户数据、不覆盖历史标签、不擅自改变其他项目。

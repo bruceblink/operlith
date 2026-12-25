@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="scripts/icons/ramag.svg" width="112" alt="Ramag Platform" />
+  <img src="scripts/icons/ramag.svg" width="112" alt="Operlith" />
 </p>
 
-<h1 align="center">Ramag Platform</h1>
+<h1 align="center">Operlith</h1>
 
 <p align="center">
   <strong>基于 Rust 与 GPUI Kit 的独立、本地优先开发者工作站，逐步为人类与 AI 提供同一套专业工具能力。</strong>
@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/bruceblink/ramag-platform/releases">本项目 Releases</a> ·
+  <a href="https://github.com/bruceblink/operlith/releases">本项目 Releases</a> ·
   <a href="https://github.com/tools-rs/ramag">上游 Ramag</a> ·
   <a href="#快速开始">快速开始</a> ·
   <a href="#核心工作台">功能</a> ·
@@ -32,16 +32,18 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/v0.0.5/home-light.png" alt="Ramag Platform 沿用的 Ramag 工作台基线：数据库、Git、SSH、云存储与剪贴板">
+  <img src="docs/screenshots/v0.0.5/home-light.png" alt="Operlith 旧版 Ramag 工作台基线：数据库、Git、SSH、云存储与剪贴板">
 </p>
 
 ---
 
 ## 项目状态 / Project status
 
-本仓库 `bruceblink/ramag-platform` 是基于 [`tools-rs/ramag`](https://github.com/tools-rs/ramag) 演进的独立下游项目。Ramag 的产品定位是独立开发者本地工作站，服务人类和 AI，保留数据库、Git、SSH、API、消息系统、对象存储、容器、剪贴板和系统监控等现有工作台及 GPUI Kit 界面。2026-10-24 起仅移除本机协作和独立 JSON Path 提取器。
+Operlith（原 Ramag Platform）是基于 [`tools-rs/ramag`](https://github.com/tools-rs/ramag) 演进的独立下游项目。Operlith 的产品定位是独立开发者本地工作站，服务人类和 AI，保留数据库、Git、SSH、API、消息系统、对象存储、容器、剪贴板和系统监控等现有工作台及 GPUI Kit 界面。2026-10-24 起仅移除本机协作和独立 JSON Path 提取器。
 
 Ramag 自主管理本地资源、授权、执行、数据、凭据、安装、发布与更新。它不属于 Personal Agent Platform（PAP）体系，不要求安装 PAP 或连接任何管理平台；PAP 与其他 AI 客户端只可作为可选外部消费者，经相同的版本化、受授权的 CLI/API/MCP 能力接口调用。默认关闭外部调用和数据出站。Ramag 不承担通用 Agent 编排、模型托管或云端任务调度。人类原生操作继续可用，不等待 AI 能力或外部项目开发。
+
+2026-12-26 已确定 Operlith 产品名称与 Facet 品牌标识。现有已发布 Ramag 软件、内部 crate/安装标识、数据目录和历史 Release 不因项目品牌变更而改写；GitHub 已更名为 `bruceblink/operlith`（仓库 ID 不变），历史 Release 完整保留。旧 v0.11.0 自动更新器可能因新仓库路径无法更新，可手动下载新版本；新源码兼容迁移见 PR #122。
 
 VNext 将重新设计产品信息架构、工具工作流和界面，旧版保留为可运行的回归基线。新方案优先吸收 Arke、Argus 与 Tabletist 的交互、性能和人机共用能力经验，具体源码依据及验收边界见 [VNext 产品设计](docs/10-vnext-product-design.md)。
 
@@ -51,22 +53,22 @@ Ramag is an independent local developer workstation, not a component of Personal
 
 | 可验证交付 | 当前状态 |
 |---|---|
-| 项目身份 | `bruceblink/ramag-platform`，独立下游项目；不代表 `tools-rs/ramag` 官方主线 |
+| 项目身份 | `bruceblink/operlith`，独立下游项目；不代表 `tools-rs/ramag` 官方主线 |
 | 代码基线 | 沿用 Ramag `0.0.5` workspace 基线，并包含本仓库后续的 UI 修复与平台设计记录 |
-| 独立发布 | 本项目提供三平台安装包、更新清单和 SHA-256 清单；正式版本以 [GitHub Releases](https://github.com/bruceblink/ramag-platform/releases/latest) 为准，源码版本不代表已经发布 |
+| 独立发布 | 本项目提供三平台安装包、更新清单和 SHA-256 清单；正式版本以 [GitHub Releases](https://github.com/bruceblink/operlith/releases/latest) 为准，源码版本不代表已经发布 |
 | 插件平台 | 系统监控试点和九批保留工具已完成编译期静态插件装配；接口见[静态插件接口与开发手册](docs/05-plugin-development-guide.md)，当前任务统一见[主线开发计划](docs/01-development-plan.md)；动态加载和插件市场未进入实现范围 |
 | 上游协作 | 通用修复可整理后向 `tools-rs/ramag` 提交独立 PR；平台化架构和专属功能在本仓库继续演进 |
 | 支持平台 | Linux x86_64、macOS 12+（Apple Silicon）、Windows 10/11 x64；三平台安装包见本项目 Releases |
 | 数据边界 | 连接配置、凭据与剪贴历史保存于本机；Ramag 不提供托管服务，也不主动上传这些数据 |
 
-Ramag Platform is under active independent development. Contributions, reproducible feedback, and security reports are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+Operlith is under active independent development. Contributions, reproducible feedback, and security reports are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 
 ## 项目关系 / Project relationship
 
 ```text
 tools-rs/ramag                         上游项目：通用修复和兼容性协作
         ↑ 独立 PR
-bruceblink/ramag-platform              当前项目：平台化设计、内置插件和独立演进
+bruceblink/operlith              当前项目：平台化设计、内置插件和独立演进
 ```
 
 本项目不是上游仓库的镜像，也不会把平台化设计等待上游合并后才继续。提交上游的变更应保持单一职责、可独立验证，并从上游基线单独整理。平台核心、原生能力协议、GPUI 客户端和所有原生工作台留在本仓库。
@@ -99,7 +101,7 @@ Ramag 的价值来自 Rust/GPUI 原生工作区、远程连接、本地安全边
 
 ### 直接安装
 
-本项目的 [Releases 页面](https://github.com/bruceblink/ramag-platform/releases) 提供三平台安装包。Windows x64 提供安装程序，macOS 提供 Apple Silicon DMG，Linux x86_64 提供 Debian 安装包与 AppImage。上游 Ramag 安装包不代表本项目的发布物。
+本项目的 [Releases 页面](https://github.com/bruceblink/operlith/releases) 提供三平台安装包。Windows x64 提供安装程序，macOS 提供 Apple Silicon DMG，Linux x86_64 提供 Debian 安装包与 AppImage。上游 Ramag 安装包不代表本项目的发布物。
 
 各平台安装包命名如下：
 
@@ -109,7 +111,7 @@ Ramag 的价值来自 Rust/GPUI 原生工作区、远程连接、本地安全边
 | Windows x64 | `Ramag-*-windows-x64-setup.exe` | Windows 10 |
 | Linux x86_64 | `Ramag-*-linux-amd64.deb` / `Ramag-*-linux-x86_64.AppImage` | Ubuntu 24.04 或兼容发行版 |
 
-> 当前 workspace 版本为 `0.11.0`。最近一次核查的正式版本为 [`v0.11.0`](https://github.com/bruceblink/ramag-platform/releases/tag/v0.11.0)。各平台的签名情况见[发布说明](CHANGELOG.md#ramag-0110)。
+> 当前 workspace 版本为 `0.11.0`。最近一次核查的正式版本为 [`v0.11.0`](https://github.com/bruceblink/operlith/releases/tag/v0.11.0)。各平台的签名情况见[发布说明](CHANGELOG.md#ramag-0110)。
 
 Git 功能需要系统已安装 `git`；SSH 管理、内嵌终端和数据库 SSH 隧道需要系统 OpenSSH。数据库、Git 仓库、SSH 凭据和剪贴板内容不会上传到 Ramag 服务。
 
@@ -135,8 +137,8 @@ xcode-select --install
 克隆并运行。Windows、Linux 和 macOS 使用同一条命令：
 
 ```text
-git clone https://github.com/bruceblink/ramag-platform.git
-cd ramag-platform
+git clone https://github.com/bruceblink/operlith.git
+cd operlith
 cargo run -p ramag-bin
 ```
 
@@ -370,7 +372,7 @@ Windows 用户可打开“设置 → 系统设置”，启用“关闭时最小�
 
 ## 项目结构
 
-Ramag Platform 是一个 Rust 2024 Cargo workspace，采用务实的 Clean Architecture。数据库、Git、云存储、剪贴板和其他现有工具继续保留，并通过编译期静态第一方插件装配。平台核心负责通用宿主能力，业务工具保留独立 crate；维护范围和执行顺序统一见[主线开发计划](docs/01-development-plan.md)。
+Operlith（现行 `ramag-*` 内部 crate）是一个 Rust 2024 Cargo workspace，采用务实的 Clean Architecture。数据库、Git、云存储、剪贴板和其他现有工具继续保留，并通过编译期静态第一方插件装配。平台核心负责通用宿主能力，业务工具保留独立 crate；维护范围和执行顺序统一见[主线开发计划](docs/01-development-plan.md)。
 
 下图列出组合入口装配的组件，不表示完整的 crate 依赖图：
 
@@ -445,7 +447,7 @@ Ramag 支持 Linux x86_64、macOS 12+（Apple Silicon）和 Windows 10/11 x64。
 - [安全策略](SECURITY.md)
 - [社区行为准则](CODE_OF_CONDUCT.md)
 
-发现本项目的问题时，请在 [Ramag Platform Issues](https://github.com/bruceblink/ramag-platform/issues) 中附上操作系统、Ramag 版本、复现步骤和必要日志；提交前请移除连接地址、用户名、密码和业务数据。确认问题属于上游通用缺陷后，再到 [`tools-rs/ramag`](https://github.com/tools-rs/ramag/issues) 提交聚焦的上游 Issue 或 PR。
+发现本项目的问题时，请在 [Operlith Issues](https://github.com/bruceblink/operlith/issues) 中附上操作系统、Ramag 版本、复现步骤和必要日志；提交前请移除连接地址、用户名、密码和业务数据。确认问题属于上游通用缺陷后，再到 [`tools-rs/ramag`](https://github.com/tools-rs/ramag/issues) 提交聚焦的上游 Issue 或 PR。
 
 ## License
 
