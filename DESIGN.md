@@ -1,3 +1,5 @@
+> VNext 设计状态：现行主题与原型记录用于旧版回归，不约束新 UI。新的产品信息架构与参考源码证据见 [VNext 产品设计](docs/10-vnext-product-design.md)，执行顺序见 [主线开发计划](docs/01-development-plan.md)。
+
 ---
 version: alpha
 name: Ramag
