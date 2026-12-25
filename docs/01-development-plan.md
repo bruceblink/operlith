@@ -1,12 +1,12 @@
 # Ramag Platform 主线开发计划
 
 > 状态：唯一现行开发计划
-> 更新日期：2026-12-24
+> 更新日期：2026-12-25
 > 历史完整代码审查基线：2026-11-07 提交 `b41cf9eb`；本次为计划和进度核对，不替代新的全仓代码审查。
-> 本次计划同步基线：Ramag `main` 与 `origin/main` 已包含代码提交 `3a61502a0062e8b10b8488ecba952992d5202db0`；本轮只同步文档，不改代码。
-> 当前主线代码基线：提交 `3a61502a0062e8b10b8488ecba952992d5202db0`，workspace 版本为 `0.11.0`。
+> 本次源码、文档审计基线：Ramag `main` 提交 `254a4b61c3273624b43ee19d8584b318419e37ef`；本轮仅更新文档，不改运行时、CI 或用户数据。
+> 最近已记录固定密封样本代码基线：提交 `3a61502a0062e8b10b8488ecba952992d5202db0`，workspace 版本为 `0.11.0`；不等同本次文档审计 SHA 的运行验收。
 > 最近正式版本：`v0.11.0`，标签提交为 `9894d57924a95b735b07feb703089df00e9d3c74`。
-> 计划状态：保留原生开发与运维工作台，并向面向人类与 AI Agent 的本地能力和执行平台演进，作为 PAP 的可选 Desktop Worker。现有维护、静态插件、可安装插件基础和发布要求保留；新增联合执行路线见第 4 节 J0–J7。浏览器工具产品和宿主渲染插件平台仍属外部独立范围。
+> 计划状态：独立、本地优先、面向人类与 AI 的开发者工作站。保留 GPUI Kit 与现有工作台；逐项建立共享能力层，PAP 仅为可选外部客户端，不作为产品、运行时、发布或验收依赖。第 4 节当前队列取代旧联合 J0–J7 排期；旧记录保留其原日期和证据边界。
 
 本文件统一维护范围、执行顺序、验收条件和未关闭事项。架构、接口设计、开发指南和
 测试报告只提供技术依据，不单独安排开发任务。
@@ -28,14 +28,12 @@
 
 ## 2. 产品范围与固定边界
 
-Ramag 保留数据库、Redis、MongoDB、API、Kafka、MQTT、Git、SSH/SFTP/PTY、端口转发、
-对象存储、容器、剪贴板、系统监控、更新、设置、加密本地存储和 GPUI Shell。
-保留现有功能的缺陷、性能、稳定性、安全、兼容性、UI、构建和发布维护。经所有者确认，增加 Capability First 主线：通过统一能力门面复用专业业务用例，逐步提供 Headless、CLI、MCP 与 PAP Worker，安全策略、资源预算、审计及实际取消自首个切片建立。PAP 负责全局 Agent、任务、调度、记忆及 Worker 协议，Ramag 负责专业工具、本地资源授权和执行；不复制 PAP Runtime。技术依据见 [PAP Desktop Worker 集成设计](09-pap-desktop-worker-integration.md) 和 [PAP ADR 0009](https://github.com/bruceblink/personal-agent-platform/blob/main/docs/adr/0009-ramag-desktop-worker-integration.md)。新增其他业务功能仍须由用户明确提出，并先更新本计划。
+Ramag 保留数据库、Redis、MongoDB、API、Kafka、MQTT、Git、SSH/SFTP/PTY、端口转发、对象存储、容器、剪贴板、系统监控、更新、设置、加密本地存储和 GPUI Shell。持续维护现有功能、性能、稳定性、安全、兼容性、UI、构建和发布。产品是独立开发者本地工作站，并非通用 AI Agent 平台。人类以现有 GUI 完成工作；AI 经同一能力层、明确资源授权和版本化 CLI/API/MCP 使用经过逐项验收的专业工具。保留现有业务用例和驱动，不要求一次重构或替换 GPUI。架构及固定源码证据见[独立开发者工作站架构](02-architecture.md#独立开发者工作站架构)。新增其他业务功能仍须明确范围，并先更新本计划。
 
 - 本机协作（`collaboration`）和独立 JSON Path 提取器（`json-path-extractor`）已移除，不恢复入口。
 - API 工作台内部的 JSON Path 变量和断言继续保留。
-- 本项目与外部工具产品独立实现，不共享进程、运行时、内部代码包、凭据、存储或发布物。协作例外为 PAP 与 Ramag 通过经授权的版本化公开执行合同通信；保持独立安装、运行与发布。全局授权与本地授权相交，数据出站独立授权，凭据不交给模型或 PAP。
-- 本项目不安排外部工具产品的原生能力迁移或跨项目插件协议；允许现有 Ramag 能力经审查逐步开放，PAP Worker 协议不等于插件协议，第三方插件不自动暴露给 Agent。
+- 本项目与外部工具产品独立实现，不共享进程、运行时、内部代码包、凭据、存储或发布物。PAP 与其他 AI 客户端只有可选的外部协议边界；Ramag 保持独立安装、运行、验收与发布。本地授权是最终判定，任何外部许可不得扩大它；数据出站独立授权，凭据不交给模型或外部客户端。
+- 本项目不安排外部工具产品的原生能力迁移或跨项目插件协议；允许现有 Ramag 能力经审查逐步开放，外部客户端协议不等于插件协议，第三方插件不自动暴露给 Agent。
 - MQTT 工作台按本项目的现有行为和明确需求独立维护，已移除的外部设计不再作为开发基线。
 - 第一阶段第一方工具采用编译期静态 Rust/GPUI 插件。插件接口设计、系统监控试点和九批工具迁移已进入代码基线。
 - 新增业务能力按插件模块交付。平台核心负责通用注册、生命周期、授权、设置、任务、诊断和 UI 宿主服务。
@@ -47,7 +45,7 @@ Ramag 保留数据库、Redis、MongoDB、API、Kafka、MQTT、Git、SSH/SFTP/PT
 
 ## 3. 已有基线
 
-2026-12-13 双方已回读主线关闭记录，RAMAG-J0 设计与计划验收已关闭。证据见[集成设计第 7 节](09-pap-desktop-worker-integration.md#7-计划变更与冲突控制)。
+2026-12-13 双方已回读当时 J0 关闭记录。该联合路线现已被独立工作站定位替代，已验证的本地技术切片与历史证据仍保留。证据见[历史集成设计第 7 节](09-pap-desktop-worker-integration.md#7-计划变更与冲突控制)。以下日期记录仅陈述当时状态，PAP 任何阶段都不再是 Ramag 本地能力或发布的前置条件。
 
 以下内容用于防止重复安排已完成工作，不是待执行队列。
 
@@ -172,7 +170,7 @@ host 为 `x86_64-pc-windows-msvc`，得到以下本地结果。Cargo 使用离�
 
 2026-12-19 J1-A Windows CPU/物理内存摘要采样源已实施：`WindowsSummarySampler` 在 `GetActiveProcessorGroupCount() == 1` 时读取 `GetSystemTimes()` 并复用共享 CPU 差值公式；零组或多组时 CPU 为 `Unavailable`，`GlobalMemoryStatusEx()` 只提供物理内存 used/total 字节。Windows stable `1.100.1` MSVC 下，workspace 格式、全目标检查、严格 Clippy、全量测试、`ramag-bin` 构建及源码尺寸检查通过。调整 `serde_json` 的依赖范围后，复跑全目标检查、严格 Clippy、构建和系统监控 Windows 全目标测试，其中库测试 138 项通过、1 项忽略，实际 Windows 示例验证首次预热、后续 CPU 百分比和内存字节。正常依赖树不含 GPUI。WSL `Ubuntu-24.04` Linux stable `1.100.1` 下，系统监控库 254 项通过、81 项忽略，原 Linux 摘要示例保持有效；`Cargo.lock` 不变。提交 `14a48a9207136316ea4bce1254ef927f0caeaacd` 的 [Desktop CI #50441546697](https://github.com/bruceblink/ramag-platform/actions/runs/50441546697) 四项门禁成功。多组拒绝仅有组数 0/2 的单元测试，实际硬件采样来自单组 Windows 主机；未验证系统调用追踪、授权、执行隔离、请求取消回收或 macOS 采样。本切片关闭 Windows 摘要源实现，不关闭 J1-A；回滚仅撤销 Windows 采样、Windows 导出条件、共享公式条件、示例、回归和对应记录，保留 Linux 实现与完整采集路径。详细边界见[联合集成设计第 6.1 节](09-pap-desktop-worker-integration.md#61-j1-独立验收方法)。
 
-本节的日期条目保留已完成切片的过程与证据；唯一当前执行顺序以本节末尾的顺序表为准。较早条目中的“待验收/下一步”仅描述当时状态，只有仍列在当前表或条件表中的事项才是现行待办。
+本节的日期条目保留已完成切片的过程与证据；其中 PAP 联合方向、阶段依赖、旧候选任务仅为历史。独立工作站是当前产品定位，唯一当前执行顺序以本节末尾的顺序表为准。较早条目中的“待验收/下一步”仅描述当时状态，只有仍列在当前表或条件表中的事项才是现行待办。
 
 2026-12-13 增量：[PR #54](https://github.com/bruceblink/ramag-platform/pull/54) 的 [PR CI 49097706432](https://github.com/bruceblink/ramag-platform/actions/runs/49097706432) 四项全部成功，Linux 185 项库及 3 项集成测试通过，Rebase 合并 main `d1bc825cd92f3a84da329a28ab14165e903ac0f4`，tree 完全一致。[主线 CI 49100591884](https://github.com/bruceblink/ramag-platform/actions/runs/49100591884) Source/Linux/macOS 通过，Windows API 取消重试回归失败；[PR #55](https://github.com/bruceblink/ramag-platform/pull/55) 的 [CI 49112984198](https://github.com/bruceblink/ramag-platform/actions/runs/49112984198) 四门禁全部通过（原 Windows 失败用例通过），Rebase 合并为 `dfa74f2e30794f71e98cd6d1640c2fed88be8e4b`，文件树一致；本地 Docker 辅助脚本及纯 Markdown 不触发自动质量门禁。
 
@@ -342,23 +340,25 @@ J1-A 受控独立执行夹具候选：`LocalSummarySession::admit_isolated_fixtu
 
 | 顺序 | 任务 | 状态与依赖 |
 |---|---|---|
-| 当前优先 | 联合 J1-A：`RAMAG-J1` 无 GUI 只读原型 | PAP PR #76 拒绝回收子切片和 main-only 无账户 App Server 启动 smoke（main `61d0486` / Rust CI #51544657306）已按受限范围验收；其后 main `b729b4d` 的 Rust CI #159 验收退出后网络拓扑时点复核；main `22688f2` 增加 feature-only 错误 gate 拒绝与 helper 回收场景，main `6c6caf2` 将特权脚本总预算有界调整至 420 秒后 [Rust CI #51558039974](https://github.com/bruceblink/personal-agent-platform/actions/runs/51558039974) 五项通过；特权 job [159346043484](https://github.com/bruceblink/personal-agent-platform/actions/runs/51558039974/job/159346043484) 验证 `wrong_gate_rejected=true`、双流 EOF、helper 实际回收及 `codex_exec=false`，并保留正常启动验收，PAP S4-B 整体仍为独立前置；Ramag macOS `MacOsSummarySampler` 子切片已由 Desktop CI #51508238443 四项成功验收。双方可并行完成各自不依赖 J4 的安全切片；Ramag J1-A 的证据/退出边界矩阵已同步至[集成设计第 6.1 节](09-pap-desktop-worker-integration.md#61-j1-独立验收方法)（main `91128363`）；其后 Ramag main `3a61502a0062e8b10b8488ecba952992d5202db0` 的固定密封 Worker 字节身份专项本地 1/1、系统库 254 passed / 82 ignored、边界集成 4/4，[Desktop CI #51563172631](https://github.com/bruceblink/ramag-platform/actions/runs/51563172631) 四项成功；该夹具仅证明实际执行的固定 example 字节与 sealed digest 一致，不证明生产安装/发布身份或真实 reaper。仍缺生产可信安装身份、版本轮换、持续资源保管、完整后代回收和真实取消回收。下一步先明确本地 Worker 信任根与版本来源/更新轮换、首发平台安装与启动身份策略，以及唯一 owner/guardian 的生命周期和故障契约，再制定实际安装身份与原句柄移交、生产回收验收；这些门禁完成前不开始 J1-B |
+| 当前优先 | `RAMAG-J1-A` 独立本地只读系统摘要 | 三平台采样源及固定 Linux 执行夹具已验证（见第 3 节与历史集成设计）。保持开放。先冻结本地安装身份与版本信任、Linux 首发范围、唯一 custodian/guardian、故障与真实回收契约；再验证实际安装文件启动、原句柄移交、持续资源保管、取消与完整后代回收。独立于 PAP，未证明安全停止前不对 AI 开放。 |
+| J1-B | `RAMAG-J1-B` 独立 Git 状态只读能力 | J1-A 适用本地门禁通过后，隔离临时仓库验证 Git 配置、路径/代次、环境、helper、无网络、输出预算和实际取消回收。拒绝任意命令、任意路径或现有用户数据。 |
 | 9 | `RAMAG-UI-PLUGIN-CATALOG-TRUST-001` 签名目录设置页接入 | 代码已合并，CI 和 Linux/macOS 回归通过；隔离 HTTPS 流程及真实 Windows 设置窗口仍未验收 |
 | 10 | `RAMAG-UI-CONSISTENCY-001` 全工具布局与视觉统一 | 进行中；共享外壳、主题、首页和代表页面已迁移。KRC-3 消费者组分页真实数据回读、KRC-4 移除 Registry/Connect 端点后的真实窗口回归，以及 KRC-5 全工具原生视觉/辅助功能验收仍未完成，范围见第 4.48 节及 Kafka 队列 |
 | 条件等待 | `RAMAG-UI-001AC-2` 发布构建性能验收 | 保留现有 Windows `input/draw/present p95` 和空闲证据；点击到可见反馈仍需显示合成器时间或高帧率同步录像。动画保持重排 `180ms`、加载 `160ms` |
 | 条件等待 | `RAMAG-PLATFORM-001` 跨平台补验 | 先完成 `RAMAG-STORE-001`，再运行凭据测试。保留 WSL 编译和 CI 入口；Linux/macOS 退出重启回读、缺少密钥错误、独立测试账户和真实窗口证据仍未取得 |
 | 持续 | `RAMAG-RELEASE-001` 平台与发布维护 | `v0.11.0` 已正式发布。后续发布按第 4.7 节核对目标提交、三平台打包、标签保护和公开 Release |
-| 联合 J2 | `RAMAG-J2` 能力门面、CLI 与 MCP | J1 验收后，能力描述、结构化错误、只读 CLI JSON、MCP stdio、本地授权与审计；GUI/CLI/MCP 同语义。正常用户存储先证明唯一 Runtime 所有者、本地 IPC 身份/ACL、回读和恢复；对齐 PAP Phase 2 Provider 合同 |
-| 联合 J3 | `RAMAG-J3` 审批、持久化与协议合同 | J2 验收后，实现本地审批绑定、去重、租约/状态、outbox 和未知结果；与 PAP Phase 3 制定 Schema/规范化/摘要/状态/错误向量，J4 接入前冻结并通过双端合同测试；拒绝重复、过期、撤销、错资源与出站越权 |
-| 联合 J4 | `RAMAG-J4` PAP Desktop Worker | J3 与 PAP Phase 1–3/Phase 4 Worker 安全前置及双端合同测试通过后，隔离节点 mTLS 配对、ramag.system.get_metrics 与 ramag.git.status 端到端、租约、ACK、断线、重启、取消及实际回收、出站拒绝；不连接真实用户设备或开放写入 |
-| 联合 J5 | `RAMAG-J5` Computer Use | J4 及 PAP Phase 5 安全合同满足后实施受控桌面适配，优先结构化接口、独立平台验收，接管/锁屏/撤销后不得输入；保留 PAP 隔离浏览器及隔离 Windows 合成 Office 闭环 |
-| 联合 J6 | `RAMAG-J6` 人机协作工作台 | J5 前置及实际可用能力满足后，专业 GUI、本地审批、执行历史与接管，不复制 PAP 全局管理 |
-| 联合 J7 | `RAMAG-J7` 产品化 | 对齐 PAP Phase 7，独立安装/发布/升级/回滚与兼容矩阵；联合验收以双方固定 SHA、协议版本、实际正负向证据、未验证项及回滚为准 |
+| J2 | `RAMAG-J2` 统一能力门面、CLI 与本地 API/MCP | 先实现最小无 GUI 组合根与能力目录；只读 CLI JSON 和本机 IPC API，随后 MCP stdio。GUI 与外部客户端共用相同领域语义与授权门面；先证明单一存储所有者、身份/ACL、崩溃恢复和用户数据回读，再迁移生产路径。逐项增加 Git Diff、数据库元数据等明确能力，不开放任意 SQL/Shell。 |
+| J3 | `RAMAG-J3` 本地审批、审计与版本化契约 | 独立定义并冻结 Schema、规范化请求摘要、错误/版本/资源代次、去重、租约、状态、outbox 与未知结果；对 GUI、CLI/API/MCP 的等价授权、拒绝、撤销、重复、兼容性、崩溃恢复和实际回收进行契约测试。 |
+| J4 | `RAMAG-J4` 可选外部客户端互操作 | 本地门面及审计验收后，验证通用 AI 客户端使用授权只读能力。PAP 仅为可选外部客户端，可在其自身协议与安全门禁满足时独立对接；不形成 Ramag 本地功能或发布前置。远程通信、设备配对或出站须单独批准，默认关闭。 |
+| J5（条件实验） | `RAMAG-J5` 受控桌面操作可行性 | 优先结构化能力，不默认需要 Computer Use。仅在确有产品用例且独立平台安全合同通过时实验；锁屏、接管、撤销后停止输入；原生窗口权限与回收验收失败则保持禁用。 |
+| J6 | `RAMAG-J6` 人机协作与工具逐步产品化 | 不等待 J4/PAP 或 J5。保持 GPUI 专业工作台，逐能力引入授权反馈、历史、接管、任务取消与错误恢复；数据库、API、消息、存储、SSH、容器分别评审副作用、资源与数据权限。既有功能维护可并行继续。 |
+| J7 | `RAMAG-J7` 独立工作站发布与长期质量 | 本地 UI/能力按实际支持平台独立发版；验证离线安装、升级、迁移、兼容与回滚、凭据不可用故障、卸载不删除用户数据。不等待外部客户端。 |
+| 条件实验 | `RAMAG-UI-RUNE-001` Rune 独立可行性 | 保持 GPUI Kit 为生产方案。固定 Rune/GPUI 版本，选同一代表工作台任务与数据集，对照原生输入、虚拟列表、图表、终端、无障碍、可见反馈、资源/GPU 与打包。先提交实验证据和 ADR；不自动迁移或承诺平台支持。 |
 
-联合顺序见 [PAP ADR 0009](https://github.com/bruceblink/personal-agent-platform/blob/main/docs/adr/0009-ramag-desktop-worker-integration.md)。J1 的验收方法见[集成设计第 6 节](09-pap-desktop-worker-integration.md#6-阶段对齐与验收)。PAP 可独立推进 Phase 1，J4 联调须满足双方前置条件。
+当前 J1 的本地安全验收复用[历史集成设计第 6.1 节](09-pap-desktop-worker-integration.md#61-j1-独立验收方法)中与外部平台无关的试验与证据。J0–J7 编号沿用已建立的证据索引，并不代表与 PAP Phase 同步；各级本地验收不等待 PAP。
 
 上表是唯一执行队列；第 4.8 节保留七个审查修复切片的范围和结果，第 4.44 和 4.47 节定义插件补验及接入范围，第 4.48 节定义功能验收后的 UI 统一阶段。
-联合 J1-A 的 Worker 信任、Linux 首期范围及 custodian/guardian 生命周期待所有者评审；当前仅为未冻结建议，见[集成设计的 owner-review 提案](09-pap-desktop-worker-integration.md#j1-a-worker-信任与保管-owner-review-提案未冻结)。PAP S4-B 对应的 [App Server 启动与身份前置](https://github.com/bruceblink/personal-agent-platform/blob/main/docs/PHASE-1-S4-B-APP-SERVER-LAUNCH-PREFLIGHT.md) 和[当前合同冻结要求](https://github.com/bruceblink/personal-agent-platform/blob/main/docs/DEVELOPMENT_PLAN.md#13-当前执行队列与文档职责)仍须由各自所有者确认；决策冻结前不实施生产 Launcher/自动接管或 J1-B。
+J1-A 本地执行产物信任、Linux 首期范围及 custodian/guardian 策略仍需冻结，见[历史 owner-review 技术提案](09-pap-desktop-worker-integration.md#j1-a-worker-信任与保管-owner-review-提案未冻结)。不因产品独立定位而认可未验证的生产启动、自动接管或 J1-B；其所有本地安全要求继续有效，PAP 无权决定 Ramag 本地许可。
 已完成任务的历史结果继续保留在第 3 节和下文记录中，不再占用当前队列。
 本轮按独立切片实施、验收、提交并推送；完成一个切片后再开始下一个。
 性能和平台任务在条件满足后继续，release 按触发条件启动。

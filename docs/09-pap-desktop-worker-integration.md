@@ -1,4 +1,6 @@
-# Ramag Platform — PAP Desktop Worker 集成设计
+# Ramag Platform — PAP Desktop Worker 集成设计（历史技术记录）
+
+> **2026-12-25 状态变更：** 本文保留历史联合设计、原始源码事实和验收证据，不再规定 Ramag 当前产品定位、阶段依赖或执行顺序。Ramag 是独立、本地优先、面向人类与 AI 的开发者工作站；PAP 仅为可选外部客户端。本文的本地授权、预算、进程所有权、实际停止与回收等安全要求仍可复用，已有证据边界不变。所有 PAP S4-B、Phase 或 J4 联合阻断均只描述当时联合路线，不是现行本地工作站验收或发布前置。未冻结提案仍不是生产授权。现行设计见[独立开发者工作站架构](02-architecture.md#独立开发者工作站架构)，唯一实施队列见[主线开发计划](01-development-plan.md)。
 
 - 日期：2026-12-24
 - 联合设计 J0/0.2 已于 2026-12-13 关闭，双方主线记录见第 7 节。J1-A 已有 Linux/Windows/macOS 摘要源及 Linux 固定执行夹具的分阶段证据；Ramag main `b2aa13e8` 的 [Desktop CI #51508238443](https://github.com/bruceblink/ramag-platform/actions/runs/51508238443) 四作业通过，macOS 两次原生摘要采样通过。Ramag 代码基线 `baa0d203` 的活跃密封流/残留成员策略切片已通过专项与 CI。PAP PR #76 的固定合成直接子进程拒绝回收切片已由主线 Rust CI #49423742068 与真实特权 marker 验收；PAP S4-B 整体仍未关闭。J1-A 整体仍未验收：生产 Launcher/安装信任、完整进程树回收与持续保管、取消回收，以及 PAP S4-B 完整安全前置仍待关闭。

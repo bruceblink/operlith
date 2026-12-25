@@ -5,11 +5,11 @@
 <h1 align="center">Ramag Platform</h1>
 
 <p align="center">
-  <strong>基于 Rust 与 GPUI Kit 的本地优先开发者工作台，向面向人类与 AI Agent 的统一能力和执行平台演进。</strong>
+  <strong>基于 Rust 与 GPUI Kit 的独立、本地优先开发者工作站，逐步为人类与 AI 提供同一套专业工具能力。</strong>
 </p>
 
 <p align="center">
-  An independent, local-first developer workbench evolving into a capability and execution platform for humans and AI agents.
+  An independent, local-first developer workstation evolving shared, authorized tool capabilities for humans and AI.
 </p>
 
 <p align="center">
@@ -39,9 +39,13 @@
 
 ## 项目状态 / Project status
 
-本仓库 `bruceblink/ramag-platform` 是基于 [`tools-rs/ramag`](https://github.com/tools-rs/ramag) 演进的独立下游项目。当前代码保留数据库、Git、SSH、对象存储、容器管理、剪贴板、系统监控和其他既有工具；2026-10-24 起仅移除本机协作和 JSON Path 提取器。现有原生开发与运维工作台继续维护。2026-12-13 所有者确认联合发展方向：面向人类与 AI Agent 提供本地专业能力与受控执行，并计划作为 [Personal Agent Platform（PAP）](https://github.com/bruceblink/personal-agent-platform) 的可选桌面执行节点。联合架构已归档，J0–J7 按[主线开发计划](docs/01-development-plan.md)与 PAP 现有 Phase 对齐；双方已核对主线记录，J0 设计与计划验收已关闭；0.11.0 已正式发布，在途维护已收口。J1 从系统摘要原型开始。Headless Runtime、CLI/MCP、PAP Worker 与受控桌面操作尚未交付。详见[联合执行架构设计](docs/09-pap-desktop-worker-integration.md)。
+本仓库 `bruceblink/ramag-platform` 是基于 [`tools-rs/ramag`](https://github.com/tools-rs/ramag) 演进的独立下游项目。Ramag 的产品定位是独立开发者本地工作站，服务人类和 AI，保留数据库、Git、SSH、API、消息系统、对象存储、容器、剪贴板和系统监控等现有工作台及 GPUI Kit 界面。2026-10-24 起仅移除本机协作和独立 JSON Path 提取器。
 
-This repository, `bruceblink/ramag-platform`, is an independent downstream project based on [`tools-rs/ramag`](https://github.com/tools-rs/ramag). It retains the existing native workspaces and GPUI client and removes only local collaboration and the standalone JSON Path extractor. The owner has approved a direction toward shared capabilities for humans and AI agents, with optional PAP Desktop Worker integration. The architecture is documented and J0–J7 are aligned with the development plan; Both projects verified their closure records on main and closed J0 design and plan acceptance. The 0.11.0 release and maintenance are complete. J1 starts with the system metrics prototype. Headless execution, CLI/MCP, Worker connectivity and controlled desktop automation are not shipped.
+Ramag 自主管理本地资源、授权、执行、数据、凭据、安装、发布与更新。它不属于 Personal Agent Platform（PAP）体系，不要求安装 PAP 或连接任何管理平台；PAP 与其他 AI 客户端只可作为可选外部消费者，经相同的版本化、受授权的 CLI/API/MCP 能力接口调用。默认关闭外部调用和数据出站。Ramag 不承担通用 Agent 编排、模型托管或云端任务调度。人类原生操作继续可用，不等待 AI 能力或外部项目开发。
+
+目前 v0.11.0 已正式发布；J1-A 已取得受限的系统摘要采样和 Linux 执行夹具证据，生产启动、完整回收、跨平台能力门面、CLI/API/MCP 尚未交付。详见[独立工作站架构](docs/02-architecture.md#独立开发者工作站架构)和[唯一主线开发计划](docs/01-development-plan.md)。旧联合设计仅作为[历史技术证据](docs/09-pap-desktop-worker-integration.md)保留。
+
+Ramag is an independent local developer workstation, not a component of Personal Agent Platform (PAP). Existing GPUI tools remain the core product. Humans continue to work independently; authorized AI clients may later use the same versioned capabilities through CLI, local API or MCP. PAP is only an optional external client. Ramag owns its local runtime, data, credentials and release lifecycle. No production headless capability endpoint or PAP connection has shipped.
 
 | 可验证交付 | 当前状态 |
 |---|---|
@@ -69,7 +73,7 @@ This is not a mirror of the upstream repository. General fixes may be prepared a
 
 ## 为什么选择 Ramag
 
-Ramag 的价值来自 Rust/GPUI 原生工作区、远程连接、本地安全边界和已有工具的稳定维护。数据库、Git、对象存储和其他工作台由 Ramag 统一提供。其他工具产品与本仓库保持独立进程、代码包、凭据、存储和发布物。联合设计仅允许 PAP 与 Ramag 通过经授权的版本化公开执行合同通信；不要求安装另一产品，不直接共享内部 Rust 类型或运行时，不默认向模型或远程设备输出本地数据。
+Ramag 的价值来自 Rust/GPUI 原生工作区、远程连接、本地安全边界和已有工具的稳定维护。数据库、Git、对象存储和其他工作台由 Ramag 统一提供。其他工具产品与本仓库保持独立进程、代码包、凭据、存储和发布物。同一经授权的版本化能力门面将逐步服务人类和 AI 客户端。PAP 不是先决条件，不共享内部 Rust 类型或运行时，不默认向模型或远程设备输出本地数据。
 
 | 一个工作台 | 本地优先 | 面向真实数据量 | 原生交互 |
 |---|---|---|---|
