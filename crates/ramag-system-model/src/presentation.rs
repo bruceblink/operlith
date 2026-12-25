@@ -200,6 +200,21 @@ impl Workspace {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SensorDescriptor {
+    pub id: String,
+    pub title: String,
+    pub quantity: crate::Quantity,
+    pub unit: crate::PhysicalUnit,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MonitorDescriptor {
+    pub id: String,
+    pub title: String,
+    pub summary: String,
+    pub sensors: Vec<SensorDescriptor>,
+}
+
 #[cfg(test)]
 mod compatibility_tests {
     use super::Workspace;
@@ -214,19 +229,4 @@ mod compatibility_tests {
         assert!(saved.get("interval_ms").is_none());
         Ok(())
     }
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct SensorDescriptor {
-    pub id: String,
-    pub title: String,
-    pub quantity: crate::Quantity,
-    pub unit: crate::PhysicalUnit,
-}
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct MonitorDescriptor {
-    pub id: String,
-    pub title: String,
-    pub summary: String,
-    pub sensors: Vec<SensorDescriptor>,
 }
