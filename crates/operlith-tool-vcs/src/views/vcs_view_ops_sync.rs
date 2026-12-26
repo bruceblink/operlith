@@ -131,6 +131,8 @@ impl VcsView {
                     WorkspaceStatusResult::Full(_) => None,
                     WorkspaceStatusResult::Partial { paths, .. } => Some(paths.clone()),
                 };
+                let full_status_succeeded =
+                    matches!(&status_result, WorkspaceStatusResult::Full(Ok(_)));
                 let (files_changed, head_changed) = match status_result {
                     WorkspaceStatusResult::Full(status) => match status {
                         Ok(status) => {
@@ -252,7 +254,8 @@ impl VcsView {
                             tab.cached_content = None;
                         }
                     }
-                    if files_changed {
+                    // 全量刷新无法从状态判断已修改文件的内容是否再次变化。
+                    if files_changed || full_status_succeeded {
                         this.sync_changes_tabs_with_status_paths(event_paths.as_deref(), cx);
                     } else if let Some(prefixes) = event_prefixes.as_ref()
                         && let Some(idx) = this.active_file_tab_idx
@@ -507,3 +510,7 @@ fn redirect_group_kind(f: &FileStatus, prefer: GroupKind) -> GroupKind {
 #[cfg(test)]
 #[path = "vcs_view_ops_sync/tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "vcs_view_ops_sync/refresh_view_test.rs"]
+mod refresh_view_test;

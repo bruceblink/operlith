@@ -4,7 +4,7 @@ mod head_change_render_test;
 mod new;
 mod render;
 #[cfg(test)]
-mod render_test;
+pub(in crate::views) mod render_test;
 
 use std::cell::RefCell;
 use std::path::PathBuf;
