@@ -1,5 +1,10 @@
-# Operlith Facet brand assets
+# Operlith Facet 图标
 
-Owner-approved 2026-12-26. `operlith.svg` is the new original app icon source; `operlith.ico` contains 16, 24, 32, 48, 64, 128 and 256 px RGBA images; project mark SVGs provide light/dark variants. The filename deliberately remains stable: existing Linux packaging, Windows resource embedding, macOS SVG-to-ICNS packaging and the in-app asset source use this path. Historical Release files and internal package/application/data IDs do not change.
+[交互原型](../../docs/prototypes/operlith-v0.5/Operlith-V0.5-Interactive.html)页眉中的双色 Facet 标志是图形和颜色的来源。
 
-Run `python3 scripts/icons/check-icons.py` for deterministic source checks. The CI source gate validates vector dimensions, lack of external resources and ICO directory/PNG structure; actual target-platform installation and native UI remain separately verified. The macOS conversion uses the existing packaging script with `sips` and `iconutil`.
+- `operlith-mark-dark.svg` 保留原型的两个切面和颜色，用于原生工作台页眉。
+- `operlith-mark-light.svg` 提供浅色背景使用的切面颜色。
+- `operlith.svg` 在原型的深青色背景上放置同一标志，用于 macOS、Linux 和 Windows 应用图标。
+- `operlith.ico` 包含 Windows 使用的七种尺寸。
+
+修改应用图标后，在 macOS 运行 `python3 scripts/icons/build-ico.py` 从 SVG 生成 ICO。运行 `python3 scripts/icons/check-icons.py` 检查图形、颜色和 ICO 尺寸。macOS 打包脚本从同一 SVG 生成 ICNS。

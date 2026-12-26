@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="scripts/icons/operlith-mark-light.svg" width="112" alt="Operlith" />
+  <img src="scripts/icons/operlith.svg" width="112" alt="Operlith" />
 </p>
 
 <h1 align="center">Operlith</h1>
