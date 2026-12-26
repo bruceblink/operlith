@@ -2,7 +2,7 @@
 
 唯一现行产品设计：[Operlith VNext 独立的人机共用本地开发者工作站](docs/10-vnext-product-design.md)。
 
-设计目标是重新构建整个产品体验，包括工具的功能边界、工作流、信息架构、原生界面和性能。当前视觉参考为 [PR #127 单文件原型](docs/prototypes/operlith-v0.5/Operlith-V0.5-Interactive.html)。用户选择沿用 GPUI Kit 和 GPUI，先实现原生工作台首页。执行顺序只在 [开发计划](docs/01-development-plan.md) 维护，交互要求见 [UX-CONTRACT.md](UX-CONTRACT.md)。
+设计目标是重新构建整个产品体验，包括工具的功能边界、工作流、信息架构、原生界面和性能。当前视觉参考为 [PR #127 单文件原型](docs/prototypes/operlith-v0.5/Operlith-V0.5-Interactive.html)。用户选择沿用 GPUI Kit 和 GPUI，已实现独立的原生工作台首页预览。后续阶段的执行顺序见 [开发计划](docs/01-development-plan.md)，交互要求见 [UX-CONTRACT.md](UX-CONTRACT.md)。
 
 旧的主题令牌、样式和原型不再作为 VNext 约束；当前发布版仍可使用，其历史设计和原型保存在 [清理前固定 Git 提交](https://github.com/bruceblink/operlith/tree/6468e6fc1b34e0cf7d1462fb40c7da7b7cff992c)。原有代码、数据、发布、安全与回归能力不因退役设计文档而删除。
 

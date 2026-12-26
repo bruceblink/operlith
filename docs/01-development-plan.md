@@ -6,7 +6,9 @@
 
 - 产品名称 Operlith 和 Facet 图标已由用户确认。仓库为 `bruceblink/operlith`，ID 为 `1358779651`。当前源码使用独立的安装标识、数据目录和凭据名称。程序不迁移旧版本数据，历史 Release 保持原状。
 - #119 独立产品定位、#120 VNext 设计和 [PR #127](https://github.com/bruceblink/operlith/pull/127) 原型已合并。视觉参考为[单文件交互原型](prototypes/operlith-v0.5/Operlith-V0.5-Interactive.html)，其合并提交为 `a4926430eedf30275c794cbb647743a28cdf158a`。原型仅使用合成数据。
-- 用户选择沿用 GPUI Kit 和 GPUI，下一步先开发原生工作台首页。视觉和交互以 PR #127 的单文件原型为准。完成 Mac 原生窗口验收后记录结果。
+- 用户选择沿用 GPUI Kit 和 GPUI。原生工作台首页已实现独立预览，视觉和交互以 PR #127 的单文件原型为准。预览使用合成资源，支持搜索、选择、打开与返回、详情和外观设置。预览不连接数据库、远程主机或凭据库。
+- 使用 `cargo run --locked -p operlith-ui --example operlith-home` 启动预览。追加 `-- --size 360x640` 可检查窄窗口，桌面尺寸为 `1024x768` 和 `1440x900`。应用标识为 `app.likanug.operlith`，程序不迁移旧版本数据。
+- 2026-12-26 在 macOS ARM64 验收首页预览。真实窗口覆盖上述三种尺寸，检查导航、搜索与清空、资源选择、打开与返回、详情、最近活动、外观设置和键盘操作。`cargo test --locked -p operlith-ui --example operlith-home -- --test-threads=1` 通过 13 项检查。预览使用合成资源。真实连接、辅助技术和显示延迟尚未验收，V0 继续进行。
 - Cargo workspace 为 0.11.0、Rust 1.100.1、GPL-3.0-only。正式 [v0.11.0](https://github.com/bruceblink/operlith/releases/tag/v0.11.0) 发布于 2026-12-13，附注标签解析为 `9894d57924a95b735b07feb703089df00e9d3c74`，GitHub 发布页记录九项资产。此次未重新下载、运行或验签旧包。
 - 最近实际代码主线 [Desktop CI 51563172631](https://github.com/bruceblink/operlith/actions/runs/51563172631)，提交 `3a61502a0062e8b10b8488ecba952992d5202db0` 四项作业成功；随后两个纯设计 PR 不触发产品 CI，不等于新客户端已验收。
 - 静态第一方工具、SQL/Redis/MongoDB 数据驱动、Git、SSH/SFTP/PTY、API、消息、对象存储、容器、剪贴板、系统监控、本地加密存储、更新和现有 GPUI Shell 已存在。已发布功能与真实旧版测试证据见 [旧计划固定提交](https://github.com/bruceblink/operlith/blob/6468e6fc1b34e0cf7d1462fb40c7da7b7cff992c/docs/01-development-plan.md#3-已有基线)、[性能历史报告](08-performance.md) 和 [CHANGELOG](../CHANGELOG.md)。已有代码/历史局部验收不表示每个工具和平台均已通过端到端验收。
