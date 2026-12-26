@@ -1,13 +1,13 @@
 use super::*;
 
-pub(super) fn profile() -> SshProfile {
+pub(in crate::views) fn profile() -> SshProfile {
     let mut profile = SshProfile::new("production", "server.example");
     profile.username = "alice".into();
     profile.initial_directory = Some("/home/alice".into());
     profile
 }
 
-pub(super) fn service(
+pub(in crate::views) fn service(
     profiles: Vec<SshProfile>,
     preference: Option<SshWorkspacePreference>,
 ) -> Arc<SshService> {
@@ -124,7 +124,7 @@ pub(super) fn rdp_session(index: u32, asset_name: &str) -> JumpServerRdpSession 
     }
 }
 
-pub(super) fn add_ssh_window(
+pub(in crate::views) fn add_ssh_window(
     cx: &mut TestAppContext,
     service: Arc<SshService>,
 ) -> (Entity<SshView>, &mut VisualTestContext) {
