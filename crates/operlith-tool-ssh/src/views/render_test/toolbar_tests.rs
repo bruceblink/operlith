@@ -261,3 +261,87 @@ fn sftp_writes_wait_for_confirmed_platform_and_channel(cx: &mut TestAppContext) 
     assert!(cx.debug_bounds("sftp-mkdir").is_none());
     assert!(button_can_receive_keyboard_focus(cx, "sftp-refresh"));
 }
+
+#[gpui_kit::test]
+fn stale_sftp_menu_write_actions_do_not_open_dialogs_after_capability_loss(
+    cx: &mut TestAppContext,
+) {
+    let profile = profile();
+    let id = profile.id.clone();
+    let preference = SshWorkspacePreference {
+        workspaces: vec![SshWorkspaceState {
+            profile_id: id.clone(),
+            last_remote_path: "/home/alice".into(),
+        }],
+        active_profile_id: Some(id.clone()),
+        path_favorites: Vec::new(),
+    };
+    let (view, cx) = add_ssh_window(cx, service(vec![profile], Some(preference)));
+    cx.run_until_parked();
+    let entry = RemoteEntry {
+        name: "readme.txt".into(),
+        path: "/home/alice/readme.txt".into(),
+        kind: RemoteEntryKind::File,
+        size: 10,
+        permissions: Some(0o100644),
+        modified_at: None,
+    };
+    view.update(cx, |view, cx| {
+        let workspace = view.workspace_mut(&id).expect("工作区");
+        assert!(workspace.directory_loaded && workspace.sftp_error.is_none());
+        workspace.entries = Arc::new(vec![entry.clone()]);
+        workspace.capabilities = Some(SshRemoteCapabilities {
+            operating_system: RemoteOperatingSystem::Linux,
+            sftp: RemoteCapabilityState::Available,
+            ..Default::default()
+        });
+        cx.notify();
+    });
+    cx.run_until_parked();
+
+    for delete in [false, true] {
+        let invoke = |cx: &mut VisualTestContext, expect_notice: bool| {
+            cx.update(|window, app| {
+                view.update(app, |view, cx| {
+                    if delete {
+                        view.request_delete_entry(id.clone(), entry.clone(), window, cx);
+                    } else {
+                        view.prompt_rename_entry(id.clone(), entry.clone(), window, cx);
+                    }
+                    if expect_notice {
+                        let notice = view.notice.as_ref().expect("应说明写入未就绪");
+                        assert!(notice.error);
+                        assert!(notice.message.contains("远端写入能力尚未确认"));
+                    }
+                });
+            });
+            cx.run_until_parked();
+        };
+        invoke(cx, false);
+        assert!(cx.update(|window, app| window.has_active_dialog(app)));
+        cx.update(|window, app| window.close_dialog(app));
+        cx.run_until_parked();
+
+        // 已渲染的菜单可能保留旧动作。触发其保存的回调时能力已失效。
+        view.update(cx, |view, cx| {
+            let workspace = view.workspace_mut(&id).expect("工作区");
+            workspace.capabilities.as_mut().expect("能力").sftp = RemoteCapabilityState::Failed;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        invoke(cx, true);
+        assert!(
+            !cx.update(|window, app| window.has_active_dialog(app)),
+            "能力失效后旧写入动作不应打开确认或者改名弹窗"
+        );
+        view.read_with(cx, |view, _| {
+            assert!(!view.workspaces[0].operation_busy);
+        });
+        view.update(cx, |view, cx| {
+            let workspace = view.workspace_mut(&id).expect("工作区");
+            workspace.capabilities.as_mut().expect("能力").sftp = RemoteCapabilityState::Available;
+            cx.notify();
+        });
+        cx.run_until_parked();
+    }
+}
