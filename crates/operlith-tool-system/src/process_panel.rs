@@ -589,3 +589,7 @@ impl MonitorPanel {
 #[cfg(test)]
 #[path = "process_panel_tests.rs"]
 mod tests;
+
+#[cfg(all(test, target_os = "macos"))]
+#[path = "process_panel/live_process_tests.rs"]
+mod live_process_tests;
