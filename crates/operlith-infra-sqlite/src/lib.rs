@@ -13,7 +13,8 @@ use operlith_domain::error::Result;
 use operlith_infra_sql_shared::sql::SplitOptions;
 use operlith_infra_sql_shared::{PoolCache, SqlBackend, TransactionStore};
 use sqlx::sqlite::{Sqlite, SqlitePool, SqliteQueryResult, SqliteRow};
-use sqlx::{Column as _, Row as _, TypeInfo as _};
+use sqlx::{Column as _, Executor as _, Row as _, Statement as _, TypeInfo as _};
+use tracing::warn;
 
 /// SQLite 不提供跨连接的远程查询取消；查询仍可使用共享执行器，但取消按钮会明确报不支持。
 #[derive(Clone, Default)]
@@ -88,6 +89,35 @@ impl SqlBackend for SqliteDriver {
             .unzip()
     }
 
+    /// 空结果没有首行可读取。仅编译语句获取列定义，避免再次执行查询。
+    async fn extract_columns_fallback(
+        &self,
+        conn: &mut sqlx::sqlite::SqliteConnection,
+        sql: &str,
+    ) -> Option<(Vec<String>, Vec<String>)> {
+        match conn.prepare(sql).await {
+            Ok(statement) => Some(
+                statement
+                    .columns()
+                    .iter()
+                    .map(|column| {
+                        (
+                            column.name().to_string(),
+                            column.type_info().name().to_string(),
+                        )
+                    })
+                    .unzip(),
+            ),
+            Err(_) => {
+                warn!(
+                    operation = "sql_query_empty_result_description",
+                    "empty-result SQL preparation failed"
+                );
+                None
+            }
+        }
+    }
+
     fn rows_affected(&self, result: &SqliteQueryResult) -> u64 {
         result.rows_affected()
     }
@@ -148,6 +178,82 @@ mod tests {
     use super::*;
     use operlith_domain::entities::{Query, Value, build_ddl_query};
     use operlith_domain::traits::Driver;
+
+    #[tokio::test]
+    async fn empty_queries_keep_columns_without_changing_write_results()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let directory = tempfile::tempdir()?;
+        let path = directory.path().join("empty-results.sqlite3");
+        let config = ConnectionConfig::new_sqlite("local", path.to_string_lossy());
+        let driver = SqliteDriver::new();
+        driver
+            .execute(
+                &config,
+                &Query::new("CREATE TABLE users (id INTEGER PRIMARY KEY)"),
+            )
+            .await?;
+
+        let empty = driver
+            .execute(&config, &Query::new("SELECT id FROM users WHERE 0"))
+            .await?;
+        assert!(empty.rows.is_empty());
+        assert_eq!(empty.columns, ["id"]);
+        assert_eq!(empty.column_types.len(), 1);
+
+        let returning = driver
+            .execute(
+                &config,
+                &Query::new("DELETE FROM users WHERE 0 RETURNING id"),
+            )
+            .await?;
+        assert!(returning.rows.is_empty());
+        assert_eq!(returning.columns, ["id"]);
+
+        let write = driver
+            .execute(&config, &Query::new("INSERT INTO users (id) VALUES (1)"))
+            .await?;
+        assert!(write.columns.is_empty());
+        assert_eq!(write.affected_rows, 1);
+        let update = driver
+            .execute(&config, &Query::new("UPDATE users SET id = 2 WHERE id = 1"))
+            .await?;
+        assert!(update.columns.is_empty());
+        assert_eq!(update.affected_rows, 1);
+        let result = driver
+            .execute(&config, &Query::new("SELECT id FROM users"))
+            .await?;
+        assert_eq!(result.rows.len(), 1);
+        assert!(matches!(result.rows[0].values[0], Value::Int(2)));
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn empty_query_in_manual_transaction_uses_its_connection()
+    -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let directory = tempfile::tempdir()?;
+        let path = directory.path().join("transaction.sqlite3");
+        let config = ConnectionConfig::new_sqlite("local", path.to_string_lossy());
+        let driver = SqliteDriver::new();
+        let transaction = driver.begin_transaction(&config).await?;
+        driver
+            .execute_in_transaction(
+                &config,
+                &transaction,
+                &Query::new("CREATE TEMP TABLE pending (id INTEGER PRIMARY KEY)"),
+            )
+            .await?;
+        let empty = driver
+            .execute_in_transaction(
+                &config,
+                &transaction,
+                &Query::new("SELECT id FROM pending WHERE 0"),
+            )
+            .await?;
+        assert!(empty.rows.is_empty());
+        assert_eq!(empty.columns, ["id"]);
+        driver.rollback_transaction(&config, &transaction).await?;
+        Ok(())
+    }
 
     #[tokio::test]
     async fn sqlite_driver_round_trips_queries_and_metadata()
