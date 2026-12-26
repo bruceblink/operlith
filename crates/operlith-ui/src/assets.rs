@@ -10,8 +10,8 @@ use gpui_kit::{AssetSource, Result, SharedString};
 #[include = "icons/**/*.svg"]
 struct LocalAssets;
 
-// 首页列表切换和窄屏导航共用上游图标，不在仓库中复制 SVG 文件。
-gpui_kit::assets::icon_assets!(CompactNavigationIcons, [LayoutGrid, Braces, List]);
+// 首页列表、窄屏导航和工作台访问状态使用上游图标。
+gpui_kit::assets::icon_assets!(CompactNavigationIcons, [LayoutGrid, Braces, List, Shield]);
 
 #[derive(Default, Clone, Copy)]
 pub struct OperlithAssets;
@@ -55,6 +55,11 @@ impl AssetSource for OperlithAssets {
                 "../../../scripts/icons/operlith.svg"
             ))));
         }
+        if path == crate::icons::operlith_header_mark() {
+            return Ok(Some(Cow::Borrowed(include_bytes!(
+                "../../../scripts/icons/operlith-mark-dark.svg"
+            ))));
+        }
         if let Some(file) = LocalAssets::get(path) {
             return Ok(Some(file.data));
         }
@@ -77,6 +82,9 @@ impl AssetSource for OperlithAssets {
             .collect();
         if crate::icons::operlith_brand_icon().starts_with(path) {
             out.push(crate::icons::operlith_brand_icon().into());
+        }
+        if crate::icons::operlith_header_mark().starts_with(path) {
+            out.push(crate::icons::operlith_header_mark().into());
         }
         if let Ok(icons) = CompactNavigationIcons.list(path) {
             out.extend(icons);
@@ -140,6 +148,19 @@ mod tests {
             loaded.as_deref(),
             Some(include_bytes!("../../../scripts/icons/operlith.svg").as_slice()),
             "settings should use the packaging icon"
+        );
+    }
+
+    #[test]
+    fn embeds_prototype_header_mark() {
+        let loaded = OperlithAssets
+            .load(crate::icons::operlith_header_mark())
+            .ok()
+            .flatten();
+        assert_eq!(
+            loaded.as_deref(),
+            Some(include_bytes!("../../../scripts/icons/operlith-mark-dark.svg").as_slice()),
+            "the workbench header should use the prototype mark"
         );
     }
 

@@ -3,6 +3,7 @@
 from pathlib import Path
 import struct
 import sys
+import re
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parent
@@ -62,10 +63,31 @@ def check_ico(path: Path) -> None:
         raise ValueError(f"missing required ICO sizes: {REQUIRED - sizes}")
 
 
+def check_prototype_mark() -> None:
+    """Keep the app tile and header mark aligned with the approved prototype."""
+    prototype = (ROOT.parent.parent / "docs/prototypes/operlith-v0.5/Operlith-V0.5-Interactive.html").read_text(encoding="utf-8")
+    match = re.search(r'<svg class="brand-icon"[^>]*>(.*?)</svg>', prototype, re.DOTALL)
+    if not match:
+        raise ValueError("prototype brand mark not found")
+    mark = ET.fromstring(f"<svg>{match.group(1)}</svg>")
+    expected = [node.attrib for node in mark.findall("path")]
+    if len(expected) != 2:
+        raise ValueError("prototype brand mark must contain two paths")
+    for name in ("operlith-mark-dark.svg", "operlith.svg"):
+        root = ET.parse(ROOT / name).getroot()
+        paths = [node.attrib for node in root.findall(f"{SVG_NS}path")]
+        if paths != expected:
+            raise ValueError(f"{name}: paths or colors differ from the prototype")
+    tile = ET.parse(ROOT / "operlith.svg").getroot().find(f"{SVG_NS}rect")
+    if tile is None or tile.get("fill") != "#142C2E":
+        raise ValueError("application tile must use the prototype header background")
+
+
 def main() -> None:
     for name in ("operlith.svg", "operlith-mark-light.svg", "operlith-mark-dark.svg"):
         check_svg(ROOT / name)
     check_ico(ROOT / "operlith.ico")
+    check_prototype_mark()
     print("Operlith scalable icon sources and seven ICO sizes verified.")
 
 
