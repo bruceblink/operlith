@@ -153,6 +153,26 @@ cargo test --locked -p operlith-tool-system real_process_search_and_exit_reconci
 cargo test --locked -p operlith-tool-system -- --test-threads=1
 ```
 
+`ef8e5d2f` 使用合成快照驱动实际 GPUI 屏幕控制器。`process_screen_recovers_after_stale_and_missing_samples` 通过 1 项。采样依次从 `Current` 变为 `Stale`、`Unavailable`，再由新采样恢复为 `Current`。过期时原采样时刻和历史长度保持不变。不可用时保留原因，历史曲线保留断点。进程选择的身份和详情在状态变化中保持。系统包测试通过 118 项，严格 Clippy 通过。该检查使用 GPUI 离屏环境，Mac 原生窗口仍待解锁复验。
+
+```sh
+cargo test --locked -p operlith-tool-system process_screen_recovers_after_stale_and_missing_samples -- --test-threads=1
+```
+
+### 真实 SFTP 恢复复验
+
+本轮在本机隔离 Compose 的 Debian 12.15/OpenSSH 9.2 服务上再次运行 [SFTP 断连检查](#sftp-断连原生检查)中的驱动集成命令，通过 5 项。直连认证和回环中继恢复后的认证均已核验。测试使用专用目录和合成文件，检查上传、覆盖、取消和断线恢复。
+
+`5810221f` 的 SFTP 恢复联动测试通过 1 项。首次上传经 `SshService` 排队并执行。GPUI 离屏打开失败详情并复制完整错误。独立下载确认旧目标和对照文件保持原样，专用临时文件仍存在。中继恢复后任务未自动重放。测试点击覆盖并确认，回读新目标的 16 MiB 内容和对照文件，字节均与预期一致。首次上传未经过系统文件选择器。Mac 锁屏，原生详情和恢复重试仍待实窗复验。
+
+在 Mac 本机使用 Docker Compose、Python 3、`ssh` 和 `ssh-keygen` 运行下列命令。脚本从现有 SSH 测试镜像定义创建独立服务，固定主机公钥，通过回环中继触发一次断线。脚本结束时清理本轮容器、网络、卷、镜像和临时密钥。独立运行通过 1 项，断线计数为 1，退出码为 0。
+
+```sh
+python3 scripts/ssh-test/recovery-test.py
+```
+
+本轮 `cargo test-all` 通过 3,031 项，失败 0 项，忽略 34 项。真实 SFTP 恢复测试需单独运行上述脚本。格式、源码大小、`cargo check-all`、`cargo clippy-all`、主程序和预览构建均通过。SSH 和 System 的 `1280x800 --smoke` 启动与退出检查通过，实窗交互仍待复验。
+
 ## 本机验证记录
 
 基线 `abce9bdb`，macOS ARM64，Rust 1.100.1。
