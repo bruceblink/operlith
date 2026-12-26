@@ -19,6 +19,8 @@ use std::{path::Path, sync::Arc};
 mod commit_row_render_test;
 #[path = "file_tab_visual_test.rs"]
 mod file_tab_visual_test;
+#[path = "project_file_render_test.rs"]
+mod project_file_render_test;
 #[path = "rebase_plan_render_test.rs"]
 mod rebase_plan_render_test;
 #[path = "render_toolbar_test.rs"]
@@ -97,6 +99,7 @@ fn mock_repo() -> RepoConfig {
 
 fn dline(kind: DiffLineKind, old: Option<u32>, new: Option<u32>, text: &str) -> DiffLine {
     DiffLine {
+        no_newline: false,
         kind,
         old_lineno: old,
         new_lineno: new,
@@ -145,6 +148,7 @@ fn scroll_test_diff() -> FileDiff {
             heading: None,
             lines: (0..120)
                 .map(|index| DiffLine {
+                    no_newline: false,
                     kind: DiffLineKind::Context,
                     old_lineno: Some(index + 1),
                     new_lineno: Some(index + 1),
@@ -556,45 +560,4 @@ fn vcs_view_renders_diff_fullscreen_without_reloading(cx: &mut TestAppContext) {
         assert!(v.current_diff.is_some());
         assert!(!v.loading_diff);
     });
-}
-
-/// Project Files 直接查看走原生 Code Editor，重复渲染不 panic。
-#[gpui_kit::test]
-fn vcs_view_renders_project_file_content_without_panic(cx: &mut TestAppContext) {
-    let (view, cx) = add_vcs_window(cx);
-    view.update(cx, |v, cx| {
-        inject_file_content_session(v);
-        cx.notify();
-    });
-    cx.run_until_parked();
-
-    view.read_with(cx, |v, _| {
-        assert_eq!(
-            v.current_file_content
-                .as_ref()
-                .map(|snapshot| snapshot.line_count),
-            Some(200)
-        );
-        assert_eq!(v.pf_editor_loaded_path.as_deref(), Some("src/generated.rs"));
-    });
-
-    view.update(cx, |_, cx| cx.notify());
-    cx.run_until_parked();
-
-    // 未修改标签不显示圆点；切成 dirty 后覆盖圆点渲染分支，二者都必须稳定绘制。
-    view.update(cx, |v, cx| {
-        assert!(
-            v.file_tabs[0]
-                .cached_content
-                .as_mut()
-                .is_some_and(|snapshot| {
-                    snapshot.dirty = true;
-                    true
-                })
-        );
-        v.pf_editor_dirty = true;
-        cx.notify();
-    });
-    cx.run_until_parked();
-    view.read_with(cx, |v, _| assert!(v.file_tabs[0].is_dirty()));
 }

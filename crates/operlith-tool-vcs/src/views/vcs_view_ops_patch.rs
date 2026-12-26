@@ -297,6 +297,9 @@ fn append_hunk(out: &mut String, hunk: &operlith_domain::entities::Hunk) -> Resu
         append_patch_bounded(out, prefix, MAX_GIT_PATCH_BYTES)?;
         append_patch_bounded(out, &line.text, MAX_GIT_PATCH_BYTES)?;
         append_patch_bounded(out, "\n", MAX_GIT_PATCH_BYTES)?;
+        if line.no_newline {
+            append_patch_bounded(out, "\\ No newline at end of file\n", MAX_GIT_PATCH_BYTES)?;
+        }
     }
     Ok(())
 }
@@ -338,6 +341,7 @@ mod tests {
                 new_lines: 1,
                 heading: None,
                 lines: vec![DiffLine {
+                    no_newline: false,
                     kind: DiffLineKind::Add,
                     old_lineno: None,
                     new_lineno: Some(new_start),
@@ -364,6 +368,28 @@ mod tests {
     }
 
     #[test]
+    fn patch_preserves_newline_markers_on_both_sides() {
+        let mut modified = diff(FileChangeKind::Modified, 1, 1);
+        let hunk = &mut modified.hunks[0];
+        hunk.old_lines = 1;
+        hunk.lines[0].kind = DiffLineKind::Delete;
+        hunk.lines[0].old_lineno = Some(1);
+        hunk.lines[0].new_lineno = None;
+        hunk.lines[0].no_newline = true;
+        hunk.lines.push(DiffLine {
+            kind: DiffLineKind::Add,
+            old_lineno: None,
+            new_lineno: Some(1),
+            text: "replacement".into(),
+            no_newline: true,
+        });
+        let patch = build_patch_for_hunk(&modified, 0).unwrap();
+        assert!(patch.contains(
+            "-line\n\\ No newline at end of file\n+replacement\n\\ No newline at end of file\n"
+        ));
+    }
+
+    #[test]
     fn full_diff_patch_keeps_one_file_header_and_all_hunks() {
         let mut modified = diff(FileChangeKind::Modified, 42, 43);
         modified.hunks[0].old_lines = 1;
@@ -374,6 +400,7 @@ mod tests {
             new_lines: 1,
             heading: Some("main".into()),
             lines: vec![DiffLine {
+                no_newline: false,
                 kind: DiffLineKind::Context,
                 old_lineno: Some(80),
                 new_lineno: Some(81),

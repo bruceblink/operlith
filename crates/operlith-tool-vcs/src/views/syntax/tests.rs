@@ -113,12 +113,14 @@ fn diff_snapshot_maps_old_and_new_sides() {
             heading: None,
             lines: vec![
                 DiffLine {
+                    no_newline: false,
                     kind: DiffLineKind::Delete,
                     old_lineno: Some(1),
                     new_lineno: None,
                     text: "let old = 1;".into(),
                 },
                 DiffLine {
+                    no_newline: false,
                     kind: DiffLineKind::Add,
                     old_lineno: None,
                     new_lineno: Some(1),
@@ -147,6 +149,7 @@ fn diff_snapshot_maps_old_and_new_sides() {
 #[test]
 fn oversized_diff_skips_eager_syntax_snapshot() {
     let line = DiffLine {
+        no_newline: false,
         kind: DiffLineKind::Context,
         old_lineno: Some(1),
         new_lineno: Some(1),

@@ -173,6 +173,7 @@ mod tests {
 
     fn line(kind: DiffLineKind, text: &str) -> DiffLine {
         DiffLine {
+            no_newline: false,
             kind,
             old_lineno: None,
             new_lineno: None,

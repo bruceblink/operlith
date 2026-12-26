@@ -3,6 +3,7 @@ use operlith_domain::entities::{DiffLine, FileChangeKind, Hunk};
 
 fn line(kind: DiffLineKind, text: &str) -> DiffLine {
     DiffLine {
+        no_newline: false,
         kind,
         old_lineno: None,
         new_lineno: None,

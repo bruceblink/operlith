@@ -111,6 +111,7 @@ pub(super) fn build_untracked_diff(raw: RawFileContent) -> FileDiff {
         .into_iter()
         .enumerate()
         .map(|(i, text)| DiffLine {
+            no_newline: false,
             kind: DiffLineKind::Add,
             old_lineno: None,
             new_lineno: Some(i as u32 + 1),

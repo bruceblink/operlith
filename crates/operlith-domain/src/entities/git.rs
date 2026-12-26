@@ -213,6 +213,9 @@ pub struct DiffLine {
     pub new_lineno: Option<u32>,
     /// 行内容，不含 `+/-/<space>` 前缀
     pub text: String,
+    /// Git 标记该行在对应文件末尾没有换行符。
+    #[serde(default)]
+    pub no_newline: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

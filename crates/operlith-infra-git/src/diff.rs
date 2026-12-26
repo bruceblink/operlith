@@ -193,6 +193,7 @@ fn parse_unified_diff(text: &str, path: &str) -> Result<FileDiff> {
                         old_lineno: Some(old_no),
                         new_lineno: Some(new_no),
                         text: line[1..].to_string(),
+                        no_newline: false,
                     },
                 )?;
                 old_no = next_line_number(old_no, line_index)?;
@@ -207,6 +208,7 @@ fn parse_unified_diff(text: &str, path: &str) -> Result<FileDiff> {
                         old_lineno: Some(old_no),
                         new_lineno: None,
                         text: line[1..].to_string(),
+                        no_newline: false,
                     },
                 )?;
                 old_no = next_line_number(old_no, line_index)?;
@@ -220,12 +222,18 @@ fn parse_unified_diff(text: &str, path: &str) -> Result<FileDiff> {
                         old_lineno: None,
                         new_lineno: Some(new_no),
                         text: line[1..].to_string(),
+                        no_newline: false,
                     },
                 )?;
                 new_no = next_line_number(new_no, line_index)?;
             }
-            // `\ No newline at end of file` 等忽略
-            Some('\\') if line == "\\ No newline at end of file" => {}
+            Some('\\') if line == "\\ No newline at end of file" => {
+                let previous = h
+                    .lines
+                    .last_mut()
+                    .ok_or_else(|| diff_parse_error(line_index, "换行标记缺少对应内容行"))?;
+                previous.no_newline = true;
+            }
             _ => {
                 return Err(diff_parse_error(line_index, "hunk 内出现未知行类型"));
             }
