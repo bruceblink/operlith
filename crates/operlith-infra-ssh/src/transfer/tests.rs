@@ -29,12 +29,10 @@ fn refuse_commit_never_overwrites_existing_local_file() {
 fn cancelled_transfer_is_explicit() {
     let cancellation = TransferCancellation::default();
     cancellation.cancel();
-    assert!(
-        ensure_not_cancelled(&cancellation)
-            .unwrap_err()
-            .message()
-            .contains("已取消")
-    );
+    assert!(matches!(
+        ensure_not_cancelled(&cancellation),
+        Err(DomainError::Cancelled(_))
+    ));
 }
 
 #[test]

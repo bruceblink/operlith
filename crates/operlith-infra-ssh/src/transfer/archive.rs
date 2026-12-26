@@ -382,10 +382,30 @@ fn domain_to_io(error: DomainError) -> io::Error {
 }
 
 fn map_archive_io(context: &str, error: io::Error) -> DomainError {
+    if let Some(message) = archive_cancellation(&error) {
+        return DomainError::Cancelled(message.to_owned());
+    }
     if error.kind() == io::ErrorKind::ConnectionAborted {
         DomainError::ConnectionFailed(format!("{context}失败：{error}"))
     } else {
         DomainError::Other(format!("{context}失败：{error}"))
+    }
+}
+
+/// 保留压缩和复制层包装的取消错误。
+fn archive_cancellation(error: &io::Error) -> Option<&str> {
+    let mut cause: &(dyn std::error::Error + 'static) = error;
+    loop {
+        if let Some(DomainError::Cancelled(message)) = cause.downcast_ref::<DomainError>() {
+            return Some(message);
+        }
+        cause = if let Some(error) = cause.downcast_ref::<io::Error>() {
+            error
+                .get_ref()
+                .map(|inner| inner as &dyn std::error::Error)?
+        } else {
+            cause.source()?
+        };
     }
 }
 

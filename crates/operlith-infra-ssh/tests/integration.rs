@@ -5,6 +5,8 @@
 
 #[path = "sftp_disconnect/mod.rs"]
 mod sftp_disconnect;
+#[path = "sftp_transfer_regression/mod.rs"]
+mod sftp_transfer_regression;
 
 use std::net::TcpListener;
 use std::process::Stdio;

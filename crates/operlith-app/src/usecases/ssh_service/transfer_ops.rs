@@ -203,8 +203,7 @@ impl SshService {
                 Vec::new(),
             ),
         };
-        self.transfers
-            .finish(id, &result, warnings, cancellation.is_cancelled());
+        self.transfers.finish(id, &result, warnings);
         match &result {
             Ok(()) => {
                 tracing::info!(
@@ -214,6 +213,12 @@ impl SshService {
                     "ssh transfer finished"
                 )
             }
+            Err(DomainError::Cancelled(_)) => tracing::info!(
+                operation = "ssh_transfer",
+                task_id = %id,
+                profile_id = %profile.id,
+                "ssh transfer cancelled"
+            ),
             Err(error) => tracing::warn!(
                 operation = "ssh_transfer",
                 error = %error,
@@ -343,7 +348,7 @@ impl SshService {
         error: &DomainError,
     ) {
         let failure = Err(DomainError::Other(error.message().into()));
-        self.transfers.finish(id, &failure, Vec::new(), false);
+        self.transfers.finish(id, &failure, Vec::new());
         tracing::warn!(
             operation = "ssh_transfer",
             error = %error,

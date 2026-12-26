@@ -5,10 +5,25 @@ use operlith_domain::entities::{
     OverwritePolicy, RemoteEntry, SshProfile, SshProfileId, TransferDirection, TransferId,
     join_remote_path,
 };
+use operlith_domain::error::DomainError;
 use tracing::{error, warn};
 
 use super::SshView;
 use super::model::Notice;
+
+fn transfer_notice(
+    direction: TransferDirection,
+    result: &std::result::Result<(), DomainError>,
+) -> Notice {
+    match result {
+        Ok(()) => Notice::info(match direction {
+            TransferDirection::Upload => "已上传",
+            TransferDirection::Download | TransferDirection::DownloadArchive => "已下载",
+        }),
+        Err(DomainError::Cancelled(_)) => Notice::info("传输已取消"),
+        Err(error) => Notice::error(format!("传输失败：{error}")),
+    }
+}
 
 impl SshView {
     pub(super) fn pick_upload(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -257,7 +272,9 @@ impl SshView {
         let service = self.service.clone();
         cx.spawn(async move |this, cx| {
             let result = service.execute_transfer(&id, overwrite).await;
-            if let Err(error) = &result {
+            if let Err(error) = &result
+                && !matches!(error, DomainError::Cancelled(_))
+            {
                 error!(
                     operation = "ssh_transfer_execute",
                     transfer_id = %id,
@@ -268,21 +285,9 @@ impl SshView {
                 );
             }
             let _ = this.update(cx, |this, cx| {
-                match result {
-                    Ok(()) => {
-                        this.notice = Some(Notice::info(match direction {
-                            TransferDirection::Upload => "已上传",
-                            TransferDirection::Download | TransferDirection::DownloadArchive => {
-                                "已下载"
-                            }
-                        }));
-                        if direction == TransferDirection::Upload {
-                            this.refresh_directory(profile.id.clone(), None, cx);
-                        }
-                    }
-                    Err(error) => {
-                        this.notice = Some(Notice::error(format!("传输失败：{error}")));
-                    }
+                this.notice = Some(transfer_notice(direction, &result));
+                if result.is_ok() && direction == TransferDirection::Upload {
+                    this.refresh_directory(profile.id.clone(), None, cx);
                 }
                 cx.notify();
             });
@@ -404,5 +409,27 @@ impl SshView {
             workspace.transfers_visible = false;
             cx.notify();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn transfer_feedback_uses_the_execution_result() {
+        let cancelled = Err(DomainError::Cancelled("传输已取消".into()));
+        let notice = transfer_notice(TransferDirection::Upload, &cancelled);
+        assert_eq!(notice.message, "传输已取消");
+        assert!(!notice.error);
+
+        let failure = Err(DomainError::ConnectionFailed("连接中断".into()));
+        let notice = transfer_notice(TransferDirection::Download, &failure);
+        assert!(notice.error);
+        assert!(notice.message.contains("连接中断"));
+
+        let notice = transfer_notice(TransferDirection::Upload, &Ok(()));
+        assert_eq!(notice.message, "已上传");
+        assert!(!notice.error);
     }
 }

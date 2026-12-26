@@ -156,7 +156,7 @@ fn transfer_row(task: TransferTask, cx: &mut Context<SshView>) -> impl IntoEleme
                         .text_ellipsis()
                         .child(format!("{}  ↔  {}", task.local_path, task.remote_path)),
                 )
-                .when_some(task.error.clone(), |row, error| {
+                .when_some(transfer_error(&task).map(str::to_owned), |row, error| {
                     row.child(
                         div()
                             .text_xs()
@@ -234,6 +234,14 @@ fn transfer_row(task: TransferTask, cx: &mut Context<SshView>) -> impl IntoEleme
         )
 }
 
+fn transfer_error(task: &TransferTask) -> Option<&str> {
+    if task.status == TransferStatus::Failed {
+        task.error.as_deref()
+    } else {
+        None
+    }
+}
+
 fn transfer_progress(task: &TransferTask) -> String {
     if task.total_bytes == 0 {
         if task.transferred_bytes == 0 {
@@ -257,7 +265,7 @@ fn transfer_status(status: TransferStatus) -> &'static str {
         TransferStatus::Running => "传输中",
         TransferStatus::Completed => "完成",
         TransferStatus::Failed => "失败",
-        TransferStatus::Cancelled => "取消",
+        TransferStatus::Cancelled => "已取消",
     }
 }
 
@@ -265,6 +273,22 @@ fn transfer_status(status: TransferStatus) -> &'static str {
 mod tests {
     use super::*;
     use operlith_domain::entities::SshProfileId;
+
+    #[test]
+    fn cancelled_transfer_hides_error_while_failure_keeps_it() {
+        let mut task = TransferTask::new(
+            SshProfileId::new(),
+            TransferDirection::Download,
+            "/tmp/file",
+            "/remote/file",
+        );
+        task.finish(Err("传输已取消".into()), true);
+        assert_eq!(transfer_error(&task), None);
+
+        task.status = TransferStatus::Failed;
+        task.error = Some("连接中断".into());
+        assert_eq!(transfer_error(&task), Some("连接中断"));
+    }
 
     #[test]
     fn transfer_progress_uses_readable_sizes() {

@@ -157,7 +157,7 @@ pub(super) async fn acquire_permit(
 
 pub(super) fn ensure_not_cancelled(cancellation: &TransferCancellation) -> Result<()> {
     if cancellation.is_cancelled() {
-        Err(DomainError::Other("传输已取消".into()))
+        Err(DomainError::Cancelled("传输已取消".into()))
     } else {
         Ok(())
     }

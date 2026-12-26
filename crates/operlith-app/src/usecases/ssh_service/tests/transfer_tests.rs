@@ -15,7 +15,7 @@ fn transfer_store_enforces_queue_and_terminal_history_bounds() {
             ))
             .unwrap();
         let _ = store.begin(&id).unwrap();
-        store.finish(&id, &Ok(()), Vec::new(), false);
+        store.finish(&id, &Ok(()), Vec::new());
     }
     let state = store.state.lock();
     assert_eq!(
@@ -69,7 +69,6 @@ fn transfer_store_keeps_success_warnings_visible_in_history() {
         &id,
         &Ok(()),
         vec!["远程文件已替换，但清理覆盖备份失败".into()],
-        false,
     );
 
     let state = store.state.lock();
@@ -94,14 +93,41 @@ fn cancelled_running_transfer_finishes_as_cancelled() {
     cancellation.cancel();
     store.finish(
         &id,
-        &Err(DomainError::Other("传输已取消".into())),
+        &Err(DomainError::Cancelled("传输已取消".into())),
         Vec::new(),
-        cancellation.is_cancelled(),
     );
 
     let state = store.state.lock();
     let task = state.tasks.iter().find(|task| task.id == id).unwrap();
     assert_eq!(task.status, TransferStatus::Cancelled);
+}
+
+#[test]
+fn late_cancellation_preserves_success_and_independent_failure() {
+    for (result, expected) in [
+        (Ok(()), TransferStatus::Completed),
+        (
+            Err(DomainError::ConnectionFailed("连接中断".into())),
+            TransferStatus::Failed,
+        ),
+    ] {
+        let store = TransferStore::new();
+        let id = store
+            .enqueue(TransferTask::new(
+                SshProfileId::new(),
+                TransferDirection::Upload,
+                "/tmp/source",
+                "/remote/target",
+            ))
+            .unwrap();
+        let (_, cancellation) = store.begin(&id).unwrap();
+        cancellation.cancel();
+        store.finish(&id, &result, Vec::new());
+        let state = store.state.lock();
+        let task = state.tasks.iter().find(|task| task.id == id).unwrap();
+        assert_eq!(task.status, expected);
+        assert_eq!(task.error.is_some(), expected == TransferStatus::Failed);
+    }
 }
 
 #[test]

@@ -139,9 +139,10 @@ impl TransferStore {
         self.changed();
     }
 
-    fn finish(&self, id: &TransferId, result: &Result<()>, warnings: Vec<String>, cancelled: bool) {
+    fn finish(&self, id: &TransferId, result: &Result<()>, warnings: Vec<String>) {
         let mut state = self.state.lock();
         if let Some(task) = state.tasks.iter_mut().find(|task| &task.id == id) {
+            let cancelled = matches!(result, Err(DomainError::Cancelled(_)));
             let result = result
                 .as_ref()
                 .map(|_| ())
