@@ -9,8 +9,10 @@
 - 用户选择沿用 GPUI Kit 和 GPUI。原生工作台首页已实现独立预览，视觉和交互以 PR #127 的单文件原型为准。预览使用合成资源，支持搜索、选择、打开与返回、详情和外观设置。预览不连接数据库、远程主机或凭据库。
 - 使用 `cargo run --locked -p operlith-ui --example operlith-home` 启动预览。追加 `-- --size 360x640` 可检查窄窗口，桌面尺寸为 `1024x768` 和 `1440x900`。应用标识为 `app.likanug.operlith`，程序不迁移旧版本数据。
 - 2026-12-26 在 macOS ARM64 验收首页预览。真实窗口覆盖上述三种尺寸，检查导航、搜索与清空、资源选择、打开与返回、详情、最近活动、外观设置和键盘操作。`cargo test --locked -p operlith-ui --example operlith-home -- --test-threads=1` 通过 13 项检查。预览使用合成资源。真实连接、辅助技术和显示延迟尚未验收，V0 继续进行。
+- [现有工具用例盘点](11-v0-tool-inventory.md)已覆盖桌面注册入口、公共入口、资源身份及读写影响。取舍建议待用户检视。基线 `abce9bdb3995d48eb7361a9f94480365709810a6` 在 macOS ARM64、Rust 1.100.1 上分别通过 `built_in_plugins_are_ready_before_the_main_window_uses_the_registry` 和 `clipboard_tool_is_registered_last` 的 `operlith-bin` 测试。
+- [PR #128](https://github.com/bruceblink/operlith/pull/128) 以 `841a6dec` 合入产品名称与安装标识。[PR #129](https://github.com/bruceblink/operlith/pull/129) 在评审分支合并为 `5e182c6d`，其图标和原生首页源码通过 [PR #130](https://github.com/bruceblink/operlith/pull/130) 进入 `main`，合并提交为 `abce9bdb`。
 - Cargo workspace 为 0.11.0、Rust 1.100.1、GPL-3.0-only。正式 [v0.11.0](https://github.com/bruceblink/operlith/releases/tag/v0.11.0) 发布于 2026-12-13，附注标签解析为 `9894d57924a95b735b07feb703089df00e9d3c74`，GitHub 发布页记录九项资产。此次未重新下载、运行或验签旧包。
-- 最近实际代码主线 [Desktop CI 51563172631](https://github.com/bruceblink/operlith/actions/runs/51563172631)，提交 `3a61502a0062e8b10b8488ecba952992d5202db0` 四项作业成功；随后两个纯设计 PR 不触发产品 CI，不等于新客户端已验收。
+- 历史代码基线 [Desktop CI 51563172631](https://github.com/bruceblink/operlith/actions/runs/51563172631) 对提交 `3a61502a0062e8b10b8488ecba952992d5202db0` 的四项作业成功。该记录不覆盖后续产品改动。
 - 静态第一方工具、SQL/Redis/MongoDB 数据驱动、Git、SSH/SFTP/PTY、API、消息、对象存储、容器、剪贴板、系统监控、本地加密存储、更新和现有 GPUI Shell 已存在。已发布功能与真实旧版测试证据见 [旧计划固定提交](https://github.com/bruceblink/operlith/blob/6468e6fc1b34e0cf7d1462fb40c7da7b7cff992c/docs/01-development-plan.md#3-已有基线)、[性能历史报告](08-performance.md) 和 [CHANGELOG](../CHANGELOG.md)。已有代码/历史局部验收不表示每个工具和平台均已通过端到端验收。
 - OPERLITH-J1-A 已有 Linux、Windows、macOS 的只读 CPU/内存摘要源与固定 Linux 密封执行测试程序、预算和回收负例。[macOS 采样 CI 51508238443](https://github.com/bruceblink/operlith/actions/runs/51508238443)、[作用域 CI 50607414490](https://github.com/bruceblink/operlith/actions/runs/50607414490) 及最新 CI 可核验。固定 Worker 的字节身份、原句柄和部分实际子进程回收不是生产启动/持续保管/完整进程树验收。J1-A 未关闭，J1-B、CLI/API/MCP 生产门面和 AI 真实调用均不宣称交付。[本地能力安全规范及原始证据](09-local-capability-security.md)。
 - 插件签名目录核心与设置页门控已进入代码（`crates/operlith-app/src/plugin_package_catalog_signature.rs`、`crates/operlith-ui/src/plugin_diagnostics_tests_catalog.rs`），不代表正式第三方插件执行安全、隔离 HTTPS 全流程或原生 Windows 设置页已验收。
@@ -32,10 +34,10 @@ Operlith 为独立、本地优先、人类与 AI 共用的开发者工作站。�
 
 ### V0 产品与设计冻结（当前）
 
-已完成：固定 Arke、Argus、Tabletist 的完整 SHA 与许可、独立定位、六个核心工作区、候选性能原则。待完成：
+已完成：固定 Arke、Argus、Tabletist 的完整 SHA 与许可、独立定位、六个核心工作区、候选性能原则及现有工具用例盘点。盘点取舍建议待用户检视。待完成：
 
-1. 对现有工具完成实际用例和功能盘点，按保留、合并、重构、裁剪或后置分类，标明数据与操作语义，不能用产品愿景代替真实功能证据。
-2. 以 [PR #127 原型](prototypes/operlith-v0.5/Operlith-V0.5-Interactive.html) 为视觉参考，继续核对工作空间与文件/Git、数据与数据库、系统诊断的流程；覆盖空、加载、错误、取消、过期、权限、任务反馈、键盘和窄屏。原型只使用合成数据。
+1. 现有工具用例和功能盘点见[盘点文档](11-v0-tool-inventory.md)。用户检视取舍后，按保留用例进入后续流程。
+2. 以 [PR #127 原型](prototypes/operlith-v0.5/Operlith-V0.5-Interactive.html) 为视觉参考，继续核对工作空间与文件/Git、数据与数据库、系统诊断的流程。原型只使用合成数据。基线 `abce9bdb` 在 macOS ARM64 使用 Chrome 159.0.8154.113、Playwright 1.66.1 运行原型脚本，`verify.cjs` 通过 109 项，`mobile-test.cjs` 通过 614 项并覆盖 140 个页面状态，`reach.cjs` 通过 16 项，`contrast.cjs` 检查 14 组颜色，最低对比度 4.86:1。两批流程未记录 JavaScript 错误或 HTTP(S) 请求。过期、服务中断、真实权限和输入法组合仍需验收。
 3. 用户检视视觉及功能取舍，形成唯一的设计合同与明确的 V1 比较任务。完成条件：真实可查看的原型、用例清单、设计选择和可检验条件。当前未完成，不声称 V0 已通过。
 
 ### V1 原生技术与公共外壳（待 V0）
