@@ -36,7 +36,7 @@ case "$*" in
   *actions/runs/123/artifacts*)
     jq -n --arg sha "$FIXTURE_SHA" --arg missing "${FIXTURE_MISSING:-}" \
       '{artifacts:[["linux","macos","windows"][] | select(. != $missing) |
-       {name:("ramag-"+.+"-"+$sha),expired:false,size_in_bytes:100}]}'
+       {name:("operlith-"+.+"-"+$sha),expired:false,size_in_bytes:100}]}'
     ;;
   *) echo "Unexpected gh call: $*" >&2; exit 1 ;;
 esac
@@ -77,11 +77,11 @@ expect_failure bash "$scripts_dir/generate-release-notes.sh" v0.11.1 "$FIXTURE_R
 # Verify draft/public state and all six expected assets, and reject a wrong digest.
 assets=()
 records='[]'
-for name in ramag.exe ramag.dmg ramag.deb ramag.AppImage SHA256SUMS.txt update-manifest.json; do
+for name in operlith.exe operlith.dmg operlith.deb operlith.AppImage SHA256SUMS.txt update-manifest.json; do
     printf 'fixture %s\n' "$name" >"$name"
     assets+=("$name")
-    read -r digest _ < <(sha256sum "$name")
-    size=$(stat --format='%s' "$name")
+    read -r digest _ < <(shasum -a 256 "$name")
+    size=$(wc -c < "$name" | tr -d '[:space:]')
     records=$(jq -c --arg name "$name" --arg digest "sha256:$digest" --argjson size "$size" \
       '. + [{name:$name,digest:$digest,size:$size,state:"uploaded"}]' <<<"$records")
 done

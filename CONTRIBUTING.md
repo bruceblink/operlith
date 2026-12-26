@@ -1,6 +1,6 @@
 # 参与贡献
 
-感谢你愿意改进 Operlith。Operlith（原 Ramag Platform）是基于 `tools-rs/ramag` 演进的独立、本地优先跨平台开发者桌面项目；应用仍保留 Ramag 工作台和 `ramag-*` crate。欢迎 Bug 报告、功能建议、文档改进和代码贡献。
+感谢你愿意改进 Operlith。Operlith 是基于[上游项目](https://api.github.com/repositories/1221331978)演进的独立、本地优先跨平台开发者桌面项目。欢迎 Bug 报告、功能建议、文档改进和代码贡献。
 
 本仓库负责平台化架构、内置工具和独立产品方向。确认某项修改对上游也通用时，请从上游基线单独整理一个小范围 PR；不要把平台专属设计、未完成的插件 API 或下游产品决策混入上游贡献。
 
@@ -17,7 +17,7 @@
 Windows、Linux 和 macOS 使用相同的 Cargo 命令：
 
 ```bash
-cargo run -p ramag-bin
+cargo run -p operlith-bin
 cargo build
 cargo fmt-check
 cargo check-all
@@ -58,4 +58,4 @@ CI 会在 Linux、macOS 和 Windows 上检查格式、编译、Clippy、测试�
 
 ## English summary
 
-Contributions are welcome. This repository is an independent downstream project based on `tools-rs/ramag`; keep platform-specific work here and prepare general fixes as separate upstream pull requests when appropriate. Please use public issues for reproducible bugs and feature discussions, keep pull requests focused, run the relevant checks, enable the repository pre-commit hook with `scripts/install-githooks.sh` or `scripts/install-githooks.ps1`, and never include credentials or private data. Report security-sensitive issues through [SECURITY.md](SECURITY.md).
+Contributions are welcome. This repository is an independent downstream project based on the [upstream project](https://api.github.com/repositories/1221331978). Keep platform-specific work here and prepare general fixes as separate upstream pull requests when appropriate. Please use public issues for reproducible bugs and feature discussions, keep pull requests focused, run the relevant checks, enable the repository pre-commit hook with `scripts/install-githooks.sh` or `scripts/install-githooks.ps1`, and never include credentials or private data. Report security-sensitive issues through [SECURITY.md](SECURITY.md).

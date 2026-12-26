@@ -1,0 +1,462 @@
+//! 配置、工作区和终端生命周期操作。
+
+mod port_forward;
+mod terminal;
+use std::time::Duration;
+
+use gpui_kit::{AppContext as _, Context, Entity, Focusable as _, Window};
+use operlith_domain::entities::{
+    MAX_SSH_TERMINALS_PER_WORKSPACE, MAX_SSH_WORKSPACES, SshPathFavorites, SshProfileId,
+    SshSessionState, SshWorkspacePreference, SshWorkspaceState,
+};
+use operlith_terminal::{TerminalCommand, TerminalCore, TerminalView};
+use tracing::error;
+
+use super::SshView;
+use super::model::{
+    Notice, SshWorkspace, TerminalTab, ViewMode, can_close_terminal, terminal_has_exited,
+    terminal_index_after_close, terminal_session_state, workspace_session_state,
+};
+
+impl SshView {
+    pub(super) fn load_initial_state(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.load_generation = self.load_generation.wrapping_add(1);
+        let generation = self.load_generation;
+        self.capability_generation = self.capability_generation.wrapping_add(1);
+        let capability_generation = self.capability_generation;
+        let service = self.service.clone();
+        cx.spawn_in(window, async move |this, async_cx| {
+            let profiles = service.list_profiles().await;
+            let preference = service.load_workspace_preference().await;
+            let capability = service.probe(None).await.map_err(|error| error.to_string());
+            if let Err(error) = &profiles {
+                error!(operation = "ssh_profile_list", error = %error, "load SSH profiles failed");
+            }
+            if let Err(error) = &preference {
+                error!(
+                    operation = "ssh_workspace_preference_load",
+                    error = %error,
+                    "load SSH workspace preference failed"
+                );
+            }
+            if let Err(error) = &capability {
+                error!(operation = "ssh_client_probe", error = %error, "probe OpenSSH failed");
+            }
+            let _ = this.update_in(async_cx, |this, window, cx| {
+                if this.load_generation != generation {
+                    return;
+                }
+                this.loading_profiles = false;
+                if this.capability_generation == capability_generation {
+                    this.default_capability = Some(capability);
+                }
+                match profiles {
+                    Ok(profiles) => {
+                        this.profiles = std::sync::Arc::new(profiles);
+                        this.load_error = None;
+                    }
+                    Err(error) => {
+                        this.load_error = Some(format!("配置加载失败：{error}"));
+                        cx.notify();
+                        return;
+                    }
+                }
+                match preference {
+                    Ok(preference) => {
+                        this.restore_workspaces(preference);
+                        if let Some(id) = this.active_workspace_id.clone() {
+                            this.sync_directory_filter(&id, window, cx);
+                            this.connect_workspace(id, window, cx);
+                        }
+                    }
+                    Err(error) => {
+                        this.notice = Some(Notice::error(format!("工作区恢复失败：{error}")));
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    fn restore_workspaces(&mut self, preference: SshWorkspacePreference) {
+        let SshWorkspacePreference {
+            workspaces,
+            active_profile_id,
+            path_favorites,
+        } = preference;
+        self.workspaces.clear();
+        self.workspace_resizes.clear();
+        for saved in workspaces {
+            let Some(profile) = self
+                .profiles
+                .iter()
+                .find(|profile| profile.id == saved.profile_id)
+                .cloned()
+            else {
+                continue;
+            };
+            self.workspaces
+                .push(SshWorkspace::placeholder(profile, saved.last_remote_path));
+        }
+        self.path_favorites = path_favorites
+            .into_iter()
+            .filter(|favorite| {
+                self.profiles
+                    .iter()
+                    .any(|profile| profile.id == favorite.profile_id)
+            })
+            .map(|favorite| (favorite.profile_id, favorite.paths))
+            .collect();
+        self.active_workspace_id = active_profile_id.filter(|id| {
+            self.workspaces
+                .iter()
+                .any(|workspace| workspace.profile_id() == id)
+        });
+        if self.active_workspace_id.is_some() {
+            self.view_mode = ViewMode::Workspace;
+        }
+    }
+
+    pub(super) fn refresh_terminal_states(&mut self, cx: &gpui_kit::App) -> bool {
+        let mut should_notify = false;
+        for workspace in &mut self.workspaces {
+            let has_live_terminal = workspace.terminals.iter().any(|terminal| {
+                let core = terminal.view.read(cx).core();
+                !core.is_closed() && core.exit_status().is_none()
+            });
+            let next_state = workspace_session_state(
+                workspace.session_state,
+                workspace.terminal_loading,
+                workspace.terminals.iter().map(|terminal| {
+                    let core = terminal.view.read(cx).core();
+                    terminal_session_state(core.exit_status().as_ref(), terminal_has_exited(core))
+                }),
+            );
+            if workspace.session_state != next_state {
+                workspace.session_state = next_state;
+                should_notify = true;
+            }
+            should_notify |= has_live_terminal;
+        }
+        should_notify
+    }
+
+    pub(super) fn active_workspace(&self) -> Option<&SshWorkspace> {
+        let id = self.active_workspace_id.as_ref()?;
+        self.workspaces
+            .iter()
+            .find(|workspace| workspace.profile_id() == id)
+    }
+
+    pub(super) fn workspace_mut(&mut self, id: &SshProfileId) -> Option<&mut SshWorkspace> {
+        self.workspaces
+            .iter_mut()
+            .find(|workspace| workspace.profile_id() == id)
+    }
+
+    pub(super) fn show_manager(&mut self, cx: &mut Context<Self>) {
+        self.view_mode = ViewMode::Manager;
+        cx.notify();
+    }
+
+    pub(super) fn select_workspace(
+        &mut self,
+        id: SshProfileId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self
+            .workspaces
+            .iter()
+            .any(|workspace| workspace.profile_id() == &id)
+        {
+            let needs_connect = self
+                .workspaces
+                .iter()
+                .find(|workspace| workspace.profile_id() == &id)
+                .is_some_and(|workspace| {
+                    !workspace.connection_started || workspace.sftp_error.is_some()
+                });
+            self.active_workspace_id = Some(id.clone());
+            self.sync_directory_filter(&id, window, cx);
+            self.view_mode = ViewMode::Workspace;
+            self.persist_workspaces(cx);
+            if needs_connect {
+                self.connect_workspace(id, window, cx);
+            }
+            cx.notify();
+        }
+    }
+
+    pub(super) fn open_workspace(
+        &mut self,
+        id: SshProfileId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(profile) = self
+            .profiles
+            .iter()
+            .find(|profile| profile.id == id)
+            .cloned()
+        else {
+            return;
+        };
+        if !self.profile_connection_available(&profile) {
+            self.notice = Some(Notice::error("OpenSSH 不可用，请重新探测或指定路径"));
+            cx.notify();
+            return;
+        }
+        if !self
+            .workspaces
+            .iter()
+            .any(|workspace| workspace.profile_id() == &id)
+        {
+            if self.workspaces.len() >= MAX_SSH_WORKSPACES {
+                self.notice = Some(Notice::error(format!(
+                    "工作区已达上限（{MAX_SSH_WORKSPACES}）"
+                )));
+                cx.notify();
+                return;
+            }
+            self.workspaces.push(SshWorkspace::placeholder(
+                profile.clone(),
+                profile.initial_path().to_string(),
+            ));
+        }
+        self.active_workspace_id = Some(id.clone());
+        self.sync_directory_filter(&id, window, cx);
+        self.view_mode = ViewMode::Workspace;
+        self.persist_workspaces(cx);
+        self.connect_workspace(id, window, cx);
+        cx.notify();
+    }
+
+    pub(super) fn sync_directory_filter(
+        &mut self,
+        id: &SshProfileId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let query = self
+            .workspaces
+            .iter()
+            .find(|workspace| workspace.profile_id() == id)
+            .map(|workspace| workspace.directory_query.clone())
+            .unwrap_or_default();
+        self.directory_search.update(cx, |state, cx| {
+            state.set_value(query, window, cx);
+        });
+    }
+
+    pub(super) fn connect_active_workspace(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.view_mode != ViewMode::Workspace {
+            return;
+        }
+        if let Some(id) = self.active_workspace_id.clone() {
+            self.connect_workspace(id, window, cx);
+        }
+    }
+
+    pub(super) fn select_terminal(
+        &mut self,
+        workspace_id: SshProfileId,
+        terminal_id: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let terminal = self.workspace_mut(&workspace_id).and_then(|workspace| {
+            let terminal = workspace
+                .terminals
+                .iter()
+                .find(|terminal| terminal.id == terminal_id)
+                .map(|terminal| terminal.view.clone())?;
+            workspace.active_terminal_id = Some(terminal_id);
+            Some(terminal)
+        });
+        if let Some(terminal) = terminal {
+            terminal.read(cx).focus_handle(cx).focus(window, cx);
+            cx.notify();
+        }
+    }
+
+    pub(super) fn close_active_terminal_or_workspace(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.view_mode != ViewMode::Workspace {
+            return;
+        }
+        let Some(workspace_id) = self.active_workspace_id.clone() else {
+            return;
+        };
+        let terminal_id = self
+            .workspace_mut(&workspace_id)
+            .and_then(|workspace| workspace.active_terminal_id);
+        if let Some(terminal_id) = terminal_id {
+            self.close_terminal(workspace_id, terminal_id, window, cx);
+        } else {
+            self.request_close_workspace(workspace_id, window, cx);
+        }
+    }
+
+    pub(super) fn close_terminal(
+        &mut self,
+        workspace_id: SshProfileId,
+        terminal_id: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let next_terminal = {
+            let Some(workspace) = self.workspace_mut(&workspace_id) else {
+                return;
+            };
+            if !can_close_terminal(workspace.terminals.len()) {
+                return;
+            }
+            let Some(index) = workspace
+                .terminals
+                .iter()
+                .position(|terminal| terminal.id == terminal_id)
+            else {
+                return;
+            };
+            workspace.terminals.remove(index);
+            if workspace.active_terminal_id == Some(terminal_id) {
+                let terminal = terminal_index_after_close(index, workspace.terminals.len())
+                    .and_then(|index| workspace.terminals.get(index));
+                workspace.active_terminal_id = terminal.map(|terminal| terminal.id);
+                terminal.map(|terminal| terminal.view.clone())
+            } else {
+                None
+            }
+        };
+        tracing::info!(
+            operation = "ssh_terminal_close",
+            profile_id = %workspace_id,
+            terminal_id,
+            "ssh terminal closed"
+        );
+        if let Some(terminal) = next_terminal {
+            terminal.read(cx).focus_handle(cx).focus(window, cx);
+        }
+        cx.notify();
+    }
+
+    pub(super) fn request_close_workspace(
+        &mut self,
+        id: SshProfileId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let has_transfer = self
+            .service
+            .transfer_tasks()
+            .iter()
+            .any(|task| task.profile_id == id && !task.status.is_terminal());
+        if !has_transfer {
+            self.close_workspace(id, window, cx);
+            return;
+        }
+        let entity = cx.entity();
+        operlith_ui::open_confirm(
+            "关闭？",
+            "关闭会取消传输并断开 SSH。",
+            "关闭",
+            true,
+            move |window, app| {
+                entity.update(app, |this, cx| this.close_workspace(id, window, cx));
+            },
+            window,
+            cx,
+        );
+    }
+
+    fn close_workspace(&mut self, id: SshProfileId, window: &mut Window, cx: &mut Context<Self>) {
+        self.stop_port_forwarding(&id, cx);
+        self.workspaces
+            .retain(|workspace| workspace.profile_id() != &id);
+        self.workspace_resizes.remove(&id);
+        self.workspace_panel_widths.remove(&id);
+        self.workspace_resize_subscriptions.remove(&id);
+        if self.active_workspace_id.as_ref() == Some(&id) {
+            self.active_workspace_id = self
+                .workspaces
+                .first()
+                .map(|workspace| workspace.profile.id.clone());
+        }
+        if self.active_workspace_id.is_none() {
+            self.view_mode = ViewMode::Manager;
+            self.directory_search.update(cx, |state, cx| {
+                state.set_value("", window, cx);
+            });
+        } else if let Some(active_id) = self.active_workspace_id.clone() {
+            self.sync_directory_filter(&active_id, window, cx);
+        }
+        self.persist_workspaces(cx);
+        let service = self.service.clone();
+        cx.spawn(async move |_, _| {
+            if let Err(error) = service.disconnect(&id).await {
+                tracing::warn!(
+                    operation = "ssh_workspace_close",
+                    error = %error,
+                    profile_id = %id,
+                    "close ssh workspace failed"
+                );
+            }
+        })
+        .detach();
+        cx.notify();
+    }
+
+    pub(super) fn persist_workspaces(&mut self, cx: &mut Context<Self>) {
+        self.persist_generation = self.persist_generation.wrapping_add(1);
+        let generation = self.persist_generation;
+        let mut path_favorites = self
+            .path_favorites
+            .iter()
+            .filter(|(_, paths)| !paths.is_empty())
+            .map(|(profile_id, paths)| SshPathFavorites {
+                profile_id: profile_id.clone(),
+                paths: paths.clone(),
+            })
+            .collect::<Vec<_>>();
+        path_favorites.sort_by(|left, right| {
+            left.profile_id
+                .to_string()
+                .cmp(&right.profile_id.to_string())
+        });
+        let preference = SshWorkspacePreference {
+            workspaces: self
+                .workspaces
+                .iter()
+                .map(|workspace| SshWorkspaceState {
+                    profile_id: workspace.profile.id.clone(),
+                    last_remote_path: workspace.path.clone(),
+                })
+                .collect(),
+            active_profile_id: self.active_workspace_id.clone(),
+            path_favorites,
+        };
+        let service = self.service.clone();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(Duration::from_millis(150))
+                .await;
+            let current = this
+                .update(cx, |this, _| this.persist_generation == generation)
+                .unwrap_or(false);
+            if current && let Err(error) = service.save_workspace_preference(&preference).await {
+                tracing::warn!(
+                    operation = "ssh_workspace_persist",
+                    generation,
+                    error = %error,
+                    "persist ssh workspaces failed"
+                );
+            }
+        })
+        .detach();
+    }
+}

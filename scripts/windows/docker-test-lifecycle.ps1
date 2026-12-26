@@ -2,7 +2,7 @@
 # These functions deliberately touch only the container names supplied by the
 # caller; they never inspect or remove unrelated Docker workloads.
 
-function Get-RamagDockerTestContainerState {
+function Get-OperlithDockerTestContainerState {
     param(
         [Parameter(Mandatory = $true)]
         [string]$ContainerName
@@ -34,7 +34,7 @@ function Get-RamagDockerTestContainerState {
     }
 }
 
-function Test-RamagDockerTestContainerUnavailable {
+function Test-OperlithDockerTestContainerUnavailable {
     param(
         [Parameter(Mandatory = $true)]
         [pscustomobject]$Inspection
@@ -47,7 +47,7 @@ function Test-RamagDockerTestContainerUnavailable {
     return $Inspection.Health -eq "unhealthy"
 }
 
-function Stop-RemoveRamagDockerTestContainers {
+function Stop-RemoveOperlithDockerTestContainers {
     param(
         [Parameter(Mandatory = $true)]
         [string[]]$ContainerNames,
@@ -56,7 +56,7 @@ function Stop-RemoveRamagDockerTestContainers {
     )
 
     foreach ($containerName in $ContainerNames) {
-        $inspection = Get-RamagDockerTestContainerState -ContainerName $containerName
+        $inspection = Get-OperlithDockerTestContainerState -ContainerName $containerName
         if ($null -eq $inspection) {
             continue
         }
@@ -73,7 +73,7 @@ function Stop-RemoveRamagDockerTestContainers {
     }
 }
 
-function Repair-RamagDockerTestContainers {
+function Repair-OperlithDockerTestContainers {
     param(
         [Parameter(Mandatory = $true)]
         [string[]]$ContainerNames,
@@ -83,8 +83,8 @@ function Repair-RamagDockerTestContainers {
 
     $unavailable = @(
         foreach ($containerName in $ContainerNames) {
-            $inspection = Get-RamagDockerTestContainerState -ContainerName $containerName
-            if ($null -ne $inspection -and (Test-RamagDockerTestContainerUnavailable -Inspection $inspection)) {
+            $inspection = Get-OperlithDockerTestContainerState -ContainerName $containerName
+            if ($null -ne $inspection -and (Test-OperlithDockerTestContainerUnavailable -Inspection $inspection)) {
                 $containerName
             }
         }
@@ -94,11 +94,11 @@ function Repair-RamagDockerTestContainers {
         return $false
     }
 
-    Stop-RemoveRamagDockerTestContainers -ContainerNames $unavailable -LogPrefix $LogPrefix
+    Stop-RemoveOperlithDockerTestContainers -ContainerNames $unavailable -LogPrefix $LogPrefix
     return $true
 }
 
-function Recreate-RamagDockerTestContainers {
+function Recreate-OperlithDockerTestContainers {
     param(
         [Parameter(Mandatory = $true)]
         [string[]]$ContainerNames,
@@ -106,5 +106,5 @@ function Recreate-RamagDockerTestContainers {
         [string]$LogPrefix
     )
 
-    Stop-RemoveRamagDockerTestContainers -ContainerNames $ContainerNames -LogPrefix $LogPrefix
+    Stop-RemoveOperlithDockerTestContainers -ContainerNames $ContainerNames -LogPrefix $LogPrefix
 }

@@ -1,14 +1,14 @@
 # 版本变更记录
 
-本文件记录 Ramag 的用户可见变化。未发布版本与正式版本分开记录；版本准备条目在 GitHub Release 验收后才补写实际发布日期。尚未实现的设计方案不计入发布内容。
+本文件记录 Operlith 的用户可见变化。未发布版本与正式版本分开记录；版本准备条目在 GitHub Release 验收后才补写实际发布日期。尚未实现的设计方案不计入发布内容。
 
-> 历史说明：`0.0.1` 至 `0.0.5` 的公开版本来自上游 `tools-rs/ramag`，下方历史链接因此继续指向上游仓库。本项目从 `0.1.0` 起使用独立版本与发布记录。
+> 历史版本 `0.0.1` 至 `0.0.5` 来自[上游项目](https://api.github.com/repositories/1221331978)。本项目从 `0.1.0` 起独立发布。本文产品名称已按当前命名调整，历史发布资产保持原状。
 
-## Ramag 0.11.0
+## Operlith 0.11.0
 
 对比范围：v0.10.0..v0.11.0 发布日期：2026-12-13
 
-[完整变更](https://github.com/bruceblink/ramag-platform/compare/v0.10.0...v0.11.0)
+[完整变更](https://github.com/bruceblink/operlith/compare/v0.10.0...v0.11.0)
 
 ### 🚀 功能改进 / Improvements
 
@@ -37,7 +37,7 @@ Windows 和 Linux 安装包无代码签名。macOS 应用采用 adhoc 签名，�
 
 ## [0.10.0] - 2026-11-28
 
-Full Changelog: https://github.com/bruceblink/ramag-platform/compare/v0.9.2...v0.10.0
+Full Changelog: https://github.com/bruceblink/operlith/compare/v0.9.2...v0.10.0
 
 ### 🚀 新功能 / Features
 
@@ -58,27 +58,27 @@ Full Changelog: https://github.com/bruceblink/ramag-platform/compare/v0.9.2...v0
 
 ## [0.9.2] - 2026-11-07
 
-Full Changelog: https://github.com/bruceblink/ramag-platform/compare/v0.9.1...v0.9.2
+Full Changelog: https://github.com/bruceblink/operlith/compare/v0.9.1...v0.9.2
 
 ### 🐛 问题修复 / Bug Fixes
 
-- 修复 MongoDB 结果筛选工具栏布局，保留筛选器、编辑器和滚动区域的统一边界（[ea474c6a](https://github.com/bruceblink/ramag-platform/commit/ea474c6a)）。
-- 修复 SQLite 迁移索引生成和活动事务期间的连接池重试保护（[d47d8b22](https://github.com/bruceblink/ramag-platform/commit/d47d8b22)、[1aacf006](https://github.com/bruceblink/ramag-platform/commit/1aacf006)）。
-- 让数据库标题和元数据文本支持鼠标选择与复制（[8f879eab](https://github.com/bruceblink/ramag-platform/commit/8f879eab)、[bc6b91d8](https://github.com/bruceblink/ramag-platform/commit/bc6b91d8)）。
+- 修复 MongoDB 结果筛选工具栏布局，保留筛选器、编辑器和滚动区域的统一边界（[ea474c6a](https://github.com/bruceblink/operlith/commit/ea474c6a)）。
+- 修复 SQLite 迁移索引生成和活动事务期间的连接池重试保护（[d47d8b22](https://github.com/bruceblink/operlith/commit/d47d8b22)、[1aacf006](https://github.com/bruceblink/operlith/commit/1aacf006)）。
+- 让数据库标题和元数据文本支持鼠标选择与复制（[8f879eab](https://github.com/bruceblink/operlith/commit/8f879eab)、[bc6b91d8](https://github.com/bruceblink/operlith/commit/bc6b91d8)）。
 
 ### ⚡ 性能优化 / Performance
 
-- 优化数据库大字段查看器的响应路径，保留有界预览并支持复制完整当前值（[5ff9a923](https://github.com/bruceblink/ramag-platform/commit/5ff9a923)）。
-- 补充发布构建的 Presented 帧关系和 UI 性能诊断采样，保持现有动画时长（[7ef88792](https://github.com/bruceblink/ramag-platform/commit/7ef88792)、[0a9267fa](https://github.com/bruceblink/ramag-platform/commit/0a9267fa)）。
+- 优化数据库大字段查看器的响应路径，保留有界预览并支持复制完整当前值（[5ff9a923](https://github.com/bruceblink/operlith/commit/5ff9a923)）。
+- 补充发布构建的 Presented 帧关系和 UI 性能诊断采样，保持现有动画时长（[7ef88792](https://github.com/bruceblink/operlith/commit/7ef88792)、[0a9267fa](https://github.com/bruceblink/operlith/commit/0a9267fa)）。
 
 ### 🧰 维护、文档与测试 / Maintenance, Docs & Tests
 
-- 完成数据库工作区、系统监控真实窗口和发布构建 UI 验收记录；跨平台质量任务在 GitHub Actions 三个平台均通过（[d76d4784](https://github.com/bruceblink/ramag-platform/commit/d76d4784)）。
-- 将仓库根许可证恢复为 GPLv3，并同步 Cargo SPDX 元数据、README 和架构说明（[7ffba435](https://github.com/bruceblink/ramag-platform/commit/7ffba435)）。
+- 完成数据库工作区、系统监控真实窗口和发布构建 UI 验收记录；跨平台质量任务在 GitHub Actions 三个平台均通过（[d76d4784](https://github.com/bruceblink/operlith/commit/d76d4784)）。
+- 将仓库根许可证恢复为 GPLv3，并同步 Cargo SPDX 元数据、README 和架构说明（[7ffba435](https://github.com/bruceblink/operlith/commit/7ffba435)）。
 
 ## [0.9.1] - 2026-11-01
 
-Full Changelog: https://github.com/bruceblink/ramag-platform/compare/v0.9.0...v0.9.1
+Full Changelog: https://github.com/bruceblink/operlith/compare/v0.9.0...v0.9.1
 
 ### 🐛 问题修复 / Bug Fixes
 
@@ -87,7 +87,7 @@ Full Changelog: https://github.com/bruceblink/ramag-platform/compare/v0.9.0...v0
 
 ## [0.9.0] - 2026-11-01
 
-Full Changelog: https://github.com/bruceblink/ramag-platform/compare/v0.8.0...v0.9.0
+Full Changelog: https://github.com/bruceblink/operlith/compare/v0.8.0...v0.9.0
 
 ### 🚀 新功能 / Features
 
@@ -104,21 +104,21 @@ Full Changelog: https://github.com/bruceblink/ramag-platform/compare/v0.8.0...v0
 
 ## [0.8.0] - 2026-10-31
 
-Full Changelog: https://github.com/bruceblink/ramag-platform/compare/v0.7.0...v0.8.0
+Full Changelog: https://github.com/bruceblink/operlith/compare/v0.7.0...v0.8.0
 
 ### 🚀 新功能 / Features
 
-- 完成系统监控、API、剪贴板、版本管理、SSH、对象存储、容器、数据库客户端、Kafka 和 MQTT 的编译期第一方插件迁移，保留工具入口、配置和现有数据边界（[插件 API 基线](https://github.com/bruceblink/ramag-platform/commit/2c0c9454)，[迁移收口](https://github.com/bruceblink/ramag-platform/commit/197839e5)）。
+- 完成系统监控、API、剪贴板、版本管理、SSH、对象存储、容器、数据库客户端、Kafka 和 MQTT 的编译期第一方插件迁移，保留工具入口、配置和现有数据边界（[插件 API 基线](https://github.com/bruceblink/operlith/commit/2c0c9454)，[迁移收口](https://github.com/bruceblink/operlith/commit/197839e5)）。
 - 增加查询取消、取消历史和数据同步反馈；完善空状态、保存状态、失败状态和结果摘要。
 
 ### 🐛 问题修复 / Bug Fixes
 
-- 修复数据库查询统计请求与页面请求的取消边界，避免已取消查询继续覆盖当前结果（[取消统计查询](https://github.com/bruceblink/ramag-platform/commit/88bbf364)，[取消历史](https://github.com/bruceblink/ramag-platform/commit/282cad41)）。
+- 修复数据库查询统计请求与页面请求的取消边界，避免已取消查询继续覆盖当前结果（[取消统计查询](https://github.com/bruceblink/operlith/commit/88bbf364)，[取消历史](https://github.com/bruceblink/operlith/commit/282cad41)）。
 - 修复设置状态提示、工具管理空状态和监控状态徽标的可读性与信息层级。
 
 ### ⚡ 性能优化 / Performance
 
-- 收口共享 UI 过渡时长，避免工具排序动画重复启动；增加可选的有界原生 UI 性能采样，默认构建不启用诊断路径（[动画收口](https://github.com/bruceblink/ramag-platform/commit/f3b5aa80)，[采样与表面层次](https://github.com/bruceblink/ramag-platform/commit/176beade)）。
+- 收口共享 UI 过渡时长，避免工具排序动画重复启动；增加可选的有界原生 UI 性能采样，默认构建不启用诊断路径（[动画收口](https://github.com/bruceblink/operlith/commit/f3b5aa80)，[采样与表面层次](https://github.com/bruceblink/operlith/commit/176beade)）。
 
 ### 🧰 维护、文档与测试 / Maintenance, Docs & Tests
 
@@ -126,17 +126,17 @@ Full Changelog: https://github.com/bruceblink/ramag-platform/compare/v0.7.0...v0
 
 ## [0.7.0] - 2026-10-25
 
-Full Changelog: https://github.com/bruceblink/ramag-platform/compare/v0.6.0...v0.7.0
+Full Changelog: https://github.com/bruceblink/operlith/compare/v0.6.0...v0.7.0
 
 ### 🚀 新功能 / Features
 
-- 统一首页工具卡与默认窗口的黄金比例，改善工具入口的排列和拖动反馈（[首页布局](https://github.com/bruceblink/ramag-platform/commit/75715c14)）。
+- 统一首页工具卡与默认窗口的黄金比例，改善工具入口的排列和拖动反馈（[首页布局](https://github.com/bruceblink/operlith/commit/75715c14)）。
 
 ### 🐛 问题修复 / Bug Fixes
 
-- API 工作区读取完成前不再执行请求；简化请求配置与响应区域，同时保留双分隔栏调整（[读取状态](https://github.com/bruceblink/ramag-platform/commit/0a7d6a09)，[请求工作区](https://github.com/bruceblink/ramag-platform/commit/1a193b74)）。
-- 收紧共享滚动条；修复数据库对象树列元数据遮挡，以及结果网格底部的空白带（[共享滚动条](https://github.com/bruceblink/ramag-platform/commit/951f74eb)，[对象树](https://github.com/bruceblink/ramag-platform/commit/bf82ea53)，[结果网格](https://github.com/bruceblink/ramag-platform/commit/d11f8526)）。
-- 修复三平台质量检查和打包发布者元数据；保持声明的 Rust `1.91` 最低版本可编译（[发布者](https://github.com/bruceblink/ramag-platform/commit/0cce4f26)，[质量检查](https://github.com/bruceblink/ramag-platform/commit/8efbfd63)，[最低版本](https://github.com/bruceblink/ramag-platform/commit/0067968f)）。
+- API 工作区读取完成前不再执行请求；简化请求配置与响应区域，同时保留双分隔栏调整（[读取状态](https://github.com/bruceblink/operlith/commit/0a7d6a09)，[请求工作区](https://github.com/bruceblink/operlith/commit/1a193b74)）。
+- 收紧共享滚动条；修复数据库对象树列元数据遮挡，以及结果网格底部的空白带（[共享滚动条](https://github.com/bruceblink/operlith/commit/951f74eb)，[对象树](https://github.com/bruceblink/operlith/commit/bf82ea53)，[结果网格](https://github.com/bruceblink/operlith/commit/d11f8526)）。
+- 修复三平台质量检查和打包发布者元数据；保持声明的 Rust `1.91` 最低版本可编译（[发布者](https://github.com/bruceblink/operlith/commit/0cce4f26)，[质量检查](https://github.com/bruceblink/operlith/commit/8efbfd63)，[最低版本](https://github.com/bruceblink/operlith/commit/0067968f)）。
 
 ### 🧰 维护、文档与测试 / Maintenance, Docs & Tests
 
@@ -144,20 +144,20 @@ Full Changelog: https://github.com/bruceblink/ramag-platform/compare/v0.6.0...v0
 
 ### 📝 其他变更 / Other Changes
 
-- 移除本机协作和独立 JSON Path 提取器入口与代码。其他现有工具保留；旧本地数据库和凭据不会因这次代码清理而自动删除（[范围清理](https://github.com/bruceblink/ramag-platform/commit/7bb6174f)）。
+- 移除本机协作和独立 JSON Path 提取器入口与代码。其他现有工具保留；旧本地数据库和凭据不会因这次代码清理而自动删除（[范围清理](https://github.com/bruceblink/operlith/commit/7bb6174f)）。
 
 ## [0.6.0] - 2026-10-17
 
-Full Changelog: https://github.com/bruceblink/ramag-platform/compare/v0.5.0...v0.6.0
+Full Changelog: https://github.com/bruceblink/operlith/compare/v0.5.0...v0.6.0
 
 ### 🚀 新功能 / Features
 
-- 增加 S3 兼容对象存储，并支持按工具管理首页和侧边栏入口（[S3 兼容存储](https://github.com/bruceblink/ramag-platform/commit/35c1943b)，[工具入口管理](https://github.com/bruceblink/ramag-platform/commit/d8137721)）。
+- 增加 S3 兼容对象存储，并支持按工具管理首页和侧边栏入口（[S3 兼容存储](https://github.com/bruceblink/operlith/commit/35c1943b)，[工具入口管理](https://github.com/bruceblink/operlith/commit/d8137721)）。
 
 ### 🐛 问题修复 / Bug Fixes
 
-- 修复 API 工作区分隔栏不能调整的问题；改进 DBClient 列表错误恢复、对象存储账号列表、系统设备状态和容器刷新行为（[API 分隔栏](https://github.com/bruceblink/ramag-platform/commit/9282af5c)，[DBClient 列表](https://github.com/bruceblink/ramag-platform/commit/c9b8932e)，[对象存储列表](https://github.com/bruceblink/ramag-platform/commit/b2c5b183)）。
-- 修复剪贴板撤销恢复的状态流程（[剪贴板恢复](https://github.com/bruceblink/ramag-platform/commit/1dfb4ab3)）。
+- 修复 API 工作区分隔栏不能调整的问题；改进 DBClient 列表错误恢复、对象存储账号列表、系统设备状态和容器刷新行为（[API 分隔栏](https://github.com/bruceblink/operlith/commit/9282af5c)，[DBClient 列表](https://github.com/bruceblink/operlith/commit/c9b8932e)，[对象存储列表](https://github.com/bruceblink/operlith/commit/b2c5b183)）。
+- 修复剪贴板撤销恢复的状态流程（[剪贴板恢复](https://github.com/bruceblink/operlith/commit/1dfb4ab3)）。
 
 ### 🧰 维护、文档与测试 / Maintenance, Docs & Tests
 
@@ -165,7 +165,7 @@ Full Changelog: https://github.com/bruceblink/ramag-platform/compare/v0.5.0...v0
 
 ## [0.5.0] - 2026-10-09
 
-Full Changelog: https://github.com/bruceblink/ramag-platform/compare/v0.4.0...v0.5.0
+Full Changelog: https://github.com/bruceblink/operlith/compare/v0.4.0...v0.5.0
 
 ### 🚀 新功能 / Features
 
@@ -184,21 +184,21 @@ Full Changelog: https://github.com/bruceblink/ramag-platform/compare/v0.4.0...v0
 
 ## [0.4.0] - 2026-09-29
 
-Full Changelog: https://github.com/bruceblink/ramag-platform/compare/v0.3.0...v0.4.0
+Full Changelog: https://github.com/bruceblink/operlith/compare/v0.3.0...v0.4.0
 
 ### 🚀 新功能 / Features
 
-- 完善容器管理工作台，支持资源筛选、有限历史日志、持续跟随、暂停展示、复制/导出和资源统计趋势（[日志工作流](https://github.com/bruceblink/ramag-platform/commit/7f4ecd04)，[统计趋势](https://github.com/bruceblink/ramag-platform/commit/6343e5f4)）。
-- 扩展插件平台和本地协作能力，加入静态 JSON Path 入口、按需激活、多入口目录、任务生命周期控制和本地加密共享（[插件入口](https://github.com/bruceblink/ramag-platform/commit/86166388)，[本地协作](https://github.com/bruceblink/ramag-platform/commit/36126bed)）。
+- 完善容器管理工作台，支持资源筛选、有限历史日志、持续跟随、暂停展示、复制/导出和资源统计趋势（[日志工作流](https://github.com/bruceblink/operlith/commit/7f4ecd04)，[统计趋势](https://github.com/bruceblink/operlith/commit/6343e5f4)）。
+- 扩展插件平台和本地协作能力，加入静态 JSON Path 入口、按需激活、多入口目录、任务生命周期控制和本地加密共享（[插件入口](https://github.com/bruceblink/operlith/commit/86166388)，[本地协作](https://github.com/bruceblink/operlith/commit/36126bed)）。
 
 ### 🐛 问题修复 / Bug Fixes
 
-- 修复 Git 工作区批量操作、Pull 合并和 Stash 清理的目标定位与非交互行为，并稳定 Diff、历史、文件和远程操作的 UI 标识（[Pull 合并](https://github.com/bruceblink/ramag-platform/commit/302b3f12)，[稳定标识](https://github.com/bruceblink/ramag-platform/commit/d175e215)）。
-- 改进数据库、容器、SSH、API 和首页设置布局在紧凑窗口中的边界、滚动和取消反馈；补齐分页图标资源并恢复原生工具导航可见性（[紧凑布局](https://github.com/bruceblink/ramag-platform/commit/39a577ee)，[分页资源](https://github.com/bruceblink/ramag-platform/commit/c3f89d04)）。
+- 修复 Git 工作区批量操作、Pull 合并和 Stash 清理的目标定位与非交互行为，并稳定 Diff、历史、文件和远程操作的 UI 标识（[Pull 合并](https://github.com/bruceblink/operlith/commit/302b3f12)，[稳定标识](https://github.com/bruceblink/operlith/commit/d175e215)）。
+- 改进数据库、容器、SSH、API 和首页设置布局在紧凑窗口中的边界、滚动和取消反馈；补齐分页图标资源并恢复原生工具导航可见性（[紧凑布局](https://github.com/bruceblink/operlith/commit/39a577ee)，[分页资源](https://github.com/bruceblink/operlith/commit/c3f89d04)）。
 
 ### 🔒 安全 / Security
 
-- 插件秘密配置使用加密存储，并按能力授权和调用上下文限制访问（[插件秘密](https://github.com/bruceblink/ramag-platform/commit/2330be93)，[能力授权](https://github.com/bruceblink/ramag-platform/commit/f8607cc9)）。
+- 插件秘密配置使用加密存储，并按能力授权和调用上下文限制访问（[插件秘密](https://github.com/bruceblink/operlith/commit/2330be93)，[能力授权](https://github.com/bruceblink/operlith/commit/f8607cc9)）。
 
 ### 🧰 维护、文档与测试 / Maintenance, Docs & Tests
 
@@ -206,30 +206,30 @@ Full Changelog: https://github.com/bruceblink/ramag-platform/compare/v0.3.0...v0
 
 ## [0.3.0] - 2026-09-26
 
-Full Changelog: https://github.com/bruceblink/ramag-platform/compare/v0.2.0...v0.3.0
+Full Changelog: https://github.com/bruceblink/operlith/compare/v0.2.0...v0.3.0
 
 ### 🚀 新功能 / Features
 
-- 建立 JetBrains 风格数据库工作区，加入连接上下文、真实 Server Objects 与会话视图，并完善查询控制台、排序、分页、事务、DDL 查看和结果导出入口（[工作区基线](https://github.com/bruceblink/ramag-platform/commit/feba0c40)，[连接上下文](https://github.com/bruceblink/ramag-platform/commit/40294304)，[DDL 查看](https://github.com/bruceblink/ramag-platform/commit/195de308)）。
-- 加强数据库结果网格的虚拟分页、列宽调整、固定表头、单元格查看/复制及 CSV、JSONL 导出；编辑器支持单项撤销、提交前确认和失败后保留草稿重试（[结果网格](https://github.com/bruceblink/ramag-platform/commit/21454233)，[编辑器确认](https://github.com/bruceblink/ramag-platform/commit/0272971e)）。
-- API 工作台加入执行历史管理与清理，SSH 工作区可独立配置端口转发（[API 历史](https://github.com/bruceblink/ramag-platform/commit/28d24f1c)，[SSH 转发](https://github.com/bruceblink/ramag-platform/commit/ea4c9ff7)）。
+- 建立 JetBrains 风格数据库工作区，加入连接上下文、真实 Server Objects 与会话视图，并完善查询控制台、排序、分页、事务、DDL 查看和结果导出入口（[工作区基线](https://github.com/bruceblink/operlith/commit/feba0c40)，[连接上下文](https://github.com/bruceblink/operlith/commit/40294304)，[DDL 查看](https://github.com/bruceblink/operlith/commit/195de308)）。
+- 加强数据库结果网格的虚拟分页、列宽调整、固定表头、单元格查看/复制及 CSV、JSONL 导出；编辑器支持单项撤销、提交前确认和失败后保留草稿重试（[结果网格](https://github.com/bruceblink/operlith/commit/21454233)，[编辑器确认](https://github.com/bruceblink/operlith/commit/0272971e)）。
+- API 工作台加入执行历史管理与清理，SSH 工作区可独立配置端口转发（[API 历史](https://github.com/bruceblink/operlith/commit/28d24f1c)，[SSH 转发](https://github.com/bruceblink/operlith/commit/ea4c9ff7)）。
 
 ### 🐛 问题修复 / Bug Fixes
 
-- 修复大结果集导致的栈溢出，并让垂直滚动条固定留在结果视口；同时改进数据库分页、列布局和服务器对象说明行的边界表现（[栈安全](https://github.com/bruceblink/ramag-platform/commit/76b5b2b6)，[滚动条定位](https://github.com/bruceblink/ramag-platform/commit/cc1dae2b)）。
-- 修复 API 历史保存失败时丢失已完成结果的问题，并改进工作区加载错误和历史清理错误提示（[结果保留](https://github.com/bruceblink/ramag-platform/commit/1204b397)，[加载错误](https://github.com/bruceblink/ramag-platform/commit/de232c7b)）。
-- 修复 MQTT 订阅背压下丢失消息、MySQL 列属性丢失、SQLite 必填列校验，以及 Linux 单实例 socket 恢复竞态（[MQTT 背压](https://github.com/bruceblink/ramag-platform/commit/3afbb077)，[MySQL 元数据](https://github.com/bruceblink/ramag-platform/commit/144c4001)，[Linux 启动](https://github.com/bruceblink/ramag-platform/commit/2b95ecf9)）。
+- 修复大结果集导致的栈溢出，并让垂直滚动条固定留在结果视口；同时改进数据库分页、列布局和服务器对象说明行的边界表现（[栈安全](https://github.com/bruceblink/operlith/commit/76b5b2b6)，[滚动条定位](https://github.com/bruceblink/operlith/commit/cc1dae2b)）。
+- 修复 API 历史保存失败时丢失已完成结果的问题，并改进工作区加载错误和历史清理错误提示（[结果保留](https://github.com/bruceblink/operlith/commit/1204b397)，[加载错误](https://github.com/bruceblink/operlith/commit/de232c7b)）。
+- 修复 MQTT 订阅背压下丢失消息、MySQL 列属性丢失、SQLite 必填列校验，以及 Linux 单实例 socket 恢复竞态（[MQTT 背压](https://github.com/bruceblink/operlith/commit/3afbb077)，[MySQL 元数据](https://github.com/bruceblink/operlith/commit/144c4001)，[Linux 启动](https://github.com/bruceblink/operlith/commit/2b95ecf9)）。
 
 ### 🧰 维护、文档与测试 / Maintenance, Docs & Tests
 
-- 增加 DataGrip 能力对照、JetBrains 工作区验收标准，以及基于本机 Docker 的 MySQL/PostgreSQL 结果编辑和事务回读测试（[数据库路线图](https://github.com/bruceblink/ramag-platform/commit/ff032b43)，[DML 回读测试](https://github.com/bruceblink/ramag-platform/commit/93de7145)）。
+- 增加 DataGrip 能力对照、JetBrains 工作区验收标准，以及基于本机 Docker 的 MySQL/PostgreSQL 结果编辑和事务回读测试（[数据库路线图](https://github.com/bruceblink/operlith/commit/ff032b43)，[DML 回读测试](https://github.com/bruceblink/operlith/commit/93de7145)）。
 - 扩展数据库对象树、分页、滚动、工具栏、编辑和 API 工作区的 headless 渲染与交互回归。
 
 ### 📝 其他变更 / Other Changes
 
 - 项目及 workspace crates 统一采用 GNU Affero General Public License v3.0 only。
 
-Ramag Platform 0.2.0
+Operlith 0.2.0
 对比范围：v0.1.2..v0.2.0 发布日期：2026-09-23
 
 新增
@@ -428,10 +428,10 @@ v0.0.5 是一次聚焦稳定性、跨平台预览和日常工作流的维护版�
 - 提供 MySQL、PostgreSQL、Redis、MongoDB 数据库工作台，Git 试验性工作台和可选剪贴板工作台。
 - 提供 macOS ARM64 / Intel DMG 与 Windows x64 安装包的统一标签发布流程。
 
-[0.0.4]: https://github.com/tools-rs/ramag/compare/v0.0.3...v0.0.4
-[0.0.5]: https://github.com/tools-rs/ramag/compare/v0.0.4...v0.0.5
-[0.2.0]: https://github.com/bruceblink/ramag-platform/compare/v0.1.2...v0.2.0
-[0.1.0]: https://github.com/bruceblink/ramag-platform/releases/tag/v0.1.0
-[0.0.3]: https://github.com/tools-rs/ramag/compare/v0.0.2...v0.0.3
-[0.0.2]: https://github.com/tools-rs/ramag/compare/v0.0.1...v0.0.2
-[0.0.1]: https://github.com/tools-rs/ramag/releases/tag/v0.0.1
+[0.0.4]: https://api.github.com/repositories/1221331978/compare/v0.0.3...v0.0.4
+[0.0.5]: https://api.github.com/repositories/1221331978/compare/v0.0.4...v0.0.5
+[0.2.0]: https://github.com/bruceblink/operlith/compare/v0.1.2...v0.2.0
+[0.1.0]: https://github.com/bruceblink/operlith/releases/tag/v0.1.0
+[0.0.3]: https://api.github.com/repositories/1221331978/compare/v0.0.2...v0.0.3
+[0.0.2]: https://api.github.com/repositories/1221331978/compare/v0.0.1...v0.0.2
+[0.0.1]: https://api.github.com/repositories/1221331978/releases/tags/v0.0.1

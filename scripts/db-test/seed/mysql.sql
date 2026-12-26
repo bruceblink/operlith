@@ -51,7 +51,7 @@ INSERT INTO type_matrix VALUES
         2147483647, 4294967295, 9223372036854775807,
         18446744073709551615, 9999999999999999999999999999.9999999999,
         12345.125, 1.7976931348623157e100, TRUE, 'ascii',
-        'Ramag database client', 'line 1\nline 2', '多语言文本：中文、日本語、한국어、🙂',
+        'Operlith database client', 'line 1\nline 2', '多语言文本：中文、日本語、한국어、🙂',
         X'0001020304050607', X'00FF10AABBCC', X'000102FF', b'1010101011110000',
         '2024-02-29', '23:59:59.999999', '2030-12-31 23:59:59.999999',
         '2030-12-31 23:59:59.999999', 2030,
@@ -114,7 +114,7 @@ SELECT
         'flags', JSON_ARRAY(MOD(sequence_id, 2) = 0, MOD(sequence_id, 5) = 0),
         'nullable', IF(MOD(sequence_id, 11) = 0, NULL, CONCAT('value-', sequence_id))
     ),
-    UNHEX(MD5(CONCAT('ramag-', sequence_id))),
+    UNHEX(MD5(CONCAT('operlith-', sequence_id))),
     TIMESTAMP('2020-01-01 00:00:00') + INTERVAL MOD(sequence_id, 2000000) SECOND,
     TIMESTAMP('2024-01-01 00:00:00') + INTERVAL MOD(sequence_id, 1000000) SECOND
 FROM (
@@ -143,7 +143,7 @@ CREATE TABLE large_values (
 
 INSERT INTO large_values VALUES (
     1,
-    REPEAT('Ramag数据库类型测试-', 80000),
+    REPEAT('Operlith数据库类型测试-', 80000),
     UNHEX(REPEAT('ab', 1048576)),
     JSON_OBJECT(
         'description', REPEAT('large-json-多语言-', 40000),

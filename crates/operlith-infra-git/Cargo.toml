@@ -1,0 +1,33 @@
+[package]
+name = "operlith-infra-git"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+description = "Operlith Git driver (system Git with a bounded synchronous-to-async bridge)"
+
+[dependencies]
+operlith-domain = { workspace = true }
+
+# 仅用于可靠发现普通仓库、submodule 与 linked worktree 的实际 Git 目录
+gix = { workspace = true }
+
+# 同步 → async 桥接
+async-trait = { workspace = true }
+futures = { workspace = true }
+
+# 通用
+chrono = { workspace = true }
+parking_lot = { workspace = true }
+dashmap = { workspace = true }
+tracing = { workspace = true }
+dunce = { workspace = true }
+
+[dev-dependencies]
+# 集成测试建临时 git 仓库（storage 已用同款）
+tempfile = "3"
+
+[lints]
+workspace = true

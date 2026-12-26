@@ -28,27 +28,27 @@ assert_fails() {
     fi
 }
 
-assert_equal "Ramag-1.2.3-linux-amd64.deb" \
+assert_equal "Operlith-1.2.3-linux-amd64.deb" \
     "$(linux_get_deb_asset_name "1.2.3")" "Debian asset name"
-assert_equal "Ramag-1.2.3-linux-x86_64.AppImage" \
+assert_equal "Operlith-1.2.3-linux-x86_64.AppImage" \
     "$(linux_get_appimage_asset_name "1.2.3")" "AppImage asset name"
 assert_fails "Invalid Debian version" linux_get_deb_asset_name "1.2"
 assert_fails "Invalid AppImage version" linux_get_appimage_asset_name "next"
 
 assert_equal "octocat" \
-    "$(RAMAG_PACKAGE_PUBLISHER=octocat ramag_package_get_author "$REPO_DIR")" \
+    "$(OPERLITH_PACKAGE_PUBLISHER=octocat operlith_package_get_author "$REPO_DIR")" \
     "GitHub repository owner override"
 (
-    unset RAMAG_PACKAGE_PUBLISHER
+    unset OPERLITH_PACKAGE_PUBLISHER
     cargo_author="$(cargo metadata --locked --no-deps --format-version 1 \
-        | jq -er '.packages[] | select(.name == "ramag-bin") | .authors[0]')"
-    assert_equal "$cargo_author" "$(ramag_package_get_author "$REPO_DIR")" \
+        | jq -er '.packages[] | select(.name == "operlith-bin") | .authors[0]')"
+    assert_equal "$cargo_author" "$(operlith_package_get_author "$REPO_DIR")" \
         "Cargo author fallback"
 )
-RAMAG_PACKAGE_PUBLISHER="bad owner" assert_fails \
-    "Invalid GitHub package author" ramag_package_get_author "$REPO_DIR"
+OPERLITH_PACKAGE_PUBLISHER="bad owner" assert_fails \
+    "Invalid GitHub package author" operlith_package_get_author "$REPO_DIR"
 
-author="$(RAMAG_PACKAGE_PUBLISHER=octocat ramag_package_get_author "$REPO_DIR")"
+author="$(OPERLITH_PACKAGE_PUBLISHER=octocat operlith_package_get_author "$REPO_DIR")"
 control="$(sed \
     -e "s/@VERSION@/1.2.3/g" \
     -e "s/@INSTALLED_SIZE@/100/g" \
@@ -71,9 +71,10 @@ assert_fails "Mismatched release tag" bash -c '
 version="$(linux_get_app_version "$REPO_DIR")"
 linux_is_supported_semver "$version"
 
-desktop_file="$SCRIPT_DIR/com.ramag.Ramag.desktop"
-grep -Fxq 'Exec=ramag' "$desktop_file"
-grep -Fxq 'Icon=com.ramag.Ramag' "$desktop_file"
-grep -Fxq 'StartupWMClass=com.ramag.Ramag' "$desktop_file"
+desktop_file="$SCRIPT_DIR/app.likanug.operlith.desktop"
+grep -Fxq 'Exec=operlith' "$desktop_file"
+grep -Fxq 'Icon=app.likanug.operlith' "$desktop_file"
+grep -Fxq 'StartupWMClass=app.likanug.operlith' "$desktop_file"
+grep -Fxq 'APP_ID="app.likanug.operlith"' "$SCRIPT_DIR/../package-linux.sh"
 
 echo "Linux packaging tests passed."

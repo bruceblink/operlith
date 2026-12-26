@@ -10,8 +10,8 @@ rustflags = ["-A", "linker-messages"]
 
 # 这些别名是跨平台的日常开发入口，直接调用 Cargo，因此三个平台都不依赖 Make。
 [alias]
-dev = ["run", "--locked", "--package", "ramag-bin"]
-dev-release = ["run", "--release", "--locked", "--package", "ramag-bin"]
+dev = ["run", "--locked", "--package", "operlith-bin"]
+dev-release = ["run", "--release", "--locked", "--package", "operlith-bin"]
 fmt-check = ["fmt", "--all", "--", "--check"]
 check-all = ["check", "--workspace", "--all-targets", "--locked"]
 clippy-all = ["clippy", "--workspace", "--all-targets", "--locked", "--", "-D", "warnings"]

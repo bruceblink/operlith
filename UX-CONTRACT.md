@@ -1,4 +1,4 @@
-# Ramag VNext 跨工具交互合同
+# Operlith VNext 跨工具交互要求
 
 现行方向：[VNext 产品设计](docs/10-vnext-product-design.md)。新具体视觉和工作流由 V0 高保真原型评审冻结，旧 UI 组件并非未来实现约束。
 

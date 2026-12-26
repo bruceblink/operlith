@@ -1,6 +1,6 @@
 # 桌面端构建与发布（Linux + macOS + Windows）
 
-> 状态：Linux x86_64、Windows x64、macOS ARM64 安装包已通过 GitHub Actions 发布；后续版本继续由同一工作流构建和校验。
+> 状态：历史版本已发布 Linux x86_64、Windows x64、macOS ARM64 安装包。本文的名称和安装标识适用于当前源码。历史资产和标签保持原状。
 >
 > 更新日期：2026-12-13。
 >
@@ -15,7 +15,7 @@
 | 入口 | 用途 | 是否发布 |
 |---|---|---:|
 | `cargo dev-release` | 本地运行当前平台的优化构建 | 否 |
-| `cargo build` / `cargo run -p ramag-bin` | 三个平台统一的本地编译与运行入口 | 否 |
+| `cargo build` / `cargo run -p operlith-bin` | 三个平台统一的本地编译与运行入口 | 否 |
 | `scripts/build-windows.ps1` | Windows MSVC 本机 debug / Release 构建校验 | 否 |
 | `scripts/package-windows.ps1` | Windows 本机复现完整 Release 打包 | 否 |
 | `make dmg-*` | macOS 本机生成指定架构的开发 DMG | 否 |
@@ -29,16 +29,16 @@
 最终 GitHub Release 固定包含：
 
 ```text
-Ramag-<version>-windows-x64-setup.exe
-Ramag-<version>-macos-arm64.dmg
-Ramag-<version>-linux-amd64.deb
-Ramag-<version>-linux-x86_64.AppImage
+Operlith-<version>-windows-x64-setup.exe
+Operlith-<version>-macos-arm64.dmg
+Operlith-<version>-linux-amd64.deb
+Operlith-<version>-linux-x86_64.AppImage
 SHA256SUMS.txt
 update-manifest.json
 ```
 
 当上一稳定版的同平台安装包可以生成更小的补丁时，还会附加
-`Ramag-<version>-<platform>.<ext>.from-<previous-version>.bsdiff`。
+`Operlith-<version>-<platform>.<ext>.from-<previous-version>.bsdiff`。
 这些补丁为可选下载优化，四个完整安装包始终保留。
 
 - Windows 安装包提供当前用户安装、快捷方式、覆盖升级和卸载。
@@ -116,9 +116,9 @@ version = "0.11.0"
 Cargo version 0.11.0  →  tag v0.11.0（仅在验收通过后创建）
 ```
 
-三个平台的脚本都通过 `cargo metadata --locked --no-deps` 读取唯一的 `ramag-bin` 版本。标签、应用版本或产物版本不一致时，发布会在上传前失败。
+三个平台的脚本都通过 `cargo metadata --locked --no-deps` 读取唯一的 `operlith-bin` 版本。标签、应用版本或产物版本不一致时，发布会在上传前失败。
 
-macOS 的 `CFBundleShortVersionString` 和 `CFBundleVersion` 按 Apple 要求只使用 SemVer 数字核心，例如 `1.2.3-beta.1` 对应 `1.2.3`；完整 Cargo 版本同时写入 `RamagCargoVersion`，并用于标签与文件名校验。
+macOS 的 `CFBundleShortVersionString` 和 `CFBundleVersion` 按 Apple 要求只使用 SemVer 数字核心，例如 `1.2.3-beta.1` 对应 `1.2.3`；完整 Cargo 版本同时写入 `OperlithCargoVersion`，并用于标签与文件名校验。
 
 ## 文件职责
 
@@ -129,7 +129,7 @@ scripts/build-windows.ps1
 scripts/package-windows.ps1
     Windows Release 打包；负责版本、Inno Setup、冒烟测试和 SHA-256
 
-scripts/windows/ramag.iss
+scripts/windows/operlith.iss
     Windows 安装器行为
 
 scripts/windows/test-installer.ps1
@@ -242,7 +242,7 @@ Actions → Desktop CI → Run workflow → main
 git fetch origin main --tags
 commit="$(git rev-parse origin/main)"
 bash scripts/find-desktop-ci-artifacts.sh --pre-tag v0.11.0 "$commit" \
-  bruceblink/ramag-platform release-ci-evidence.txt
+  bruceblink/operlith release-ci-evidence.txt
 ```
 
 脚本检查远端 main SHA、Cargo 版本、远端同名 Tag/Release 不存在，以及目标提交的成功打包 CI 与三平台产物，输出 run_id 和 commit。任何失败停止发布。人工核验签名、保护规则和发布审批仍是必需条件，不由此脚本代替。
@@ -250,7 +250,7 @@ bash scripts/find-desktop-ci-artifacts.sh --pre-tag v0.11.0 "$commit" \
 只有 R0、R1、R2 通过后，在确保 main 未移动的情况下创建附注标签并推送精确引用：
 
 ```bash
-git tag -a v0.11.0 "$commit" -m "Ramag 0.11.0"
+git tag -a v0.11.0 "$commit" -m "Operlith 0.11.0"
 git push origin refs/tags/v0.11.0
 ```
 
@@ -281,12 +281,12 @@ Desktop Release 复用同一 CI 的安装包，读取标签提交中的 CHANGELO
 
 API 工作台的 gRPC 构建期 DescriptorSet 使用工作区内的 `protox` 纯 Rust 编译器生成，不依赖单独安装的 `protoc`；Windows 构建仍需要本节列出的 MSVC、Windows SDK、CMake 和 Release 所需的 `fxc.exe`。
 
-`ramag-bin/build.rs` 为 Windows `ramag` 主线程预留 `4 MiB` 栈空间，以避免数据库结果视图的布局和绘制调用链耗尽默认栈。2026-09-26 已用 MSVC 构建及真实窗口验证 MySQL 结果网格和 10,000 行分页；GNU 链接参数已配置，但当次没有验证。此设置不改变查询分页或结果上限。
+`operlith-bin/build.rs` 为 Windows `operlith` 主线程预留 `4 MiB` 栈空间，以避免数据库结果视图的布局和绘制调用链耗尽默认栈。2026-09-26 已用 MSVC 构建及真实窗口验证 MySQL 结果网格和 10,000 行分页；GNU 链接参数已配置，但当次没有验证。此设置不改变查询分页或结果上限。
 
 ```powershell
 . .\scripts\windows\enable-msvc-toolchain.ps1
 cargo build
-cargo run -p ramag-bin
+cargo run -p operlith-bin
 ```
 
 日常 Windows x64 构建使用快速 Release profile；MSVC 路径统一使用 VS18 默认 MSVC/UCRT 运行库，并执行 Windows PE、版本资源和 DLL 依赖校验：
@@ -317,7 +317,7 @@ pwsh ./scripts/package-windows.ps1
 pwsh ./scripts/package-windows.ps1 -SmokeTest
 ```
 
-本地冒烟测试会拒绝覆盖正在运行或已经安装的 Ramag。输出位于：
+本地冒烟测试会拒绝覆盖正在运行或已经安装的 Operlith。输出位于：
 
 ```text
 target/windows-dist/
@@ -325,12 +325,12 @@ target/windows-dist/
 
 ### Windows 安装器约束
 
-- 永久 `AppId=com.axemc.ramag`，首个公开版本发布后不得修改。
-- 当前用户安装到 `%LOCALAPPDATA%\Programs\Ramag`，不请求管理员权限。
+- 永久 `AppId=app.likanug.operlith`，首个公开版本发布后不得修改。
+- 当前用户安装到 `%LOCALAPPDATA%\Programs\Operlith`，不请求管理员权限。
 - 最低 Windows 版本为 Windows 10，应用架构为 x64。
 - 安装界面支持英文和简体中文。
 - 创建开始菜单快捷方式；桌面快捷方式默认不选中。
-- 复用 `Local\RamagSingleInstanceMutex`，升级或卸载前要求退出 Ramag。
+- 复用 `Local\OperlithSingleInstanceMutex`，升级或卸载前要求退出 Operlith。
 - 卸载程序文件和快捷方式，不删除用户数据库、凭据、媒体或日志。
 - 安装包包含项目 `LICENSE`。
 - Git 与 OpenSSH 是部分功能的外部运行时前提，不随安装包捆绑。
@@ -356,7 +356,8 @@ target/linux-dist/
 ### Linux 应用约束
 
 - 仅构建 `x86_64-unknown-linux-gnu`，产物架构必须为 x86-64。
-- Debian 安装包安装到 `/usr/bin/ramag`，同时包含桌面文件、SVG 图标与项目 `LICENSE`。
+- 桌面标识和图标名称使用 `app.likanug.operlith`。
+- Debian 安装包安装到 `/usr/bin/operlith`，同时包含桌面文件、SVG 图标与项目 `LICENSE`。
 - AppImage 包含相同的应用二进制、桌面元数据、图标和许可文件，并在生成后执行解包复验。
 - Linux 当前不启用系统剪贴板集成；数据库、Git、SSH、云存储等工作台不受影响。
 
@@ -383,10 +384,10 @@ target/macos-dist/
 
 ### macOS 应用约束
 
-- Bundle ID 永久为 `com.axemc.ramag`。
+- Bundle ID 永久为 `app.likanug.operlith`。
 - 最低系统版本为 macOS 12.0；编译时同时设置 Mach-O deployment target。
 - 正式发布生成 ARM64 单架构 DMG，应用只能包含 `arm64`。
-- DMG 内应用名固定为 `Ramag.app`，并提供指向 `/Applications` 的快捷方式。
+- DMG 内应用名固定为 `Operlith.app`，并提供指向 `/Applications` 的快捷方式。
 - DMG 使用 macOS 原生 ULMO（LZMA）压缩；该格式要求 macOS 10.15+，低于应用要求的 macOS 12.0。
 - APP 内包含 ICNS 图标和项目 `LICENSE`。
 - 所有内容完成后才签名；当前使用 adhoc 签名，并执行 `codesign --deep --strict` 校验。
@@ -458,7 +459,7 @@ target/macos-dist/
 macOS 正式签名与公证应按以下顺序接入：
 
 1. 从受保护 Environment 临时导入 Developer ID Application 证书。
-2. 使用 Hardened Runtime 签名 `Ramag.app` 并严格验证。
+2. 使用 Hardened Runtime 签名 `Operlith.app` 并严格验证。
 3. 创建并签名 DMG。
 4. 使用 `xcrun notarytool submit --wait` 提交公证。
 5. 使用 `xcrun stapler staple` 附加票据，并执行 Gatekeeper 验证。
@@ -477,7 +478,7 @@ Windows 应在受保护任务中签名应用、Inno Setup 安装器和卸载器�
 
 ## Inno Setup 许可边界
 
-仓库未配置 Inno Setup 商业许可证。标准编译器仍可完成构建，但可能显示 `Non-commercial use only`。Inno Setup 官方请求符合其定义的商业用户购买许可证，同时说明这并非严格强制；Ramag 如果进入商业使用，应在正式发布前自行确认许可需求。
+仓库未配置 Inno Setup 商业许可证。标准编译器仍可完成构建，但可能显示 `Non-commercial use only`。Inno Setup 官方请求符合其定义的商业用户购买许可证，同时说明这并非严格强制；Operlith 如果进入商业使用，应在正式发布前自行确认许可需求。
 
 简体中文翻译固定自 Inno Setup 官方仓库提交 `683ee7e`，同目录保留上游许可，避免依赖 Runner 的可选语言文件。
 
@@ -504,12 +505,10 @@ Windows 应在受保护任务中签名应用、Inno Setup 安装器和卸载器�
 - [Apple Notarizing macOS software before distribution](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)
 - [Inno Setup 商业许可证说明](https://jrsoftware.org/isorder.php)
 
-### 仓库更名兼容桥接（Operlith）
+### 发布来源与本地数据
 
-仓库更名不能自动改变已发布的客户端代码。v0.11.0 更新器只认可旧仓库路径。GitHub 将旧地址重定向到新地址时，旧版可能拒绝最新版本地址，不能依赖其自我修复。
+当前源码只使用 `bruceblink/operlith` 的 Release 地址。稳定 Tag、清单版本和安装包名称必须一致。下载地址与重定向均需通过检查。GitHub 下载 CDN 只允许仓库 ID `1358779651` 对应的资源。程序校验 SHA-256、大小和差分结果，差分失败时可下载完整包。
 
-兼容更新器固定允许 `bruceblink/ramag-platform` 与 `bruceblink/operlith` 两个准确仓库路径。首次检查保留旧 `releases/latest` 入口，允许 GitHub 重定向到新仓库同一资源。使用已确认的稳定 Tag 构造清单地址；清单版本和 Tag 必须一致。完整包、差分包、校验清单均使用该 Release 来源。GitHub 下载 CDN 只允许已核验的仓库数字 ID `1358779651` 对应路径；允许 GitHub 签名下载参数，但拒绝 GitHub Release 路径本身的查询参数、分片及其他仓库。保留 SHA-256、大小校验、差分校验和全量回退。
+新版本使用独立的 Operlith 安装标识、数据目录和系统凭据名称。程序不会读取或迁移旧版本的数据。历史 Release 和标签保持原状。
 
-本次源码变更不更名、不发布、不重写历史 Tag，不更改安装包名称、应用 ID、用户数据或缓存目录。GitHub 仓库数字 ID 必须在真正更名后再次核验。若希望现有用户保持自动更新，应先发布并安装兼容桥接版本，再改仓库名称；未安装桥接版本的客户端仍需要通过可信 Release 手动升级。保持旧仓库名称空闲，不创建同名替代仓库。更名后独立验证旧地址跳转、新地址和兼容客户端的更新元数据，不以源码测试代替原生安装验收。
-
-本地验证：`cargo test --locked -p ramag-infra-update` 检查解析与差分。macOS/Linux 在安装 Python 3、OpenSSL、Rust 后执行 `python3 scripts/update-test/run-local-release-tests.py`，分别使用旧仓库和更名重定向的合成 HTTPS 夹具，验证精确 Tag 清单、差分成功/失败回退、取消及错误摘要。该脚本不修改用户数据、不请求真实 GitHub，不是原生安装验收。
+本地执行 `cargo test --locked -p operlith-infra-update` 检查解析与差分。macOS/Linux 在安装 Python 3、OpenSSL、Rust 后执行 `python3 scripts/update-test/run-local-release-tests.py`。脚本使用本地 HTTPS 测试服务，验证精确 Tag 清单、差分成功与失败回退、取消及错误摘要。脚本不访问真实 GitHub，也不验证原生安装流程。

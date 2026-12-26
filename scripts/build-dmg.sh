@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 一条龙：svg → icns → cargo build → Ramag.app → Ramag.dmg
+# 一条龙：svg → icns → cargo build → Operlith.app → Operlith.dmg
 #
 # 依赖（macOS 自带）：
 #   - sips、iconutil（Xcode CLT 提供 iconutil；svg 转 png 用 sips）
@@ -9,13 +9,11 @@
 # 用法：
 #   ./scripts/build-dmg.sh                     # release，当前架构（native）
 #   ./scripts/build-dmg.sh --debug             # debug 二进制（更快编译，dmg 体积大）
-#   ./scripts/build-dmg.sh --target=x86_64     # 交叉编译到 Intel mac
 #   ./scripts/build-dmg.sh --target=arm64      # 交叉编译到 Apple Silicon
 #
 # 产物（带架构后缀，避免互相覆盖）：
-#   - native：    target/Ramag.app    / target/Ramag.dmg
-#   - x86_64：    target/Ramag-x86_64.app    / target/Ramag-x86_64.dmg
-#   - arm64：     target/Ramag-arm64.app     / target/Ramag-arm64.dmg
+#   - native：    target/Operlith.app    / target/Operlith.dmg
+#   - arm64：     target/Operlith-arm64.app     / target/Operlith-arm64.dmg
 
 set -euo pipefail
 
@@ -50,25 +48,25 @@ done
 # 把 --target 标准化成 cargo target triple（"" 代表 native）
 case "$TARGET" in
     native)
+        if [[ "$(uname -m)" != "arm64" ]]; then
+            echo "macOS packaging requires an ARM64 host for the native target." >&2
+            exit 1
+        fi
         TARGET_TRIPLE=""
         SUFFIX=""
-        ;;
-    x86_64|intel|x86_64-apple-darwin)
-        TARGET_TRIPLE="x86_64-apple-darwin"
-        SUFFIX="-x86_64"
         ;;
     arm64|aarch64|aarch64-apple-darwin)
         TARGET_TRIPLE="aarch64-apple-darwin"
         SUFFIX="-arm64"
         ;;
     *)
-        echo "Unsupported target '$TARGET'. Use native, x86_64, or arm64." >&2
+        echo "Unsupported target '$TARGET'. Use native on ARM64 or arm64." >&2
         exit 1
         ;;
 esac
 
-PACKAGE_AUTHOR="$(ramag_package_get_author "$REPO_DIR")"
-export RAMAG_PACKAGE_PUBLISHER="$PACKAGE_AUTHOR"
+PACKAGE_AUTHOR="$(operlith_package_get_author "$REPO_DIR")"
+export OPERLITH_PACKAGE_PUBLISHER="$PACKAGE_AUTHOR"
 
 if [[ "$PROFILE" == "release" ]]; then
     CARGO_FLAGS=(--release)
@@ -81,13 +79,13 @@ fi
 
 # === 路径 ============================================================
 ICON_SOURCE_DIR="$SCRIPT_DIR/icons"
-SVG="$ICON_SOURCE_DIR/ramag.svg"
+SVG="$ICON_SOURCE_DIR/operlith.svg"
 ICON_WORK_DIR="$REPO_DIR/target/macos-icon${SUFFIX}"
-ICONSET="$ICON_WORK_DIR/ramag.iconset"
-ICNS="$ICON_WORK_DIR/ramag.icns"
+ICONSET="$ICON_WORK_DIR/operlith.iconset"
+ICNS="$ICON_WORK_DIR/operlith.icns"
 
-APP="$REPO_DIR/target/Ramag${SUFFIX}.app"
-DMG="$REPO_DIR/target/Ramag${SUFFIX}.dmg"
+APP="$REPO_DIR/target/Operlith${SUFFIX}.app"
+DMG="$REPO_DIR/target/Operlith${SUFFIX}.dmg"
 STAGING="$REPO_DIR/target/dmg-staging${SUFFIX}"
 
 cleanup_build_temp() {
@@ -161,28 +159,28 @@ cd "$REPO_DIR"
 
 if [[ -z "$TARGET_TRIPLE" ]]; then
     # native：不带 --target，产物在 target/$PROFILE_DIR/
-    echo "Step 2/4: building ramag-bin for the native architecture ($PROFILE)"
-    cargo build --locked "${CARGO_FLAGS[@]}" -p ramag-bin
-    BIN_PATH="$REPO_DIR/target/$PROFILE_DIR/ramag"
+    echo "Step 2/4: building operlith-bin for the native architecture ($PROFILE)"
+    cargo build --locked "${CARGO_FLAGS[@]}" -p operlith-bin
+    BIN_PATH="$REPO_DIR/target/$PROFILE_DIR/operlith"
 else
-    echo "Step 2/4: building ramag-bin for $TARGET_TRIPLE ($PROFILE)"
-    cargo build --locked "${CARGO_FLAGS[@]}" --target="$TARGET_TRIPLE" -p ramag-bin
-    BIN_PATH="$REPO_DIR/target/$TARGET_TRIPLE/$PROFILE_DIR/ramag"
+    echo "Step 2/4: building operlith-bin for $TARGET_TRIPLE ($PROFILE)"
+    cargo build --locked "${CARGO_FLAGS[@]}" --target="$TARGET_TRIPLE" -p operlith-bin
+    BIN_PATH="$REPO_DIR/target/$TARGET_TRIPLE/$PROFILE_DIR/operlith"
 fi
 
-# === 3) 组装 Ramag.app ===============================================
+# === 3) 组装 Operlith.app ===============================================
 echo "Step 3/4: assembling $(basename "$APP")"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
 mkdir -p "$APP/Contents/Resources"
 
-cp "$BIN_PATH" "$APP/Contents/MacOS/Ramag"
-cp "$ICNS" "$APP/Contents/Resources/ramag.icns"
+cp "$BIN_PATH" "$APP/Contents/MacOS/Operlith"
+cp "$ICNS" "$APP/Contents/Resources/operlith.icns"
 cp "$REPO_DIR/LICENSE" "$APP/Contents/Resources/LICENSE"
 mkdir -p "$APP/Contents/Resources/system-pulse"
-cp "$REPO_DIR/crates/ramag-infra-system/COPYING" "$APP/Contents/Resources/system-pulse/COPYING"
-cp "$REPO_DIR/crates/ramag-infra-system/SOURCE.md" "$APP/Contents/Resources/system-pulse/SOURCE.md"
-cp "$REPO_DIR/crates/ramag-infra-system/src/apple/NOTICE.md" "$APP/Contents/Resources/system-pulse/APPLE-NOTICE.md"
+cp "$REPO_DIR/crates/operlith-infra-system/COPYING" "$APP/Contents/Resources/system-pulse/COPYING"
+cp "$REPO_DIR/crates/operlith-infra-system/SOURCE.md" "$APP/Contents/Resources/system-pulse/SOURCE.md"
+cp "$REPO_DIR/crates/operlith-infra-system/src/apple/NOTICE.md" "$APP/Contents/Resources/system-pulse/APPLE-NOTICE.md"
 
 cat > "$APP/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -190,23 +188,23 @@ cat > "$APP/Contents/Info.plist" <<EOF
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>Ramag</string>
+    <string>Operlith</string>
     <key>CFBundleDisplayName</key>
-    <string>Ramag</string>
+    <string>Operlith</string>
     <key>CFBundleGetInfoString</key>
-    <string>Ramag by ${PACKAGE_AUTHOR}</string>
+    <string>Operlith by ${PACKAGE_AUTHOR}</string>
     <key>CFBundleIdentifier</key>
-    <string>com.axemc.ramag</string>
+    <string>app.likanug.operlith</string>
     <key>CFBundleVersion</key>
     <string>${BUNDLE_VERSION}</string>
     <key>CFBundleShortVersionString</key>
     <string>${BUNDLE_VERSION}</string>
-    <key>RamagCargoVersion</key>
+    <key>OperlithCargoVersion</key>
     <string>${APP_VERSION}</string>
     <key>CFBundleExecutable</key>
-    <string>Ramag</string>
+    <string>Operlith</string>
     <key>CFBundleIconFile</key>
-    <string>ramag</string>
+    <string>operlith</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>LSMinimumSystemVersion</key>
@@ -233,12 +231,12 @@ codesign --verify --deep --strict --verbose=2 "$APP"
 echo "Step 4/4: creating $(basename "$DMG")"
 rm -rf "$STAGING"
 mkdir -p "$STAGING"
-cp -R "$APP" "$STAGING/Ramag.app"
+cp -R "$APP" "$STAGING/Operlith.app"
 ln -s /Applications "$STAGING/Applications"
 rm -f "$DMG"
 
 hdiutil create \
-    -volname "Ramag" \
+    -volname "Operlith" \
     -srcfolder "$STAGING" \
     -fs HFS+ \
     -format ULMO \
@@ -257,8 +255,8 @@ echo "Version: $APP_VERSION"
 echo "Signature: ad hoc (not notarized)"
 echo ""
 echo "Test with: open $DMG"
-echo "Drag Ramag.app to Applications after mounting the DMG."
+echo "Drag Operlith.app to Applications after mounting the DMG."
 echo ""
 echo "This build is not notarized and may be blocked by Gatekeeper after download."
 echo "For local testing only, remove quarantine with:"
-echo "  xattr -dr com.apple.quarantine /Applications/Ramag.app"
+echo "  xattr -dr com.apple.quarantine /Applications/Operlith.app"

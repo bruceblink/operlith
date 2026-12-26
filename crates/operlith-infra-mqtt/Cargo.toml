@@ -1,0 +1,30 @@
+[package]
+name = "operlith-infra-mqtt"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Operlith MQTT Native 驱动适配器"
+
+[lints]
+workspace = true
+
+[features]
+default = []
+native = ["dep:rumqttc", "dep:oximqtt"]
+
+[dependencies]
+async-channel = { workspace = true }
+async-trait = { workspace = true }
+bytes = { workspace = true }
+chrono = { workspace = true }
+operlith-domain = { workspace = true }
+rumqttc = { workspace = true, optional = true }
+oximqtt = { workspace = true, optional = true }
+serde_json = { workspace = true }
+smol = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+async-channel = { workspace = true }

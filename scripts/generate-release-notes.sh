@@ -48,7 +48,7 @@ if [[ -n "$previous_tag" ]]; then
   release_range="${previous_tag}..${release_ref}"
 else
   # The first independent release starts after the latest historical release marker.
-  baseline="$(git log --all --format='%H' --grep='^发布：Ramag v[0-9]' -n 1 || true)"
+  baseline="$(git log --all --format='%H' --grep='^发布：Operlith v[0-9]' -n 1 || true)"
   if [[ -n "$baseline" ]]; then
     release_range="${baseline}..${release_ref}"
   fi

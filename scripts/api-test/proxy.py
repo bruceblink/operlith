@@ -74,7 +74,7 @@ class ProxyHandler(socketserver.StreamRequestHandler):
         if not hmac.compare_digest(headers.get("proxy-authorization", ""), AUTHORIZATION):
             self.wfile.write(
                 b"HTTP/1.1 407 Proxy Authentication Required\r\n"
-                b"Proxy-Authenticate: Basic realm=\"ramag-api-test\"\r\n"
+                b"Proxy-Authenticate: Basic realm=\"operlith-api-test\"\r\n"
                 b"Content-Length: 0\r\n\r\n"
             )
             return

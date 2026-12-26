@@ -4,8 +4,8 @@
 set -euo pipefail
 
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-fixture_root=$(mktemp -d "${TMPDIR:-/tmp}/ramag-plugin-download.XXXXXX")
-container_name="ramag-plugin-download-$(basename "$fixture_root")"
+fixture_root=$(mktemp -d "${TMPDIR:-/tmp}/operlith-plugin-download.XXXXXX")
+container_name="operlith-plugin-download-$(basename "$fixture_root")"
 image="nginx:1.31.9-alpine"
 container_started=0
 
@@ -154,9 +154,9 @@ if [[ "$healthy" -ne 1 ]]; then
 fi
 
 cd "$repo_root"
-RAMAG_PLUGIN_DOWNLOAD_TEST_ROOT="$fixture_root" \
-RAMAG_PLUGIN_DOWNLOAD_TEST_PORT="$port" \
-RAMAG_PLUGIN_DOWNLOAD_TEST_SHA256="$package_sha256" \
-cargo test --locked -p ramag-app \
+OPERLITH_PLUGIN_DOWNLOAD_TEST_ROOT="$fixture_root" \
+OPERLITH_PLUGIN_DOWNLOAD_TEST_PORT="$port" \
+OPERLITH_PLUGIN_DOWNLOAD_TEST_SHA256="$package_sha256" \
+cargo test --locked -p operlith-app \
     --lib plugin_package_downloader::tests::downloads_plugin_package_over_local_https_fixture \
     -- --ignored --test-threads=1

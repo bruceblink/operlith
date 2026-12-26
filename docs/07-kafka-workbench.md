@@ -40,10 +40,10 @@
 
 | 路径 | 构建方式 | 能力与限制 |
 |---|---|---|
-| native | `ramag-bin` 显式启用 `ramag-infra-kafka/cmake-build`，构建 `rdkafka` / `librdkafka` | 覆盖元数据、消息、消费者组和管理入口；需要 CMake 及目标平台原生工具链 |
+| native | `operlith-bin` 显式启用 `operlith-infra-kafka/cmake-build`，构建 `rdkafka` / `librdkafka` | 覆盖元数据、消息、消费者组和管理入口；需要 CMake 及目标平台原生工具链 |
 | 纯 Rust | 显式启用 `pure-rust`，使用 `rskafka`；不会自动替换 native 路径 | 可列主题、读取分区 Offset/时间范围及有界搜索；不提供完整 Broker/Controller 元数据、消费者组、管理或 TLS |
 
-`ramag-infra-kafka` 自身的默认 feature 为空。未启用对应客户端时，相关入口返回明确的不支持错误。
+`operlith-infra-kafka` 自身的默认 feature 为空。未启用对应客户端时，相关入口返回明确的不支持错误。
 `kafka-tls` 启用 native TLS 构建，`kafka-sasl` 同时启用 TLS 与 SASL；这只表示存在编译路径。
 纯 Rust 路径有 `PLAIN`、`SCRAM-SHA-256` 和 `SCRAM-SHA-512` 配置代码，但没有对应认证服务验收证据。
 
@@ -53,14 +53,14 @@
 ## Broker 运行指标
 
 每个 Kafka 配置可选填 HTTP/HTTPS 指标端点。`ExternalBrokerMetrics` 与协议快照分别保存、渲染和报告错误；一方失败不会覆盖另一方的成功结果。
-Ramag 不直接连接 JMX。部署侧 exporter 需要提供 UTF-8 Prometheus/OpenMetrics 文本；适配器只读取下列指标：
+Operlith 不直接连接 JMX。部署侧 exporter 需要提供 UTF-8 Prometheus/OpenMetrics 文本；适配器只读取下列指标：
 
 | 指标名 | 单位 | 必需标签 | 允许值 |
 |---|---|---|---|
-| `ramag_kafka_broker_cpu_usage_percent` | 百分比 | `broker_id` | `0` 至 `100` |
-| `ramag_kafka_broker_memory_used_bytes` | 字节 | `broker_id` | 非负有限数 |
-| `ramag_kafka_broker_disk_used_bytes` | 字节 | `broker_id` | 非负有限数 |
-| `ramag_kafka_broker_request_latency_ms` | 毫秒 | `broker_id` | 非负有限数 |
+| `operlith_kafka_broker_cpu_usage_percent` | 百分比 | `broker_id` | `0` 至 `100` |
+| `operlith_kafka_broker_memory_used_bytes` | 字节 | `broker_id` | 非负有限数 |
+| `operlith_kafka_broker_disk_used_bytes` | 字节 | `broker_id` | 非负有限数 |
+| `operlith_kafka_broker_request_latency_ms` | 毫秒 | `broker_id` | 非负有限数 |
 
 样本时间戳可省略；存在时支持 Unix 秒或毫秒。缺少某项指标时显示 `Partial` 和未知字段；没有已知 Broker 样本时显示 `NoData`，不把缺失值写成零。
 同一 Broker 的多条磁盘样本求和，请求延迟取最大值。端点返回的 `cluster_id` 不被推断为 Kafka 集群 ID。
@@ -77,4 +77,4 @@ Ramag 不直接连接 JMX。部署侧 exporter 需要提供 UTF-8 Prometheus/Ope
 - 仓库的本机服务启动、端口、健康检查和清理方法见[开发入门指南](03-development-guide.md#96-本地-kafka-服务与指标验收)。
 - 修改功能时分别运行受影响 crate 的目标测试、适用的本机 Docker 服务测试和 UI 验收；headless 结果不能代替原生窗口操作。
 
-接口与测试入口：[`kafka_driver.rs`](../crates/ramag-domain/src/traits/kafka_driver.rs)、[`ramag-infra-kafka`](../crates/ramag-infra-kafka)、[`Docker 集成测试`](../crates/ramag-infra-kafka/tests/docker_kafka.rs)和[测试脚本](../scripts/kafka-test/kafka-test.ps1)。
+接口与测试入口：[`kafka_driver.rs`](../crates/operlith-domain/src/traits/kafka_driver.rs)、[`operlith-infra-kafka`](../crates/operlith-infra-kafka)、[`Docker 集成测试`](../crates/operlith-infra-kafka/tests/docker_kafka.rs)和[测试脚本](../scripts/kafka-test/kafka-test.ps1)。

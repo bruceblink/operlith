@@ -4,8 +4,8 @@
 set -euo pipefail
 
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-fixture_root=$(mktemp -d "${TMPDIR:-/tmp}/ramag-plugin-catalog.XXXXXX")
-container_name="ramag-plugin-catalog-$(basename "$fixture_root")"
+fixture_root=$(mktemp -d "${TMPDIR:-/tmp}/operlith-plugin-catalog.XXXXXX")
+container_name="operlith-plugin-catalog-$(basename "$fixture_root")"
 image="nginx:1.31.9-alpine"
 container_started=0
 
@@ -143,8 +143,8 @@ if [[ "$healthy" -ne 1 ]]; then
 fi
 
 cd "$repo_root"
-RAMAG_PLUGIN_CATALOG_TEST_ROOT="$fixture_root" \
-RAMAG_PLUGIN_CATALOG_TEST_PORT="$port" \
-cargo test --locked -p ramag-app \
+OPERLITH_PLUGIN_CATALOG_TEST_ROOT="$fixture_root" \
+OPERLITH_PLUGIN_CATALOG_TEST_PORT="$port" \
+cargo test --locked -p operlith-app \
     --lib plugin_package_catalog_fetcher::tests::fetches_catalog_over_local_https_fixture \
     -- --ignored --test-threads=1

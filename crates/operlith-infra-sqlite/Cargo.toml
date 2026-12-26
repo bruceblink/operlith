@@ -1,0 +1,23 @@
+[package]
+name = "operlith-infra-sqlite"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Operlith SQLite 驱动实现（本地数据库文件连接）"
+
+[lints]
+workspace = true
+
+[dependencies]
+operlith-domain = { workspace = true }
+operlith-infra-sql-shared = { workspace = true }
+operlith-infra-tunnel = { workspace = true }
+
+sqlx = { workspace = true }
+async-trait = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+tempfile = "3"

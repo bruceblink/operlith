@@ -22,7 +22,7 @@ prompt = no
 distinguished_name = client_dn
 
 [client_dn]
-CN = ramag-api-test-client
+CN = operlith-api-test-client
 
 [client_ext]
 basicConstraints = critical, CA:false

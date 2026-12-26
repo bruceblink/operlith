@@ -1,0 +1,10 @@
+//! Redis 视图专属快捷键 Action。绑定在 operlith-bin/main.rs 的 `cx.bind_keys`
+
+use gpui_kit::Action;
+use schemars::JsonSchema;
+use serde::Deserialize;
+
+/// 切换底部命令行控制台显隐（默认主修饰键+E）
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, JsonSchema, Action)]
+#[action(namespace = operlith_redis)]
+pub struct ToggleRedisConsole;

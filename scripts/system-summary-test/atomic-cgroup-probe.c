@@ -261,7 +261,7 @@ int main(int argc, char **argv) {
             close(base);
         return 1;
     }
-    snprintf(name, sizeof(name), "ramag-j1-atomic-%ld", (long)getpid());
+    snprintf(name, sizeof(name), "operlith-j1-atomic-%ld", (long)getpid());
     if (mkdirat(base, name, 0700) != 0) {
         close(base);
         return 1;

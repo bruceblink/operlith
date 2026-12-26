@@ -68,7 +68,7 @@ Describe "Get-AppMetadata" {
         $MetadataJson = @{
             packages = @(
                 @{
-                    name = "ramag-bin"
+                    name = "operlith-bin"
                     version = "1.2.3-beta.1"
                     repository = "https://github.com/bruceblink/operlith"
                 }
@@ -85,7 +85,7 @@ Describe "Get-AppMetadata" {
         $MetadataJson = @{
             packages = @(
                 @{
-                    name = "ramag-bin"
+                    name = "operlith-bin"
                     version = "1.2.3"
                     repository = "https://github.com/bruceblink/operlith"
                 }
@@ -100,7 +100,7 @@ Describe "Get-AppMetadata" {
         $MetadataJson = @{
             packages = @(
                 @{
-                    name = "ramag-bin"
+                    name = "operlith-bin"
                     version = "1.2.3"
                     repository = "https://github.com/bruceblink/operlith"
                 }
@@ -115,9 +115,9 @@ Describe "Get-AppMetadata" {
         $MetadataJson = @{
             packages = @(
                 @{
-                    name = "ramag-bin"
+                    name = "operlith-bin"
                     version = "1.2.3"
-                    repository = "https://example.com/bruceblink/ramag-platform"
+                    repository = "https://example.com/other-owner/other-repository"
                 }
             )
         } | ConvertTo-Json -Depth 3
@@ -126,7 +126,7 @@ Describe "Get-AppMetadata" {
             Should -Throw "*Unsupported Cargo repository URL*"
     }
 
-    It "reads version and repository from ramag-bin metadata" -Tag "RequiresCargo" {
+    It "reads version and repository from operlith-bin metadata" -Tag "RequiresCargo" {
         $Metadata = Get-AppMetadata
         $Metadata.Version | Should -Match '^\d+\.\d+\.\d+(?:[-+].+)?$'
         $Metadata.Repository | Should -BeExactly "https://github.com/bruceblink/operlith"
@@ -136,12 +136,13 @@ Describe "Get-AppMetadata" {
 Describe "Inno Setup metadata" {
     It "receives the repository URL from the packaging script" {
         $IssContent = Get-Content `
-            -LiteralPath (Join-Path $PSScriptRoot "ramag.iss") `
+            -LiteralPath (Join-Path $PSScriptRoot "operlith.iss") `
             -Raw
 
-        $IssContent | Should -Match '#define MyAppURL GetEnv\("RAMAG_PACKAGE_URL"\)'
-        $IssContent | Should -Match '#define MyAppPublisher GetEnv\("RAMAG_PACKAGE_PUBLISHER"\)'
-        $IssContent | Should -Match 'RAMAG_PACKAGE_PUBLISHER is required'
+        $IssContent | Should -Match '#define MyAppURL GetEnv\("OPERLITH_PACKAGE_URL"\)'
+        $IssContent | Should -Match '#define MyAppPublisher GetEnv\("OPERLITH_PACKAGE_PUBLISHER"\)'
+        $IssContent | Should -Match 'OPERLITH_PACKAGE_PUBLISHER is required'
+        $IssContent | Should -Match '#define MyAppId "app\.likanug\.operlith"'
         $IssContent | Should -Not -Match '#define MyAppPublisher "axemc"'
     }
 }

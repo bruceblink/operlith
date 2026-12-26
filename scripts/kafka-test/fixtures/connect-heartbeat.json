@@ -1,11 +1,11 @@
 {
-  "name": "ramag-fixture-heartbeat",
+  "name": "operlith-fixture-heartbeat",
   "config": {
-    "name": "ramag-fixture-heartbeat",
+    "name": "operlith-fixture-heartbeat",
     "connector.class": "org.apache.kafka.connect.mirror.MirrorHeartbeatConnector",
     "tasks.max": "1",
-    "source.cluster.alias": "ramag-fixture-source",
-    "target.cluster.alias": "ramag-fixture-target",
+    "source.cluster.alias": "operlith-fixture-source",
+    "target.cluster.alias": "operlith-fixture-target",
     "source.cluster.bootstrap.servers": "127.0.0.1:19092",
     "target.cluster.bootstrap.servers": "127.0.0.1:19092",
     "emit.heartbeats.enabled": "true",

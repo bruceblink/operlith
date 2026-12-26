@@ -23,9 +23,9 @@ function assertCount(collection, expected) {
     }
 }
 
-const databaseName = process.env.RAMAG_DB_TEST_MONGO_DATABASE;
+const databaseName = process.env.OPERLITH_DB_TEST_MONGO_DATABASE;
 if (!databaseName) {
-    throw new Error('RAMAG_DB_TEST_MONGO_DATABASE is required');
+    throw new Error('OPERLITH_DB_TEST_MONGO_DATABASE is required');
 }
 
 const targetDb = db.getSiblingDB(databaseName);
@@ -102,7 +102,7 @@ targetDb.type_matrix.insertMany([
         timestampValue: Timestamp(1710000000, 1),
         objectIdValue: new ObjectId('64b000000000000000000001'),
         binaryValue: BinData(0, 'AAECA/8='),
-        regexValue: /^ramag-[0-9]+$/i,
+        regexValue: /^operlith-[0-9]+$/i,
         arrayValue: [1, 'two', null, { nested: true }],
         objectValue: { level1: { level2: { value: 'deep' } } },
         nullValue: null,
@@ -125,8 +125,8 @@ targetDb.type_matrix.insertMany([
     },
 ]);
 
-const standardPayload = 'Ramag数据库类型测试-'.repeat(4096);
-const oversizedPayload = 'Ramag大型文档-'.repeat(100000);
+const standardPayload = 'Operlith数据库类型测试-'.repeat(4096);
+const oversizedPayload = 'Operlith大型文档-'.repeat(100000);
 insertBatches(targetDb.large_documents, 100, (index) => ({
     _id: index,
     name: `large-document-${index}`,

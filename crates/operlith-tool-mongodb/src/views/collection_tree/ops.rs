@@ -1,0 +1,513 @@
+//! 集合与数据库操作。
+
+use gpui_kit::component::menu::PopupMenu;
+use gpui_kit::component::notification::Notification;
+use gpui_kit::{Context, Entity};
+use operlith_domain::entities::{MAX_MONGO_COLLECTION_NAME_BYTES, validate_mongo_collection_name};
+use operlith_ui::{open_bounded_prompt, open_confirm};
+use serde_json::json;
+
+use super::CollectionTreePanel;
+
+/// 集合右键菜单。
+pub(super) fn collection_context_menu(
+    menu: PopupMenu,
+    entity: Entity<CollectionTreePanel>,
+    db: String,
+    coll: String,
+    is_view: bool,
+) -> PopupMenu {
+    let menu = if is_view {
+        menu
+    } else {
+        let (d, c, ent) = (db.clone(), coll.clone(), entity.clone());
+        menu.item(operlith_ui::menu_item("导出").on_click(move |_, _, app| {
+            let (d, c) = (d.clone(), c.clone());
+            ent.update(app, |this, cx| this.export_collection_to_file(d, c, cx));
+        }))
+        .separator()
+    };
+
+    let menu = if is_view {
+        menu
+    } else {
+        let (d, c, ent) = (db.clone(), coll.clone(), entity.clone());
+        menu.item(
+            operlith_ui::menu_item("改名").on_click(move |_, window, app| {
+                let (d, c, ent) = (d.clone(), c.clone(), ent.clone());
+                open_bounded_prompt(
+                    "改名",
+                    "新名称",
+                    &c.clone(),
+                    "改名",
+                    MAX_MONGO_COLLECTION_NAME_BYTES,
+                    move |new_name, _, app| {
+                        ent.update(app, |this, cx| this.rename_collection(d, c, new_name, cx));
+                    },
+                    window,
+                    app,
+                );
+            }),
+        )
+    };
+
+    let menu = if is_view {
+        menu
+    } else {
+        let (d, c, ent) = (db.clone(), coll.clone(), entity.clone());
+        menu.item(
+            operlith_ui::menu_item("清空集合").on_click(move |_, window, app| {
+                let (d, c, ent) = (d.clone(), c.clone(), ent.clone());
+                open_confirm(
+                    "清空",
+                    format!("清空 {d}.{c} 的文档（保留集合和索引，不可恢复）。"),
+                    "清空",
+                    true,
+                    move |_, app| {
+                        ent.update(app, |this, cx| this.clear_collection(d, c, cx));
+                    },
+                    window,
+                    app,
+                );
+            }),
+        )
+    };
+
+    let (label, title, desc) = if is_view {
+        (
+            "删除视图",
+            "删除视图",
+            format!("删除视图 {db}.{coll}，不影响源集合。"),
+        )
+    } else {
+        (
+            "删除集合",
+            "删除集合",
+            format!("删除 {db}.{coll} 及文档和索引，不可恢复。"),
+        )
+    };
+    menu.item(
+        operlith_ui::menu_item(label).on_click(move |_, window, app| {
+            let (d, c, ent) = (db.clone(), coll.clone(), entity.clone());
+            open_confirm(
+                title,
+                desc.clone(),
+                "删除",
+                true,
+                move |_, app| {
+                    ent.update(app, |this, cx| this.drop_collection(d, c, cx));
+                },
+                window,
+                app,
+            );
+        }),
+    )
+}
+
+/// 数据库右键菜单。
+pub(super) fn database_context_menu(
+    menu: PopupMenu,
+    entity: Entity<CollectionTreePanel>,
+    db: String,
+) -> PopupMenu {
+    let (d, ent) = (db.clone(), entity.clone());
+    let menu = menu.item(operlith_ui::menu_item("导出").on_click(move |_, _, app| {
+        let (d, ent) = (d.clone(), ent.clone());
+        ent.update(app, |this, cx| this.export_database_to_file(d, cx));
+    }));
+    let (d, ent) = (db.clone(), entity.clone());
+    let menu = menu.item(
+        operlith_ui::menu_item("导入库").on_click(move |_, window, app| {
+            let (d, ent) = (d.clone(), ent.clone());
+            operlith_ui::open_import_options_dialog(
+                "导入库",
+                format!("选择 JSONL 导入库 {d}。跳过续传、合并补齐、覆盖重建集合。"),
+                true,
+                ("JSONL", &["jsonl", "json"]),
+                move |policy, files, _, app| {
+                    ent.update(app, |this, cx| {
+                        this.import_database_from_files(d, policy, files, cx);
+                    });
+                },
+                window,
+                app,
+            );
+        }),
+    );
+    let (d, ent) = (db.clone(), entity.clone());
+    let menu = menu
+        .item(
+            operlith_ui::menu_item("导入集合").on_click(move |_, window, app| {
+                let (d, ent) = (d.clone(), ent.clone());
+                operlith_ui::open_import_options_dialog(
+                    "导入集合",
+                    format!("选择 Operlith 集合 JSONL，恢复选项、索引和文档到库 {d}。"),
+                    true,
+                    ("JSONL", &["jsonl", "json"]),
+                    move |policy, files, _, app| {
+                        ent.update(app, |this, cx| {
+                            this.import_structured_collections_from_files(d, policy, files, cx);
+                        });
+                    },
+                    window,
+                    app,
+                );
+            }),
+        )
+        .separator();
+    menu.item(
+        operlith_ui::menu_item("删除").on_click(move |_, window, app| {
+            let (db, ent) = (db.clone(), entity.clone());
+            open_confirm(
+                "删除",
+                format!("删除数据库 {db} 及所有集合和数据，不可恢复。"),
+                "删除",
+                true,
+                move |_, app| {
+                    ent.update(app, |this, cx| this.drop_database(db, cx));
+                },
+                window,
+                app,
+            );
+        }),
+    )
+}
+
+impl CollectionTreePanel {
+    fn begin_tree_mutation(
+        &mut self,
+        cx: &mut Context<Self>,
+    ) -> Option<operlith_ui::MutationToken> {
+        let Some(token) = self.mutation_gate.begin() else {
+            self.pending_notification =
+                Some(Notification::warning("上一项操作未完成，请稍候").autohide(true));
+            cx.notify();
+            return None;
+        };
+        cx.notify();
+        Some(token)
+    }
+
+    pub(super) fn clear_collection(&mut self, db: String, coll: String, cx: &mut Context<Self>) {
+        let Some(conf) = self.connection.clone() else {
+            return;
+        };
+        let Some(mutation_token) = self.begin_tree_mutation(cx) else {
+            return;
+        };
+        let svc = self.service.clone();
+        let cmd = json!({"delete": coll.clone(), "deletes": [{"q": {}, "limit": 0}]});
+        cx.spawn(async move |this, cx| {
+            let r = svc.run_command(&conf, &db, cmd).await;
+            if let Err(error) = &r {
+                tracing::error!(
+                    operation = "mongo_collection_clear",
+                    connection_id = %conf.id,
+                    connection_name = %conf.name,
+                    database = %db,
+                    collection = %coll,
+                    error = %error,
+                    "clear collection failed"
+                );
+            }
+            let _ = this.update(cx, |this, cx| {
+                let current_mutation = this.mutation_gate.finish(mutation_token);
+                let current_connection =
+                    this.connection.as_ref().map(|current| &current.id) == Some(&conf.id);
+                if !current_connection || !current_mutation {
+                    this.pending_notification = Some(match &r {
+                        Ok(reply) => {
+                            let n = reply.get("n").and_then(|v| v.as_u64()).unwrap_or(0);
+                            Notification::success(format!(
+                                "已在发起时的连接「{}」清空 {db}.{coll}，删除 {n} 个文档；当前树状态已变化，未自动刷新",
+                                conf.name
+                            ))
+                            .autohide(true)
+                        }
+                        Err(error) => Notification::error(
+                            error.write_hint(&format!("发起时的连接「{}」清空失败", conf.name)),
+                        )
+                        .autohide(true),
+                    });
+                    cx.notify();
+                    return;
+                }
+                match r {
+                    Ok(reply) => {
+                        let n = reply.get("n").and_then(|v| v.as_u64()).unwrap_or(0);
+                        this.pending_notification = Some(
+                            Notification::success(format!("已清空集合 {db}.{coll}，删除 {n} 个文档"))
+                                .autohide(true),
+                        );
+                    }
+                    Err(e) => {
+                        this.pending_notification =
+                            Some(Notification::error(e.write_hint("清空失败")).autohide(true));
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// 在 admin 库执行改名。
+    pub(super) fn rename_collection(
+        &mut self,
+        db: String,
+        old: String,
+        new: String,
+        cx: &mut Context<Self>,
+    ) {
+        if new == old {
+            return;
+        }
+        if let Err(error) = validate_mongo_collection_name(&new) {
+            self.pending_notification =
+                Some(Notification::error(error.message().to_string()).autohide(true));
+            cx.notify();
+            return;
+        }
+        let Some(conf) = self.connection.clone() else {
+            return;
+        };
+        let Some(mutation_token) = self.begin_tree_mutation(cx) else {
+            return;
+        };
+        let svc = self.service.clone();
+        let cmd = json!({
+            "renameCollection": format!("{db}.{old}"),
+            "to": format!("{db}.{new}"),
+        });
+        cx.spawn(async move |this, cx| {
+            let r = svc.run_command(&conf, "admin", cmd).await;
+            if let Err(error) = &r {
+                tracing::error!(
+                    operation = "mongo_collection_rename",
+                    connection_id = %conf.id,
+                    connection_name = %conf.name,
+                    database = %db,
+                    source_collection = %old,
+                    target_collection = %new,
+                    error = %error,
+                    "rename collection failed"
+                );
+            }
+            let _ = this.update(cx, |this, cx| {
+                let current_mutation = this.mutation_gate.finish(mutation_token);
+                let current_connection =
+                    this.connection.as_ref().map(|current| &current.id) == Some(&conf.id);
+                if !current_connection || !current_mutation {
+                    this.pending_notification = Some(match &r {
+                        Ok(_) => Notification::success(format!(
+                            "已在发起时的连接「{}」完成重命名 {db}.{old} → {db}.{new}；当前树状态已变化，未自动刷新",
+                            conf.name
+                        ))
+                        .autohide(true),
+                        Err(error) => Notification::error(
+                            error.write_hint(&format!("发起时的连接「{}」重命名失败", conf.name)),
+                        )
+                        .autohide(true),
+                    });
+                    cx.notify();
+                    return;
+                }
+                match r {
+                    Ok(_) => {
+                        clear_selected_collection(&mut this.selected, &db, &old);
+                        this.pending_notification = Some(
+                            Notification::success(format!("已重命名为 {db}.{new}"))
+                                .autohide(true),
+                        );
+                        cx.emit(super::TreeEvent::CollectionRenamed {
+                            database: db.clone(),
+                            old: old.clone(),
+                            new: new.clone(),
+                        });
+                        this.load_collections(db.clone(), cx);
+                    }
+                    Err(e) => {
+                        this.pending_notification =
+                            Some(Notification::error(e.write_hint("重命名失败")).autohide(true));
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    pub(super) fn drop_collection(&mut self, db: String, coll: String, cx: &mut Context<Self>) {
+        let Some(conf) = self.connection.clone() else {
+            return;
+        };
+        let Some(mutation_token) = self.begin_tree_mutation(cx) else {
+            return;
+        };
+        let svc = self.service.clone();
+        let cmd = json!({"drop": coll.clone()});
+        cx.spawn(async move |this, cx| {
+            let r = svc.run_command(&conf, &db, cmd).await;
+            if let Err(error) = &r {
+                tracing::error!(
+                    operation = "mongo_collection_drop",
+                    connection_id = %conf.id,
+                    connection_name = %conf.name,
+                    database = %db,
+                    collection = %coll,
+                    error = %error,
+                    "drop collection failed"
+                );
+            }
+            let _ = this.update(cx, |this, cx| {
+                let current_mutation = this.mutation_gate.finish(mutation_token);
+                let current_connection =
+                    this.connection.as_ref().map(|current| &current.id) == Some(&conf.id);
+                if !current_connection || !current_mutation {
+                    this.pending_notification = Some(match &r {
+                        Ok(_) => Notification::success(format!(
+                            "已在发起时的连接「{}」删除 {db}.{coll}；当前树状态已变化，未自动刷新",
+                            conf.name
+                        ))
+                        .autohide(true),
+                        Err(error) => Notification::error(
+                            error.write_hint(&format!("发起时的连接「{}」删除集合失败", conf.name)),
+                        )
+                        .autohide(true),
+                    });
+                    cx.notify();
+                    return;
+                }
+                match r {
+                    Ok(_) => {
+                        clear_selected_collection(&mut this.selected, &db, &coll);
+                        this.pending_notification = Some(
+                            Notification::success(format!("已删除 {db}.{coll}")).autohide(true),
+                        );
+                        cx.emit(super::TreeEvent::CollectionDropped {
+                            database: db.clone(),
+                            collection: coll.clone(),
+                        });
+                        this.load_collections(db.clone(), cx);
+                    }
+                    Err(e) => {
+                        this.pending_notification =
+                            Some(Notification::error(e.write_hint("删除失败")).autohide(true));
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    pub(super) fn drop_database(&mut self, db: String, cx: &mut Context<Self>) {
+        let Some(conf) = self.connection.clone() else {
+            return;
+        };
+        let Some(mutation_token) = self.begin_tree_mutation(cx) else {
+            return;
+        };
+        let svc = self.service.clone();
+        let cmd = json!({"dropDatabase": 1});
+        cx.spawn(async move |this, cx| {
+            let r = svc.run_command(&conf, &db, cmd).await;
+            if let Err(error) = &r {
+                tracing::error!(
+                    operation = "mongo_database_drop",
+                    connection_id = %conf.id,
+                    connection_name = %conf.name,
+                    database = %db,
+                    error = %error,
+                    "drop database failed"
+                );
+            }
+            let _ = this.update(cx, |this, cx| {
+                let current_mutation = this.mutation_gate.finish(mutation_token);
+                let current_connection =
+                    this.connection.as_ref().map(|current| &current.id) == Some(&conf.id);
+                if !current_connection || !current_mutation {
+                    this.pending_notification = Some(match &r {
+                        Ok(_) => Notification::success(format!(
+                            "已在发起时的连接「{}」删除数据库 {db}；当前树状态已变化，未自动刷新",
+                            conf.name
+                        ))
+                        .autohide(true),
+                        Err(error) => {
+                            Notification::error(error.write_hint(&format!(
+                                "发起时的连接「{}」删除数据库失败",
+                                conf.name
+                            )))
+                            .autohide(true)
+                        }
+                    });
+                    cx.notify();
+                    return;
+                }
+                match r {
+                    Ok(_) => {
+                        this.remove_expanded_entry(&db);
+                        this.open_databases.remove(&db);
+                        this.invalidate_tree_rows();
+                        if let Some(connection) = this.connection.as_mut()
+                            && connection.database.as_deref() == Some(db.as_str())
+                        {
+                            // 删除默认库后清除配置值。
+                            connection.database = None;
+                        }
+                        if this.active_db.as_deref() == Some(db.as_str()) {
+                            this.active_db = None;
+                            this.auto_activate_pending = true;
+                        }
+                        if this.selected.as_ref().is_some_and(|(d, _)| d == &db) {
+                            this.selected = None;
+                        }
+                        this.pending_notification = Some(
+                            Notification::success(format!("已删除数据库 {db}")).autohide(true),
+                        );
+                        cx.emit(super::TreeEvent::DatabaseDropped {
+                            database: db.clone(),
+                        });
+                        this.refresh_databases(cx);
+                    }
+                    Err(e) => {
+                        this.pending_notification =
+                            Some(Notification::error(e.write_hint("删除失败")).autohide(true));
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+}
+
+fn clear_selected_collection(selected: &mut Option<(String, String)>, db: &str, coll: &str) {
+    if selected
+        .as_ref()
+        .is_some_and(|(selected_db, selected_coll)| selected_db == db && selected_coll == coll)
+    {
+        *selected = None;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::clear_selected_collection;
+
+    #[test]
+    fn successful_collection_ddl_preserves_unrelated_selection() {
+        let mut selected = Some(("app".to_string(), "users".to_string()));
+
+        clear_selected_collection(&mut selected, "app", "posts");
+        assert_eq!(
+            selected
+                .as_ref()
+                .map(|(db, collection)| (db.as_str(), collection.as_str())),
+            Some(("app", "users"))
+        );
+
+        clear_selected_collection(&mut selected, "app", "users");
+        assert!(selected.is_none());
+    }
+}

@@ -1,0 +1,24 @@
+[package]
+name = "operlith-tool-system"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Operlith 本机系统监控与任务管理器工具"
+
+[lints]
+workspace = true
+
+[dependencies]
+operlith-domain = { workspace = true }
+operlith-ui = { workspace = true }
+gpui-kit = { workspace = true }
+parking_lot = { workspace = true }
+operlith-infra-system = { workspace = true }
+system-pulse-model = { package = "operlith-system-model", path = "../operlith-system-model" }
+serde.workspace = true
+serde_json.workspace = true
+smol = "2"
+
+[dev-dependencies]
+gpui-kit = { workspace = true, features = ["test-support"] }

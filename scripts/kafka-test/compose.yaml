@@ -1,7 +1,7 @@
 services:
   kafka:
     image: apache/kafka:4.0.0
-    container_name: ramag-kafka-test
+    container_name: operlith-kafka-test
     hostname: kafka
     environment:
       CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
@@ -35,12 +35,12 @@ services:
       retries: 30
       start_period: 20s
     labels:
-      ramag.test-suite: "true"
-      ramag.test-component: "kafka"
+      operlith.test-suite: "true"
+      operlith.test-component: "kafka"
 
   connect:
     image: apache/kafka:4.0.0
-    container_name: ramag-kafka-connect-test
+    container_name: operlith-kafka-connect-test
     hostname: connect
     depends_on:
       kafka:
@@ -61,12 +61,12 @@ services:
       retries: 30
       start_period: 20s
     labels:
-      ramag.test-suite: "true"
-      ramag.test-component: "kafka-connect"
+      operlith.test-suite: "true"
+      operlith.test-component: "kafka-connect"
 
   metrics:
     image: nginx:1.31.9-alpine
-    container_name: ramag-kafka-metrics-test
+    container_name: operlith-kafka-metrics-test
     hostname: metrics
     ports:
       - "127.0.0.1:19100:80"
@@ -75,20 +75,20 @@ services:
     healthcheck:
       test:
         - CMD-SHELL
-        - wget -q -O - http://127.0.0.1/metrics | grep -q ramag_kafka_broker_cpu_usage_percent
+        - wget -q -O - http://127.0.0.1/metrics | grep -q operlith_kafka_broker_cpu_usage_percent
       interval: 5s
       timeout: 10s
       retries: 30
       start_period: 5s
     labels:
-      ramag.test-suite: "true"
-      ramag.test-component: "kafka-broker-metrics-fixture"
+      operlith.test-suite: "true"
+      operlith.test-component: "kafka-broker-metrics-fixture"
 
   broker-exporter:
     build:
       context: ./fixtures/jmx-exporter
-    image: ramag-kafka-jmx-exporter:1.6.0
-    container_name: ramag-kafka-jmx-exporter-test
+    image: operlith-kafka-jmx-exporter:1.6.0
+    container_name: operlith-kafka-jmx-exporter-test
     hostname: broker-exporter
     depends_on:
       kafka:
@@ -109,12 +109,12 @@ services:
       retries: 30
       start_period: 20s
     labels:
-      ramag.test-suite: "true"
-      ramag.test-component: "kafka-jmx-exporter"
+      operlith.test-suite: "true"
+      operlith.test-component: "kafka-jmx-exporter"
 
   ksqldb:
     image: confluentinc/cp-ksqldb-server:8.3.1
-    container_name: ramag-kafka-ksqldb-test
+    container_name: operlith-kafka-ksqldb-test
     hostname: ksqldb
     depends_on:
       kafka:
@@ -122,7 +122,7 @@ services:
     environment:
       KSQL_BOOTSTRAP_SERVERS: kafka:9092
       KSQL_LISTENERS: http://0.0.0.0:8088
-      KSQL_KSQL_SERVICE_ID: ramag_ksqldb_test_
+      KSQL_KSQL_SERVICE_ID: operlith_ksqldb_test_
       KSQL_KSQL_STREAMS_REPLICATION_FACTOR: 1
       KSQL_KSQL_INTERNAL_TOPIC_REPLICAS: 1
       KSQL_KSQL_SINK_REPLICAS: 1
@@ -143,12 +143,12 @@ services:
       retries: 60
       start_period: 30s
     labels:
-      ramag.test-suite: "true"
-      ramag.test-component: "ksqldb"
+      operlith.test-suite: "true"
+      operlith.test-component: "ksqldb"
 
   schema-registry:
     image: confluentinc/cp-schema-registry:8.3.1
-    container_name: ramag-kafka-schema-registry-test
+    container_name: operlith-kafka-schema-registry-test
     hostname: schema-registry
     depends_on:
       kafka:
@@ -173,17 +173,17 @@ services:
       retries: 60
       start_period: 30s
     labels:
-      ramag.test-suite: "true"
-      ramag.test-component: "schema-registry"
+      operlith.test-suite: "true"
+      operlith.test-component: "schema-registry"
 
 volumes:
   kafka-data:
-    name: ramag-kafka-test-data
+    name: operlith-kafka-test-data
     labels:
-      ramag.test-suite: "true"
+      operlith.test-suite: "true"
 
 networks:
   default:
-    name: ramag-kafka-test
+    name: operlith-kafka-test
     labels:
-      ramag.test-suite: "true"
+      operlith.test-suite: "true"

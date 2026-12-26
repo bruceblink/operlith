@@ -29,7 +29,7 @@ if ($StopKeepAlive -and ($ConfigureStartup -or $DockerArguments.Count -gt 0)) {
 
 $wslPath = Join-Path $env:WINDIR 'System32\wsl.exe'
 $taskCommandInterpreter = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
-$taskName = "Ramag-WSL-Docker-$Distribution"
+$taskName = "Operlith-WSL-Docker-$Distribution"
 $taskWorkingDirectory = Join-Path $env:WINDIR 'System32'
 $startupCommand = "& '$wslPath' --distribution '$Distribution' --cd '/' --exec '/usr/bin/sleep' '2147483647' *> `$null; exit `$LASTEXITCODE"
 $encodedStartupCommand = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($startupCommand))

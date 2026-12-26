@@ -1,0 +1,142 @@
+#![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
+// objc 0.2 的 msg_send!/sel! 宏内嵌 cfg(feature="cargo-clippy")，在调用方 crate 触发该警告，按宏来源放行
+#![allow(unexpected_cfgs)]
+
+//! macOS 剪贴板驱动：NSPasteboard 轮询读写 / 来源应用标注 / 粘贴模拟 / 媒体缓存。
+//! 与 Storage / Git 不同：方法全部为同步快调用且须在主线程（GPUI 前台 executor）使用，
+//! 不需要 tokio，也不需要 std::thread 桥接（除 CGEvent 延迟发送）
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicI64, Ordering};
+
+use parking_lot::Mutex;
+
+use operlith_domain::entities::{CapturedClip, ClipSource};
+use operlith_domain::error::{DomainError, Result};
+use operlith_domain::traits::ClipboardDriver;
+
+use crate::{icon_cache::IconCache, media, paste, pasteboard, workspace_app};
+
+pub struct MacClipboardDriver {
+    /// 最近一次本应用写回产生的 changeCount，采集循环据此跳过自写回
+    own_change: AtomicI64,
+    /// 应用图标 PNG 缓存（None 也缓存，避免反复对未安装应用做查找）
+    icon_cache: Mutex<IconCache>,
+    media: media::MediaStore,
+}
+
+impl MacClipboardDriver {
+    pub fn new() -> Self {
+        Self {
+            own_change: AtomicI64::new(-1),
+            icon_cache: Mutex::new(IconCache::default()),
+            media: media::MediaStore::new(),
+        }
+    }
+}
+
+impl Default for MacClipboardDriver {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl ClipboardDriver for MacClipboardDriver {
+    fn change_count(&self) -> i64 {
+        pasteboard::change_count()
+    }
+
+    fn own_change_count(&self) -> i64 {
+        self.own_change.load(Ordering::Relaxed)
+    }
+
+    fn read(&self) -> Result<Option<CapturedClip>> {
+        pasteboard::read()
+    }
+
+    fn write_text(&self, text: &str, rtf: Option<&[u8]>) -> Result<()> {
+        let count = pasteboard::write_text(text, rtf)?;
+        self.own_change.store(count, Ordering::Relaxed);
+        Ok(())
+    }
+
+    fn write_image_png(&self, png: &[u8]) -> Result<()> {
+        let count = pasteboard::write_image_png(png)?;
+        self.own_change.store(count, Ordering::Relaxed);
+        Ok(())
+    }
+
+    fn write_files(&self, paths: &[String]) -> Result<()> {
+        let count = pasteboard::write_files(paths)?;
+        self.own_change.store(count, Ordering::Relaxed);
+        Ok(())
+    }
+
+    fn frontmost_app(&self) -> Option<ClipSource> {
+        workspace_app::frontmost_app()
+    }
+
+    fn app_icon_png(&self, bundle_id: &str) -> Option<Arc<Vec<u8>>> {
+        if let Some(hit) = self.icon_cache.lock().get(bundle_id) {
+            return hit;
+        }
+        let icon = workspace_app::app_icon_png(bundle_id).map(Arc::new);
+        self.icon_cache
+            .lock()
+            .insert(bundle_id.to_string(), icon.clone());
+        icon
+    }
+
+    fn persist_media(&self, key: &str, bytes: &[u8]) -> Result<String> {
+        self.media.persist(key, bytes)
+    }
+
+    fn read_media(&self, path: &str) -> Result<Vec<u8>> {
+        self.media.read(path)
+    }
+
+    fn list_media(&self) -> Result<Vec<String>> {
+        self.media.list()
+    }
+
+    fn remove_media(&self, path: &str) -> Result<()> {
+        self.media.remove(path)
+    }
+
+    fn clear_media(&self) -> Result<()> {
+        self.media.clear()
+    }
+
+    fn accessibility_trusted(&self, prompt: bool) -> bool {
+        paste::accessibility_trusted(prompt)
+    }
+
+    fn paste_to_app(&self, bundle_id: Option<&str>) -> Result<()> {
+        if !paste::accessibility_trusted(false) {
+            // 无权限：弹系统授权引导，用户可一键跳到「辅助功能」设置授权
+            paste::accessibility_trusted(true);
+            return Err(DomainError::Other(
+                "需在「系统设置 › 隐私与安全性 › 辅助功能」勾选 Operlith 后才能自动粘贴；内容已复制，可手动 cmd-V".into(),
+            ));
+        }
+        let bid = bundle_id
+            .ok_or_else(|| DomainError::NotFound("未记录到原应用，内容已复制到剪贴板".into()))?;
+        let target_pid = paste::activate_app(bid).ok_or_else(|| {
+            DomainError::NotFound("原应用已关闭或无法激活，内容已复制到剪贴板".into())
+        })?;
+        // 抽屉用 Floating 抢前台做中文输入，粘贴需先切回原应用，故延迟略大
+        paste::post_cmd_v_delayed(220, target_pid)
+    }
+
+    fn open_url(&self, url: &str) -> Result<()> {
+        workspace_app::open_url(url)
+    }
+
+    fn reveal_in_file_manager(&self, paths: &[String]) -> Result<()> {
+        workspace_app::reveal_in_finder(paths)
+    }
+
+    fn paths_exist(&self, paths: &[String]) -> bool {
+        !paths.is_empty() && paths.iter().all(|p| std::path::Path::new(p).exists())
+    }
+}

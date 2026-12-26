@@ -1,4 +1,4 @@
-# Ramag — 常用任务封装
+# Operlith — 常用任务封装
 # 默认 target 是 help，避免误触发耗时构建。
 
 .PHONY: help \
@@ -22,7 +22,7 @@ CARGO_COMPILE := powershell -NoProfile -ExecutionPolicy Bypass -File scripts/win
 endif
 
 help:
-	@printf "\033[1mRamag — 常用命令\033[0m\n\n"
+	@printf "\033[1mOperlith — 常用命令\033[0m\n\n"
 	@printf "  \033[36m开发\033[0m\n"
 	@printf "    cargo dev           运行 Debug 桌面应用（Windows/Linux/macOS 相同）\n"
 	@printf "    cargo dev-release   运行 Release 桌面应用（Windows/Linux/macOS 相同）\n"
@@ -44,7 +44,7 @@ help:
 	@printf "    make db-test-down   停止容器，保留数据卷与本地凭据\n"
 	@printf "    make db-test-clean  删除专用容器、数据卷与本地凭据\n"
 	@printf "\n  \033[36m打包（macOS）\033[0m\n"
-	@printf "    make dmg            当前架构：svg → icns → cargo build → Ramag.app → Ramag.dmg\n"
+	@printf "    make dmg            当前架构：svg → icns → cargo build → Operlith.app → Operlith.dmg\n"
 	@printf "    make dmg-x86        交叉编译 Intel mac\n"
 	@printf "    make dmg-arm64      交叉编译 Apple Silicon\n"
 	@printf "    make mac-package    验证并生成 ARM64 正式 DMG；对外 Release 走 Actions\n"
@@ -108,31 +108,31 @@ db-test-clean:
 # 脚本内部复用的数据库范围检查；下划线 target 不作为日常入口展示。
 _db-test-test:
 	$(CARGO_COMPILE) test --locked \
-		-p ramag-infra-mysql \
-		-p ramag-infra-postgres \
-		-p ramag-infra-redis \
-		-p ramag-infra-mongodb
+		-p operlith-infra-mysql \
+		-p operlith-infra-postgres \
+		-p operlith-infra-redis \
+		-p operlith-infra-mongodb
 
 _db-test-check:
 	$(CARGO_COMPILE) check --locked --all-targets \
-		-p ramag-infra-mysql \
-		-p ramag-infra-postgres \
-		-p ramag-infra-redis \
-		-p ramag-infra-mongodb
+		-p operlith-infra-mysql \
+		-p operlith-infra-postgres \
+		-p operlith-infra-redis \
+		-p operlith-infra-mongodb
 
 _db-test-clippy:
 	$(CARGO_COMPILE) -DenyWarnings clippy --locked --all-targets \
-		-p ramag-infra-mysql \
-		-p ramag-infra-postgres \
-		-p ramag-infra-redis \
-		-p ramag-infra-mongodb
+		-p operlith-infra-mysql \
+		-p operlith-infra-postgres \
+		-p operlith-infra-redis \
+		-p operlith-infra-mongodb
 
 _db-test-fmt:
 	$(CARGO_COMPILE) fmt \
-		-p ramag-infra-mysql \
-		-p ramag-infra-postgres \
-		-p ramag-infra-redis \
-		-p ramag-infra-mongodb \
+		-p operlith-infra-mysql \
+		-p operlith-infra-postgres \
+		-p operlith-infra-redis \
+		-p operlith-infra-mongodb \
 		-- --check
 
 # === 打包（macOS）====================================================

@@ -1,0 +1,101 @@
+[package]
+name = "operlith-bin"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Operlith 主二进制：注册 tools + 打开主窗口"
+
+[lints]
+workspace = true
+
+[features]
+# Keep profiling opt-in for both the production binary and the isolated UI
+# preview. The runtime still requires OPERLITH_UI_PROFILE=1.
+ui-profiling = ["operlith-ui/ui-profiling", "gpui-kit/profiler"]
+
+[[bin]]
+name = "operlith"
+path = "src/main.rs"
+
+[dependencies]
+operlith-domain = { workspace = true }
+operlith-app = { workspace = true }
+operlith-ui = { workspace = true }
+# dbclient 是统一连接入口，已 transitively 依赖 operlith-tool-redis；bin 不再直接依赖
+operlith-tool-dbclient = { workspace = true }
+operlith-tool-api = { workspace = true }
+operlith-tool-kafka = { workspace = true }
+operlith-tool-mqtt = { workspace = true }
+# bin 直接依赖 operlith-tool-mongodb 是为了拿 NewMongoQueryTab / RunMongoQuery / FormatMongoJson 这些 Action 类型来绑快捷键
+operlith-tool-mongodb = { workspace = true }
+operlith-tool-vcs = { workspace = true }
+operlith-tool-ssh = { workspace = true }
+operlith-tool-object-storage = { workspace = true }
+operlith-tool-container = { workspace = true }
+operlith-tool-system = { workspace = true }
+operlith-infra-mysql = { workspace = true }
+operlith-infra-postgres = { workspace = true }
+operlith-infra-sqlite = { workspace = true }
+operlith-infra-redis = { workspace = true }
+operlith-infra-mongodb = { workspace = true }
+operlith-infra-storage = { workspace = true }
+operlith-infra-git = { workspace = true }
+operlith-infra-tunnel = { workspace = true }
+operlith-infra-ssh = { workspace = true }
+operlith-infra-object-storage = { workspace = true }
+operlith-infra-update = { workspace = true }
+operlith-infra-kafka = { workspace = true, features = ["cmake-build"] }
+operlith-infra-mqtt = { workspace = true, features = ["native"] }
+operlith-infra-api = { workspace = true }
+operlith-infra-container-docker = { workspace = true }
+operlith-infra-container-registry = { workspace = true }
+
+# GPUI Kit
+gpui-kit = { workspace = true }
+
+# 异步
+tokio = { workspace = true }
+futures = { workspace = true }
+
+# 错误处理
+anyhow = { workspace = true }
+
+# Reqwest 使用 rustls-no-provider；组合根必须在创建任何 HTTP Client 前安装 ring。
+rustls = { workspace = true }
+
+# 日志
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+
+# Action 派生（Quit 菜单项需要）
+serde = { workspace = true }
+schemars = { workspace = true }
+
+# 日志文件路径（由 ProjectDirs 按平台定位）
+directories = { workspace = true }
+rfd = { workspace = true }
+
+# 剪贴板增强明确不进入 Linux 构建。
+[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
+operlith-tool-clipboard = { workspace = true }
+operlith-infra-clipboard = { workspace = true }
+
+# Windows 平台集成：系统托盘（Shell_NotifyIcon）+ 单实例（命名互斥体/事件）
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.57", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+# Windows exe 图标嵌入（build.rs 用；winresource 跨平台可编，仅 target=windows 时真正嵌入）
+[build-dependencies]
+winresource = "0.1"
+
+[dev-dependencies]
+async-trait = { workspace = true }

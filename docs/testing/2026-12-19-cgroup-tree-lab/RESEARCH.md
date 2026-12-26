@@ -1,12 +1,14 @@
-# ramag-platform：Rust/Linux cgroup v2 完整进程树回收研究
+# Rust/Linux cgroup v2 完整进程树回收研究
+
+本文保留当时的研究结果。产品名称和路径已按当前命名调整。实际环境、命令和资源名称见[原始研究记录](https://github.com/bruceblink/operlith/blob/a4926430eedf30275c794cbb647743a28cdf158a/docs/testing/2026-12-19-cgroup-tree-lab/RESEARCH.md)。
 
 日期：2026-12-19（北京时间）
 状态：独立研究完成；固定受控树原生实验通过；生产集成及阶段验收未完成。
 
 ## 1. 来源与既有证据
 
-- [ramag-platform PR #115](https://github.com/bruceblink/ramag-platform/pull/115)，2026-12-18 15:08:35（北京时间）合并，合并提交 `0d3a1cd8d63938ecf4f4bcbf314f23e6b28ce28f`。
-- [验收评论](https://github.com/bruceblink/ramag-platform/pull/115#issuecomment-7833144811)，核对候选 head `1322b34a2af82da82183cbd0fb10167c8206e6cc`、父提交 `019c328dc7172ec3a3a92d356580e71f31293a36`，受测树 `8717df7c1a848e08de8e50188ed77f80a58da910`。
+- [PR #115](https://github.com/bruceblink/operlith/pull/115) 于 2026-12-18 15:08:35（北京时间）合并，合并提交为 `0d3a1cd8d63938ecf4f4bcbf314f23e6b28ce28f`。
+- [验收评论](https://github.com/bruceblink/operlith/pull/115#issuecomment-7833144811)，核对候选 head `1322b34a2af82da82183cbd0fb10167c8206e6cc`、父提交 `019c328dc7172ec3a3a92d356580e71f31293a36`，受测树 `8717df7c1a848e08de8e50188ed77f80a58da910`。
 - 评论记载活跃密封专项 5/5、atomic 18/18、254 单测及 4 集成通过，Desktop CI 50233849977 与上一 PR 后置 CI 50233315125 四门禁通过。验收评论是对前轮记录的回读，不是当次重新执行专项。此次独立研究也未复跑上游测试。已只读查看原 Sprite 中的 isolated.log，显示 atomic 18/18 及隔离组清理记录。
 - PR 差异扩展固定活跃 Worker 的 lifeline 断开及撤销授权后 lifeline 断开，要求 CustodyUnavailable、无结果、原 pidfd 回收、cgroup.procs 空、无 retained owner、旧授权与新授权拒绝。健康保管情形仍允许明确的新授权恢复。PR 不证明生产 Launcher 或完整进程树回收，J1-A 与 PAP S4-B 保持开放。
 
@@ -41,7 +43,7 @@ populated 是递归存活进程占用状态。父组本地没有成员但子组�
 ## 3. 实验边界及方法
 
 本地会话 Linux 6.18.64 无 Rust 编译器且无 cgroup v2 挂载，未在该环境发起任何终止。
-实际选择既有 ramag-platform-dev Sprite：
+实际选择既有专用开发 Sprite。原始资源名称和环境配置见原始研究记录。
 - Linux 6.12.119-fly，x86_64，非 root uid 1001。
 - rustc 1.100.1，cargo 1.100.1，libc 0.2.191（锁文件固定）。
 - cgroup v2 可读写，既有实验委派目录为空（populated 0），无子组。
@@ -61,7 +63,7 @@ Rust 模型不调用内核终止接口。5 个测试通过：
 4. 对单次 fork 相对关闭/kill 的三种抽象顺序进行验证。
 5. 保管失效后不可重新授权，即使物理回收完成。
 
-第四项把成功的递归 kill 当作合同输入，不是内核模拟器。不能据此证明内核实现无竞争。模型中重新授权为建议约束，不是 ramag-platform 实际授权测试。
+第四项把成功的递归 kill 当作模型输入。模型无法证明内核实现无竞争。重新授权是建议约束，实际授权流程尚未测试。
 
 ## 5. 原生实验结果
 
@@ -80,7 +82,7 @@ Rust 模型不调用内核终止接口。5 个测试通过：
 
 质量检查：5 个 Rust 单测、cargo fmt --check、严格 Clippy（-D warnings）、离线构建通过。首次严格 Clippy 发现未读赋值和手工范围检查问题，已修复并重新运行全部检查。源码四项 SHA-256 与 Sprite 最终构建日志一致；本地日志验证脚本检查 30 次完整记录、六种场景、成员数、回收和删除，全部通过。原始日志来自实际命令结果；本地转存时去掉传输控制字符，不是新实验。
 
-## 6. 建议的 PAP / ramag-platform 回收协议
+## 6. 建议的 PAP 与工作站回收协议
 
 禁止把 PID 列表或当前目录路径作为可重新授权的凭据。可信 supervisor 应持有原始 pidfd、专用 cgroup 的稳定身份、独占子进程回收权及准入状态。
 
@@ -93,14 +95,14 @@ Rust 模型不调用内核终止接口。5 个测试通过：
 6. Recovered：只有准入关闭、kill 成功、递归无存活进程、全部预期 wait 权限内的后代回收、无观察失败时确认物理回收。再核查保管连续性、授权代次、输出状态，决定是否允许新授权。已经确认保管失效的实例不可重新授权；物理回收与授权恢复分离。
 7. RecoveryBlocked：保留句柄、所属作用域及错误证据，不重新准入，不发布成功结果。通过受控可信恢复流程处理。
 
-生产候选应使用目录 FD/稳定对象身份，避免路径替换、重复绑定等问题；本实验使用路径是因为 scope 新建、封闭且无外部干扰，不构成生产安全证明。需要将双流 EOF、结果发布检查及 ramag 已有 CustodyFence 放入协议联合验收，但本实验未修改或调用该生产实现。
+生产候选应使用目录 FD/稳定对象身份，避免路径替换、重复绑定等问题；本实验使用路径是因为 scope 新建、封闭且无外部干扰，不构成生产安全证明。需要将双流 EOF、结果发布检查及 operlith 已有 CustodyFence 放入协议联合验收，但本实验未修改或调用该生产实现。
 
 ## 7. 仍未完成的验证
 
 - 不可信程序主动迁移、可信启动与准入竞争、独立托管者崩溃重启、PID namespace、原子 clone3 启动、pidfd 跨进程移交、目录 FD 路径替换防护。
 - 真正的内核 fork/kill 同时发生：本次观测仅为受控顺序和释放竞争，未加内核 tracing；未来可在专用组内扩大样本并验证实际事件顺序。
 - threaded cgroup、接口不可用、权限失败、D-state 排空超时、并发外部迁入、异常清理、EINTR 处理、部分失败的生产事务回滚。实验代码的错误清理是尽力而为，不是正式恢复协议。
-- 未测试 pidfd poll 或 cgroup.events 通知机制，未验证实际 ramag/PAP 授权状态接入、完整生产任务族、内核版本兼容矩阵。
+- 未测试 pidfd poll 或 cgroup.events 通知机制，未验证实际 operlith/PAP 授权状态接入、完整生产任务族、内核版本兼容矩阵。
 - 未修改任何远程 Git 仓库、生产权限或阶段门禁。J1-A 与 PAP S4-B 保持开放。
 
 ## 8. 复跑与证据

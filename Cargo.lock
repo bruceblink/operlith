@@ -8105,6 +8105,727 @@ dependencies = [
 ]
 
 [[package]]
+name = "operlith-app"
+version = "0.11.0"
+dependencies = [
+ "aes-gcm",
+ "async-compression",
+ "async-std",
+ "async-tar",
+ "async-trait",
+ "base64 0.22.1",
+ "chrono",
+ "futures",
+ "hex",
+ "http",
+ "image",
+ "libc",
+ "operlith-domain",
+ "operlith-infra-mongodb",
+ "operlith-infra-mysql",
+ "operlith-infra-object-storage",
+ "operlith-infra-postgres",
+ "operlith-infra-redis",
+ "operlith-infra-sqlite",
+ "operlith-infra-storage",
+ "operlith-infra-system",
+ "parking_lot",
+ "pbkdf2 0.12.2",
+ "reqwest 0.13.4",
+ "ring",
+ "rustls",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "smol",
+ "tempfile",
+ "thiserror 2.0.18",
+ "tokio",
+ "tracing",
+ "url",
+ "windows 0.57.0",
+]
+
+[[package]]
+name = "operlith-bin"
+version = "0.11.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "directories",
+ "futures",
+ "gpui-kit",
+ "operlith-app",
+ "operlith-domain",
+ "operlith-infra-api",
+ "operlith-infra-clipboard",
+ "operlith-infra-container-docker",
+ "operlith-infra-container-registry",
+ "operlith-infra-git",
+ "operlith-infra-kafka",
+ "operlith-infra-mongodb",
+ "operlith-infra-mqtt",
+ "operlith-infra-mysql",
+ "operlith-infra-object-storage",
+ "operlith-infra-postgres",
+ "operlith-infra-redis",
+ "operlith-infra-sqlite",
+ "operlith-infra-ssh",
+ "operlith-infra-storage",
+ "operlith-infra-tunnel",
+ "operlith-infra-update",
+ "operlith-tool-api",
+ "operlith-tool-clipboard",
+ "operlith-tool-container",
+ "operlith-tool-dbclient",
+ "operlith-tool-kafka",
+ "operlith-tool-mongodb",
+ "operlith-tool-mqtt",
+ "operlith-tool-object-storage",
+ "operlith-tool-ssh",
+ "operlith-tool-system",
+ "operlith-tool-vcs",
+ "operlith-ui",
+ "rfd",
+ "rustls",
+ "schemars",
+ "serde",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "windows 0.57.0",
+ "winresource",
+]
+
+[[package]]
+name = "operlith-domain"
+version = "0.11.0"
+dependencies = [
+ "async-channel 2.5.0",
+ "async-trait",
+ "chrono",
+ "regex",
+ "semver",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.18",
+ "url",
+ "uuid",
+ "zeroize",
+]
+
+[[package]]
+name = "operlith-infra-api"
+version = "0.11.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "bytes",
+ "http",
+ "hyper-util",
+ "operlith-domain",
+ "prost 0.14.4",
+ "prost-reflect",
+ "prost-types",
+ "protox",
+ "reqwest 0.13.4",
+ "rustls",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-stream",
+ "tonic",
+ "tonic-prost",
+ "tonic-prost-build",
+ "tonic-reflection",
+]
+
+[[package]]
+name = "operlith-infra-clipboard"
+version = "0.11.0"
+dependencies = [
+ "async-channel 2.5.0",
+ "cocoa",
+ "core-foundation 0.10.0",
+ "core-graphics",
+ "directories",
+ "image",
+ "objc",
+ "operlith-domain",
+ "parking_lot",
+ "tracing",
+ "windows 0.57.0",
+]
+
+[[package]]
+name = "operlith-infra-container-docker"
+version = "0.11.0"
+dependencies = [
+ "async-std",
+ "async-trait",
+ "bollard",
+ "chrono",
+ "futures",
+ "hyper",
+ "hyper-util",
+ "operlith-domain",
+ "serde",
+ "serde_json",
+ "smol",
+ "tokio",
+ "tracing",
+ "url",
+]
+
+[[package]]
+name = "operlith-infra-container-registry"
+version = "0.11.0"
+dependencies = [
+ "async-trait",
+ "operlith-domain",
+ "reqwest 0.13.4",
+ "rustls",
+ "serde",
+ "serde_json",
+ "smol",
+ "tracing",
+ "url",
+]
+
+[[package]]
+name = "operlith-infra-git"
+version = "0.11.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "dashmap",
+ "dunce",
+ "futures",
+ "gix",
+ "operlith-domain",
+ "parking_lot",
+ "tempfile",
+ "tracing",
+]
+
+[[package]]
+name = "operlith-infra-kafka"
+version = "0.11.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "operlith-domain",
+ "rdkafka",
+ "regex",
+ "reqwest 0.13.4",
+ "rskafka",
+ "rustls",
+ "serde_json",
+ "smol",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "operlith-infra-mongodb"
+version = "0.11.0"
+dependencies = [
+ "async-trait",
+ "bson",
+ "dashmap",
+ "futures",
+ "mongodb",
+ "once_cell",
+ "operlith-domain",
+ "operlith-infra-tunnel",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "operlith-infra-mqtt"
+version = "0.11.0"
+dependencies = [
+ "async-channel 2.5.0",
+ "async-trait",
+ "bytes",
+ "chrono",
+ "operlith-domain",
+ "oximqtt",
+ "rumqttc",
+ "serde_json",
+ "smol",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "operlith-infra-mysql"
+version = "0.11.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "operlith-domain",
+ "operlith-infra-sql-shared",
+ "operlith-infra-tunnel",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "operlith-infra-object-storage"
+version = "0.11.0"
+dependencies = [
+ "async-trait",
+ "bytes",
+ "chrono",
+ "futures",
+ "http",
+ "opendal",
+ "opendal-http-transport-reqwest",
+ "operlith-domain",
+ "parking_lot",
+ "reqsign-aliyun-oss",
+ "reqsign-core",
+ "reqwest 0.13.4",
+ "rustls",
+ "serde",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "uuid",
+ "windows 0.57.0",
+]
+
+[[package]]
+name = "operlith-infra-postgres"
+version = "0.11.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "operlith-domain",
+ "operlith-infra-sql-shared",
+ "operlith-infra-tunnel",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "operlith-infra-redis"
+version = "0.11.0"
+dependencies = [
+ "async-trait",
+ "dashmap",
+ "futures",
+ "once_cell",
+ "operlith-domain",
+ "operlith-infra-tunnel",
+ "redis",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "operlith-infra-sql-shared"
+version = "0.11.0"
+dependencies = [
+ "async-trait",
+ "dashmap",
+ "futures",
+ "once_cell",
+ "operlith-domain",
+ "operlith-infra-tunnel",
+ "sqlx",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "operlith-infra-sqlite"
+version = "0.11.0"
+dependencies = [
+ "async-trait",
+ "operlith-domain",
+ "operlith-infra-sql-shared",
+ "operlith-infra-tunnel",
+ "sqlx",
+ "tempfile",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "operlith-infra-ssh"
+version = "0.11.0"
+dependencies = [
+ "async-compression",
+ "async-std",
+ "async-tar",
+ "async-trait",
+ "chrono",
+ "dunce",
+ "futures",
+ "once_cell",
+ "operlith-domain",
+ "parking_lot",
+ "reqwest 0.13.4",
+ "russh-sftp",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "uuid",
+ "windows 0.57.0",
+ "zeroize",
+]
+
+[[package]]
+name = "operlith-infra-storage"
+version = "0.11.0"
+dependencies = [
+ "aes-gcm",
+ "async-trait",
+ "chrono",
+ "directories",
+ "futures",
+ "hex",
+ "keyring",
+ "operlith-domain",
+ "parking_lot",
+ "rand 0.9.4",
+ "rayon",
+ "redb",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "siphasher",
+ "tempfile",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "operlith-infra-system"
+version = "0.11.0"
+dependencies = [
+ "hmac 0.12.1",
+ "libc",
+ "libloading",
+ "nvml-wrapper",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sysinfo 0.38.4",
+ "windows 0.58.0",
+]
+
+[[package]]
+name = "operlith-infra-tunnel"
+version = "0.11.0"
+dependencies = [
+ "operlith-domain",
+ "tracing",
+]
+
+[[package]]
+name = "operlith-infra-update"
+version = "0.11.0"
+dependencies = [
+ "async-trait",
+ "directories",
+ "hex",
+ "operlith-domain",
+ "qbsdiff",
+ "reqwest 0.13.4",
+ "rustls",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "operlith-system-model"
+version = "0.11.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "operlith-terminal"
+version = "0.11.0"
+dependencies = [
+ "alacritty_terminal",
+ "gpui-kit",
+ "parking_lot",
+ "tracing",
+]
+
+[[package]]
+name = "operlith-tool-api"
+version = "0.11.0"
+dependencies = [
+ "async-channel 2.5.0",
+ "async-trait",
+ "futures",
+ "gpui-kit",
+ "operlith-app",
+ "operlith-domain",
+ "operlith-infra-api",
+ "operlith-infra-storage",
+ "operlith-ui",
+ "protox",
+ "rfd",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "operlith-tool-clipboard"
+version = "0.11.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "gpui-kit",
+ "operlith-app",
+ "operlith-domain",
+ "operlith-ui",
+ "schemars",
+ "serde",
+ "tracing",
+]
+
+[[package]]
+name = "operlith-tool-container"
+version = "0.11.0"
+dependencies = [
+ "async-channel 2.5.0",
+ "async-trait",
+ "chrono",
+ "gpui-kit",
+ "operlith-app",
+ "operlith-domain",
+ "operlith-ui",
+ "rfd",
+]
+
+[[package]]
+name = "operlith-tool-dbclient"
+version = "0.11.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "chrono",
+ "futures",
+ "gpui-kit",
+ "hex",
+ "lsp-types",
+ "operlith-app",
+ "operlith-domain",
+ "operlith-infra-mongodb",
+ "operlith-infra-redis",
+ "operlith-infra-sql-shared",
+ "operlith-infra-sqlite",
+ "operlith-tool-mongodb",
+ "operlith-tool-redis",
+ "operlith-ui",
+ "parking_lot",
+ "rfd",
+ "ropey",
+ "schemars",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "smol",
+ "sqlformat",
+ "tracing",
+]
+
+[[package]]
+name = "operlith-tool-kafka"
+version = "0.11.0"
+dependencies = [
+ "async-channel 2.5.0",
+ "async-trait",
+ "base64 0.22.1",
+ "chrono",
+ "futures",
+ "gpui-kit",
+ "operlith-app",
+ "operlith-domain",
+ "operlith-ui",
+ "rfd",
+ "serde",
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
+name = "operlith-tool-mongodb"
+version = "0.11.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "chrono",
+ "futures",
+ "gpui-kit",
+ "lsp-types",
+ "operlith-app",
+ "operlith-domain",
+ "operlith-infra-mongodb",
+ "operlith-ui",
+ "parking_lot",
+ "rfd",
+ "ropey",
+ "schemars",
+ "serde",
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
+name = "operlith-tool-mqtt"
+version = "0.11.0"
+dependencies = [
+ "async-channel 2.5.0",
+ "async-trait",
+ "base64 0.22.1",
+ "chrono",
+ "gpui-kit",
+ "hex",
+ "operlith-app",
+ "operlith-domain",
+ "operlith-ui",
+ "serde_json",
+]
+
+[[package]]
+name = "operlith-tool-object-storage"
+version = "0.11.0"
+dependencies = [
+ "async-trait",
+ "gpui-kit",
+ "operlith-app",
+ "operlith-domain",
+ "operlith-ui",
+ "rfd",
+ "schemars",
+ "serde",
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
+name = "operlith-tool-redis"
+version = "0.11.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "base64 0.22.1",
+ "flate2",
+ "futures",
+ "gpui-kit",
+ "lsp-types",
+ "operlith-app",
+ "operlith-domain",
+ "operlith-ui",
+ "rfd",
+ "ropey",
+ "schemars",
+ "serde",
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
+name = "operlith-tool-ssh"
+version = "0.11.0"
+dependencies = [
+ "async-trait",
+ "gpui-kit",
+ "operlith-app",
+ "operlith-domain",
+ "operlith-terminal",
+ "operlith-ui",
+ "rfd",
+ "schemars",
+ "serde",
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
+name = "operlith-tool-system"
+version = "0.11.0"
+dependencies = [
+ "gpui-kit",
+ "operlith-domain",
+ "operlith-infra-system",
+ "operlith-system-model",
+ "operlith-ui",
+ "parking_lot",
+ "serde",
+ "serde_json",
+ "smol",
+]
+
+[[package]]
+name = "operlith-tool-vcs"
+version = "0.11.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "futures",
+ "gpui-kit",
+ "notify 7.0.0",
+ "operlith-app",
+ "operlith-domain",
+ "operlith-ui",
+ "rfd",
+ "ropey",
+ "schemars",
+ "serde",
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
+name = "operlith-ui"
+version = "0.11.0"
+dependencies = [
+ "async-trait",
+ "futures",
+ "gpui-kit",
+ "operlith-app",
+ "operlith-domain",
+ "operlith-infra-ssh",
+ "operlith-infra-storage",
+ "parking_lot",
+ "rfd",
+ "rust-embed",
+ "schemars",
+ "serde",
+ "serde_json",
+ "smol",
+ "tracing",
+ "url",
+]
+
+[[package]]
 name = "option-ext"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9210,727 +9931,6 @@ name = "radium"
 version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dc33ff2d4973d518d823d61aa239014831e521c75da58e3df4840d3f47749d09"
-
-[[package]]
-name = "ramag-app"
-version = "0.11.0"
-dependencies = [
- "aes-gcm",
- "async-compression",
- "async-std",
- "async-tar",
- "async-trait",
- "base64 0.22.1",
- "chrono",
- "futures",
- "hex",
- "http",
- "image",
- "libc",
- "parking_lot",
- "pbkdf2 0.12.2",
- "ramag-domain",
- "ramag-infra-mongodb",
- "ramag-infra-mysql",
- "ramag-infra-object-storage",
- "ramag-infra-postgres",
- "ramag-infra-redis",
- "ramag-infra-sqlite",
- "ramag-infra-storage",
- "ramag-infra-system",
- "reqwest 0.13.4",
- "ring",
- "rustls",
- "semver",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "smol",
- "tempfile",
- "thiserror 2.0.18",
- "tokio",
- "tracing",
- "url",
- "windows 0.57.0",
-]
-
-[[package]]
-name = "ramag-bin"
-version = "0.11.0"
-dependencies = [
- "anyhow",
- "async-trait",
- "directories",
- "futures",
- "gpui-kit",
- "ramag-app",
- "ramag-domain",
- "ramag-infra-api",
- "ramag-infra-clipboard",
- "ramag-infra-container-docker",
- "ramag-infra-container-registry",
- "ramag-infra-git",
- "ramag-infra-kafka",
- "ramag-infra-mongodb",
- "ramag-infra-mqtt",
- "ramag-infra-mysql",
- "ramag-infra-object-storage",
- "ramag-infra-postgres",
- "ramag-infra-redis",
- "ramag-infra-sqlite",
- "ramag-infra-ssh",
- "ramag-infra-storage",
- "ramag-infra-tunnel",
- "ramag-infra-update",
- "ramag-tool-api",
- "ramag-tool-clipboard",
- "ramag-tool-container",
- "ramag-tool-dbclient",
- "ramag-tool-kafka",
- "ramag-tool-mongodb",
- "ramag-tool-mqtt",
- "ramag-tool-object-storage",
- "ramag-tool-ssh",
- "ramag-tool-system",
- "ramag-tool-vcs",
- "ramag-ui",
- "rfd",
- "rustls",
- "schemars",
- "serde",
- "tokio",
- "tracing",
- "tracing-subscriber",
- "windows 0.57.0",
- "winresource",
-]
-
-[[package]]
-name = "ramag-domain"
-version = "0.11.0"
-dependencies = [
- "async-channel 2.5.0",
- "async-trait",
- "chrono",
- "regex",
- "semver",
- "serde",
- "serde_json",
- "thiserror 2.0.18",
- "url",
- "uuid",
- "zeroize",
-]
-
-[[package]]
-name = "ramag-infra-api"
-version = "0.11.0"
-dependencies = [
- "async-trait",
- "base64 0.22.1",
- "bytes",
- "http",
- "hyper-util",
- "prost 0.14.4",
- "prost-reflect",
- "prost-types",
- "protox",
- "ramag-domain",
- "reqwest 0.13.4",
- "rustls",
- "serde",
- "serde_json",
- "tokio",
- "tokio-stream",
- "tonic",
- "tonic-prost",
- "tonic-prost-build",
- "tonic-reflection",
-]
-
-[[package]]
-name = "ramag-infra-clipboard"
-version = "0.11.0"
-dependencies = [
- "async-channel 2.5.0",
- "cocoa",
- "core-foundation 0.10.0",
- "core-graphics",
- "directories",
- "image",
- "objc",
- "parking_lot",
- "ramag-domain",
- "tracing",
- "windows 0.57.0",
-]
-
-[[package]]
-name = "ramag-infra-container-docker"
-version = "0.11.0"
-dependencies = [
- "async-std",
- "async-trait",
- "bollard",
- "chrono",
- "futures",
- "hyper",
- "hyper-util",
- "ramag-domain",
- "serde",
- "serde_json",
- "smol",
- "tokio",
- "tracing",
- "url",
-]
-
-[[package]]
-name = "ramag-infra-container-registry"
-version = "0.11.0"
-dependencies = [
- "async-trait",
- "ramag-domain",
- "reqwest 0.13.4",
- "rustls",
- "serde",
- "serde_json",
- "smol",
- "tracing",
- "url",
-]
-
-[[package]]
-name = "ramag-infra-git"
-version = "0.11.0"
-dependencies = [
- "async-trait",
- "chrono",
- "dashmap",
- "dunce",
- "futures",
- "gix",
- "parking_lot",
- "ramag-domain",
- "tempfile",
- "tracing",
-]
-
-[[package]]
-name = "ramag-infra-kafka"
-version = "0.11.0"
-dependencies = [
- "async-trait",
- "chrono",
- "ramag-domain",
- "rdkafka",
- "regex",
- "reqwest 0.13.4",
- "rskafka",
- "rustls",
- "serde_json",
- "smol",
- "tokio",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "ramag-infra-mongodb"
-version = "0.11.0"
-dependencies = [
- "async-trait",
- "bson",
- "dashmap",
- "futures",
- "mongodb",
- "once_cell",
- "ramag-domain",
- "ramag-infra-tunnel",
- "serde_json",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "ramag-infra-mqtt"
-version = "0.11.0"
-dependencies = [
- "async-channel 2.5.0",
- "async-trait",
- "bytes",
- "chrono",
- "oximqtt",
- "ramag-domain",
- "rumqttc",
- "serde_json",
- "smol",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "ramag-infra-mysql"
-version = "0.11.0"
-dependencies = [
- "async-trait",
- "chrono",
- "ramag-domain",
- "ramag-infra-sql-shared",
- "ramag-infra-tunnel",
- "serde_json",
- "sqlx",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "ramag-infra-object-storage"
-version = "0.11.0"
-dependencies = [
- "async-trait",
- "bytes",
- "chrono",
- "futures",
- "http",
- "opendal",
- "opendal-http-transport-reqwest",
- "parking_lot",
- "ramag-domain",
- "reqsign-aliyun-oss",
- "reqsign-core",
- "reqwest 0.13.4",
- "rustls",
- "serde",
- "tempfile",
- "tokio",
- "tracing",
- "uuid",
- "windows 0.57.0",
-]
-
-[[package]]
-name = "ramag-infra-postgres"
-version = "0.11.0"
-dependencies = [
- "async-trait",
- "chrono",
- "ramag-domain",
- "ramag-infra-sql-shared",
- "ramag-infra-tunnel",
- "serde_json",
- "sqlx",
- "tokio",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "ramag-infra-redis"
-version = "0.11.0"
-dependencies = [
- "async-trait",
- "dashmap",
- "futures",
- "once_cell",
- "ramag-domain",
- "ramag-infra-tunnel",
- "redis",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "ramag-infra-sql-shared"
-version = "0.11.0"
-dependencies = [
- "async-trait",
- "dashmap",
- "futures",
- "once_cell",
- "ramag-domain",
- "ramag-infra-tunnel",
- "sqlx",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "ramag-infra-sqlite"
-version = "0.11.0"
-dependencies = [
- "async-trait",
- "ramag-domain",
- "ramag-infra-sql-shared",
- "ramag-infra-tunnel",
- "sqlx",
- "tempfile",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "ramag-infra-ssh"
-version = "0.11.0"
-dependencies = [
- "async-compression",
- "async-std",
- "async-tar",
- "async-trait",
- "chrono",
- "dunce",
- "futures",
- "once_cell",
- "parking_lot",
- "ramag-domain",
- "reqwest 0.13.4",
- "russh-sftp",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "tracing",
- "uuid",
- "windows 0.57.0",
- "zeroize",
-]
-
-[[package]]
-name = "ramag-infra-storage"
-version = "0.11.0"
-dependencies = [
- "aes-gcm",
- "async-trait",
- "chrono",
- "directories",
- "futures",
- "hex",
- "keyring",
- "parking_lot",
- "ramag-domain",
- "rand 0.9.4",
- "rayon",
- "redb",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "siphasher",
- "tempfile",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "ramag-infra-system"
-version = "0.11.0"
-dependencies = [
- "hmac 0.12.1",
- "libc",
- "libloading",
- "nvml-wrapper",
- "rustix",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "sysinfo 0.38.4",
- "windows 0.58.0",
-]
-
-[[package]]
-name = "ramag-infra-tunnel"
-version = "0.11.0"
-dependencies = [
- "ramag-domain",
- "tracing",
-]
-
-[[package]]
-name = "ramag-infra-update"
-version = "0.11.0"
-dependencies = [
- "async-trait",
- "directories",
- "hex",
- "qbsdiff",
- "ramag-domain",
- "reqwest 0.13.4",
- "rustls",
- "semver",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tempfile",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "ramag-system-model"
-version = "0.11.0"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "ramag-terminal"
-version = "0.11.0"
-dependencies = [
- "alacritty_terminal",
- "gpui-kit",
- "parking_lot",
- "tracing",
-]
-
-[[package]]
-name = "ramag-tool-api"
-version = "0.11.0"
-dependencies = [
- "async-channel 2.5.0",
- "async-trait",
- "futures",
- "gpui-kit",
- "protox",
- "ramag-app",
- "ramag-domain",
- "ramag-infra-api",
- "ramag-infra-storage",
- "ramag-ui",
- "rfd",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
-name = "ramag-tool-clipboard"
-version = "0.11.0"
-dependencies = [
- "async-trait",
- "chrono",
- "gpui-kit",
- "ramag-app",
- "ramag-domain",
- "ramag-ui",
- "schemars",
- "serde",
- "tracing",
-]
-
-[[package]]
-name = "ramag-tool-container"
-version = "0.11.0"
-dependencies = [
- "async-channel 2.5.0",
- "async-trait",
- "chrono",
- "gpui-kit",
- "ramag-app",
- "ramag-domain",
- "ramag-ui",
- "rfd",
-]
-
-[[package]]
-name = "ramag-tool-dbclient"
-version = "0.11.0"
-dependencies = [
- "anyhow",
- "async-trait",
- "chrono",
- "futures",
- "gpui-kit",
- "hex",
- "lsp-types",
- "parking_lot",
- "ramag-app",
- "ramag-domain",
- "ramag-infra-mongodb",
- "ramag-infra-redis",
- "ramag-infra-sql-shared",
- "ramag-infra-sqlite",
- "ramag-tool-mongodb",
- "ramag-tool-redis",
- "ramag-ui",
- "rfd",
- "ropey",
- "schemars",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "smol",
- "sqlformat",
- "tracing",
-]
-
-[[package]]
-name = "ramag-tool-kafka"
-version = "0.11.0"
-dependencies = [
- "async-channel 2.5.0",
- "async-trait",
- "base64 0.22.1",
- "chrono",
- "futures",
- "gpui-kit",
- "ramag-app",
- "ramag-domain",
- "ramag-ui",
- "rfd",
- "serde",
- "serde_json",
- "tracing",
-]
-
-[[package]]
-name = "ramag-tool-mongodb"
-version = "0.11.0"
-dependencies = [
- "anyhow",
- "async-trait",
- "chrono",
- "futures",
- "gpui-kit",
- "lsp-types",
- "parking_lot",
- "ramag-app",
- "ramag-domain",
- "ramag-infra-mongodb",
- "ramag-ui",
- "rfd",
- "ropey",
- "schemars",
- "serde",
- "serde_json",
- "tracing",
-]
-
-[[package]]
-name = "ramag-tool-mqtt"
-version = "0.11.0"
-dependencies = [
- "async-channel 2.5.0",
- "async-trait",
- "base64 0.22.1",
- "chrono",
- "gpui-kit",
- "hex",
- "ramag-app",
- "ramag-domain",
- "ramag-ui",
- "serde_json",
-]
-
-[[package]]
-name = "ramag-tool-object-storage"
-version = "0.11.0"
-dependencies = [
- "async-trait",
- "gpui-kit",
- "ramag-app",
- "ramag-domain",
- "ramag-ui",
- "rfd",
- "schemars",
- "serde",
- "serde_json",
- "tracing",
-]
-
-[[package]]
-name = "ramag-tool-redis"
-version = "0.11.0"
-dependencies = [
- "anyhow",
- "async-trait",
- "base64 0.22.1",
- "flate2",
- "futures",
- "gpui-kit",
- "lsp-types",
- "ramag-app",
- "ramag-domain",
- "ramag-ui",
- "rfd",
- "ropey",
- "schemars",
- "serde",
- "serde_json",
- "tracing",
-]
-
-[[package]]
-name = "ramag-tool-ssh"
-version = "0.11.0"
-dependencies = [
- "async-trait",
- "gpui-kit",
- "ramag-app",
- "ramag-domain",
- "ramag-terminal",
- "ramag-ui",
- "rfd",
- "schemars",
- "serde",
- "serde_json",
- "tracing",
-]
-
-[[package]]
-name = "ramag-tool-system"
-version = "0.11.0"
-dependencies = [
- "gpui-kit",
- "parking_lot",
- "ramag-domain",
- "ramag-infra-system",
- "ramag-system-model",
- "ramag-ui",
- "serde",
- "serde_json",
- "smol",
-]
-
-[[package]]
-name = "ramag-tool-vcs"
-version = "0.11.0"
-dependencies = [
- "async-trait",
- "chrono",
- "futures",
- "gpui-kit",
- "notify 7.0.0",
- "ramag-app",
- "ramag-domain",
- "ramag-ui",
- "rfd",
- "ropey",
- "schemars",
- "serde",
- "serde_json",
- "tracing",
-]
-
-[[package]]
-name = "ramag-ui"
-version = "0.11.0"
-dependencies = [
- "async-trait",
- "futures",
- "gpui-kit",
- "parking_lot",
- "ramag-app",
- "ramag-domain",
- "ramag-infra-ssh",
- "ramag-infra-storage",
- "rfd",
- "rust-embed",
- "schemars",
- "serde",
- "serde_json",
- "smol",
- "tracing",
- "url",
-]
 
 [[package]]
 name = "rand"

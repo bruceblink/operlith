@@ -22,8 +22,8 @@ jq -e --arg tag "$tag" --argjson draft "$draft" --argjson pre "$prerelease" \
 for asset in "$@"; do
     [[ -f "$asset" ]]
     name=$(basename "$asset")
-    read -r hash _ < <(sha256sum -- "$asset")
-    size=$(stat --format='%s' -- "$asset")
+    read -r hash _ < <(shasum -a 256 "$asset")
+    size=$(wc -c < "$asset" | tr -d '[:space:]')
     [[ "$size" -gt 0 ]]
     jq -e --arg name "$name" --arg digest "sha256:$hash" --argjson size "$size" '
         [.assets[] | select(.name == $name)] |

@@ -15,26 +15,26 @@ $ComposeFile = Join-Path $ScriptDirectory "compose.yaml"
 $DockerComposeFile = $ComposeFile
 $FixtureFile = Join-Path $ScriptDirectory "fixtures\messages.txt"
 $ToolchainScript = Join-Path $ScriptDirectory "..\windows\msvc-toolchain.ps1"
-$ProjectName = "ramag-kafka-test"
-$ContainerName = "ramag-kafka-test"
-$ConnectContainerName = "ramag-kafka-connect-test"
-$MetricsContainerName = "ramag-kafka-metrics-test"
-$KsqlDbContainerName = "ramag-kafka-ksqldb-test"
-$SchemaRegistryContainerName = "ramag-kafka-schema-registry-test"
+$ProjectName = "operlith-kafka-test"
+$ContainerName = "operlith-kafka-test"
+$ConnectContainerName = "operlith-kafka-connect-test"
+$MetricsContainerName = "operlith-kafka-metrics-test"
+$KsqlDbContainerName = "operlith-kafka-ksqldb-test"
+$SchemaRegistryContainerName = "operlith-kafka-schema-registry-test"
 $BootstrapServers = "127.0.0.1:19092"
 $ConnectEndpoint = "http://127.0.0.1:18083"
 $MetricsEndpoint = "http://127.0.0.1:19100/metrics"
 $BrokerMetricsEndpoint = "http://127.0.0.1:19101/metrics"
 $KsqlDbEndpoint = "http://127.0.0.1:18088"
 $SchemaRegistryEndpoint = "http://127.0.0.1:18081"
-$TopicName = "ramag.integration.messages"
+$TopicName = "operlith.integration.messages"
 $script:WslKeepAliveProcess = $null
 $DockerLifecycleScript = Join-Path $RepositoryRoot "scripts\windows\docker-test-lifecycle.ps1"
 $DockerTestContainers = @(
     $ContainerName,
     $ConnectContainerName,
     $MetricsContainerName,
-    "ramag-kafka-jmx-exporter-test",
+    "operlith-kafka-jmx-exporter-test",
     $KsqlDbContainerName,
     $SchemaRegistryContainerName
 )
@@ -118,14 +118,14 @@ function Get-UiTopicDefinitions {
     # Keep a few semantic topics for visual cases, then add enough list rows to
     # exercise the left Topic pane, pagination, narrow widths, and its scrollbar.
     @(
-        [pscustomobject]@{ Name = "ramag.ui.empty"; Partitions = 1 }
-        [pscustomobject]@{ Name = "ramag.ui.short"; Partitions = 2 }
-        [pscustomobject]@{ Name = "ramag.ui.partition-heavy"; Partitions = 12 }
-        [pscustomobject]@{ Name = "ramag.ui.long-topic-name-for-responsive-layout-check"; Partitions = 3 }
+        [pscustomobject]@{ Name = "operlith.ui.empty"; Partitions = 1 }
+        [pscustomobject]@{ Name = "operlith.ui.short"; Partitions = 2 }
+        [pscustomobject]@{ Name = "operlith.ui.partition-heavy"; Partitions = 12 }
+        [pscustomobject]@{ Name = "operlith.ui.long-topic-name-for-responsive-layout-check"; Partitions = 3 }
     )
     for ($index = 1; $index -le 56; $index++) {
         [pscustomobject]@{
-            Name = "ramag.ui.list-{0:D2}" -f $index
+            Name = "operlith.ui.list-{0:D2}" -f $index
             Partitions = 1
         }
     }
@@ -272,21 +272,21 @@ function Wait-MetricsHealthy {
 
 function Wait-BrokerMetricsHealthy {
     for ($attempt = 1; $attempt -le 60; $attempt++) {
-        $health = (& docker inspect --format "{{.State.Health.Status}}" "ramag-kafka-jmx-exporter-test" 2>$null | Out-String).Trim()
-        $state = (& docker inspect --format "{{.State.Status}}" "ramag-kafka-jmx-exporter-test" 2>$null | Out-String).Trim()
+        $health = (& docker inspect --format "{{.State.Health.Status}}" "operlith-kafka-jmx-exporter-test" 2>$null | Out-String).Trim()
+        $state = (& docker inspect --format "{{.State.Status}}" "operlith-kafka-jmx-exporter-test" 2>$null | Out-String).Trim()
 
         if ($health -eq "healthy") {
             Write-TestLog "Kafka JMX exporter container is healthy."
             return
         }
         if ($state -eq "exited" -or $state -eq "dead") {
-            $logs = (& docker logs "ramag-kafka-jmx-exporter-test" 2>&1 | Out-String -ErrorAction SilentlyContinue).Trim()
+            $logs = (& docker logs "operlith-kafka-jmx-exporter-test" 2>&1 | Out-String -ErrorAction SilentlyContinue).Trim()
             throw "Kafka JMX exporter container stopped before becoming healthy.`n$logs"
         }
         Start-Sleep -Seconds 2
     }
 
-    $logs = (& docker logs "ramag-kafka-jmx-exporter-test" 2>&1 | Out-String -ErrorAction SilentlyContinue).Trim()
+    $logs = (& docker logs "operlith-kafka-jmx-exporter-test" 2>&1 | Out-String -ErrorAction SilentlyContinue).Trim()
     throw "Kafka JMX exporter health check timed out.`n$logs"
 }
 
@@ -331,7 +331,7 @@ function Wait-SchemaRegistryHealthy {
 }
 
 function Start-KafkaCompose {
-    $imageInspectArguments = @("image", "inspect", "ramag-kafka-jmx-exporter:1.6.0")
+    $imageInspectArguments = @("image", "inspect", "operlith-kafka-jmx-exporter:1.6.0")
     $previousErrorActionPreference = $ErrorActionPreference
     try {
         $ErrorActionPreference = "Continue"
@@ -351,7 +351,7 @@ function Start-KafkaCompose {
 }
 
 function Ensure-Healthy {
-    Repair-RamagDockerTestContainers `
+    Repair-OperlithDockerTestContainers `
         -ContainerNames $DockerTestContainers `
         -LogPrefix "kafka-test" | Out-Null
     for ($attemptNumber = 1; $attemptNumber -le 2; $attemptNumber++) {
@@ -369,7 +369,7 @@ function Ensure-Healthy {
                 throw
             }
             Write-TestLog "Kafka Docker fixture is unavailable; recreating its containers before retrying."
-            Recreate-RamagDockerTestContainers `
+            Recreate-OperlithDockerTestContainers `
                 -ContainerNames $DockerTestContainers `
                 -LogPrefix "kafka-test"
         }
@@ -551,22 +551,22 @@ function Invoke-KsqlDbStatement {
 }
 
 function Prepare-KsqlDbFixture {
-    Invoke-KsqlDbStatement -Statement "DROP STREAM IF EXISTS RAMAG_INTEGRATION_STREAM;" | Out-Null
+    Invoke-KsqlDbStatement -Statement "DROP STREAM IF EXISTS OPERLITH_INTEGRATION_STREAM;" | Out-Null
     Invoke-KsqlDbStatement -Statement @"
-CREATE STREAM RAMAG_INTEGRATION_STREAM (
+CREATE STREAM OPERLITH_INTEGRATION_STREAM (
     EVENT VARCHAR,
     SEQUENCE BIGINT,
     SOURCE VARCHAR
 ) WITH (
-    KAFKA_TOPIC='ramag.integration.messages',
+    KAFKA_TOPIC='operlith.integration.messages',
     VALUE_FORMAT='JSON'
 );
 "@ | Out-Null
-    Write-TestLog "Prepared ksqlDB stream RAMAG_INTEGRATION_STREAM over the seeded Kafka topic."
+    Write-TestLog "Prepared ksqlDB stream OPERLITH_INTEGRATION_STREAM over the seeded Kafka topic."
 }
 
 function Prepare-SchemaRegistryFixture {
-    $subject = "ramag.integration.orders-value"
+    $subject = "operlith.integration.orders-value"
     $compatibility = @{ compatibility = "NONE" } | ConvertTo-Json -Compress
     Invoke-RestMethod `
         -Uri "$SchemaRegistryEndpoint/config/$subject" `
@@ -590,62 +590,62 @@ function Run-RustIntegrationTest {
     # single MSVC environment, then restore the caller's process variables.
     . $ToolchainScript
     $EnvironmentSnapshot = Save-WindowsMsvcEnvironment
-    $oldBootstrap = [Environment]::GetEnvironmentVariable("RAMAG_TEST_KAFKA_BOOTSTRAP", "Process")
-    $oldConnectEndpoint = [Environment]::GetEnvironmentVariable("RAMAG_TEST_KAFKA_CONNECT", "Process")
-    $oldMetricsEndpoint = [Environment]::GetEnvironmentVariable("RAMAG_TEST_KAFKA_METRICS", "Process")
-    $oldBrokerMetricsEndpoint = [Environment]::GetEnvironmentVariable("RAMAG_TEST_KAFKA_BROKER_METRICS", "Process")
-    $oldKsqlDbEndpoint = [Environment]::GetEnvironmentVariable("RAMAG_TEST_KSQLDB", "Process")
-    $oldSchemaRegistryEndpoint = [Environment]::GetEnvironmentVariable("RAMAG_TEST_SCHEMA_REGISTRY", "Process")
+    $oldBootstrap = [Environment]::GetEnvironmentVariable("OPERLITH_TEST_KAFKA_BOOTSTRAP", "Process")
+    $oldConnectEndpoint = [Environment]::GetEnvironmentVariable("OPERLITH_TEST_KAFKA_CONNECT", "Process")
+    $oldMetricsEndpoint = [Environment]::GetEnvironmentVariable("OPERLITH_TEST_KAFKA_METRICS", "Process")
+    $oldBrokerMetricsEndpoint = [Environment]::GetEnvironmentVariable("OPERLITH_TEST_KAFKA_BROKER_METRICS", "Process")
+    $oldKsqlDbEndpoint = [Environment]::GetEnvironmentVariable("OPERLITH_TEST_KSQLDB", "Process")
+    $oldSchemaRegistryEndpoint = [Environment]::GetEnvironmentVariable("OPERLITH_TEST_SCHEMA_REGISTRY", "Process")
     $oldTargetDirectory = [Environment]::GetEnvironmentVariable("CARGO_TARGET_DIR", "Process")
-    $env:RAMAG_TEST_KAFKA_BOOTSTRAP = $BootstrapServers
-    $env:RAMAG_TEST_KAFKA_CONNECT = $ConnectEndpoint
-    $env:RAMAG_TEST_KAFKA_METRICS = $MetricsEndpoint
-    $env:RAMAG_TEST_KAFKA_BROKER_METRICS = $BrokerMetricsEndpoint
-    $env:RAMAG_TEST_KSQLDB = $KsqlDbEndpoint
-    $env:RAMAG_TEST_SCHEMA_REGISTRY = $SchemaRegistryEndpoint
+    $env:OPERLITH_TEST_KAFKA_BOOTSTRAP = $BootstrapServers
+    $env:OPERLITH_TEST_KAFKA_CONNECT = $ConnectEndpoint
+    $env:OPERLITH_TEST_KAFKA_METRICS = $MetricsEndpoint
+    $env:OPERLITH_TEST_KAFKA_BROKER_METRICS = $BrokerMetricsEndpoint
+    $env:OPERLITH_TEST_KSQLDB = $KsqlDbEndpoint
+    $env:OPERLITH_TEST_SCHEMA_REGISTRY = $SchemaRegistryEndpoint
     try {
         $null = Initialize-WindowsMsvcEnvironment
         # Keep the isolated native test cache inside the repository target root.
         $env:CARGO_TARGET_DIR = Join-Path $RepositoryRoot "target\kafka-docker"
-        & cargo test --offline --locked -p ramag-infra-kafka --no-default-features --features cmake-build --test docker_kafka
+        & cargo test --offline --locked -p operlith-infra-kafka --no-default-features --features cmake-build --test docker_kafka
         if ($LASTEXITCODE -ne 0) {
             throw "Rust Kafka integration test failed with exit code $LASTEXITCODE"
         }
-        & cargo test --offline --locked -p ramag-infra-kafka --no-default-features --features pure-rust --test docker_kafka_pure_rust
+        & cargo test --offline --locked -p operlith-infra-kafka --no-default-features --features pure-rust --test docker_kafka_pure_rust
         if ($LASTEXITCODE -ne 0) {
             throw "Pure Rust Kafka integration test failed with exit code $LASTEXITCODE"
         }
     } finally {
         Restore-WindowsMsvcEnvironment -Snapshot $EnvironmentSnapshot
         if ($null -eq $oldBootstrap) {
-            Remove-Item Env:RAMAG_TEST_KAFKA_BOOTSTRAP -ErrorAction SilentlyContinue
+            Remove-Item Env:OPERLITH_TEST_KAFKA_BOOTSTRAP -ErrorAction SilentlyContinue
         } else {
-            $env:RAMAG_TEST_KAFKA_BOOTSTRAP = $oldBootstrap
+            $env:OPERLITH_TEST_KAFKA_BOOTSTRAP = $oldBootstrap
         }
         if ($null -eq $oldConnectEndpoint) {
-            Remove-Item Env:RAMAG_TEST_KAFKA_CONNECT -ErrorAction SilentlyContinue
+            Remove-Item Env:OPERLITH_TEST_KAFKA_CONNECT -ErrorAction SilentlyContinue
         } else {
-            $env:RAMAG_TEST_KAFKA_CONNECT = $oldConnectEndpoint
+            $env:OPERLITH_TEST_KAFKA_CONNECT = $oldConnectEndpoint
         }
         if ($null -eq $oldMetricsEndpoint) {
-            Remove-Item Env:RAMAG_TEST_KAFKA_METRICS -ErrorAction SilentlyContinue
+            Remove-Item Env:OPERLITH_TEST_KAFKA_METRICS -ErrorAction SilentlyContinue
         } else {
-            $env:RAMAG_TEST_KAFKA_METRICS = $oldMetricsEndpoint
+            $env:OPERLITH_TEST_KAFKA_METRICS = $oldMetricsEndpoint
         }
         if ($null -eq $oldBrokerMetricsEndpoint) {
-            Remove-Item Env:RAMAG_TEST_KAFKA_BROKER_METRICS -ErrorAction SilentlyContinue
+            Remove-Item Env:OPERLITH_TEST_KAFKA_BROKER_METRICS -ErrorAction SilentlyContinue
         } else {
-            $env:RAMAG_TEST_KAFKA_BROKER_METRICS = $oldBrokerMetricsEndpoint
+            $env:OPERLITH_TEST_KAFKA_BROKER_METRICS = $oldBrokerMetricsEndpoint
         }
         if ($null -eq $oldKsqlDbEndpoint) {
-            Remove-Item Env:RAMAG_TEST_KSQLDB -ErrorAction SilentlyContinue
+            Remove-Item Env:OPERLITH_TEST_KSQLDB -ErrorAction SilentlyContinue
         } else {
-            $env:RAMAG_TEST_KSQLDB = $oldKsqlDbEndpoint
+            $env:OPERLITH_TEST_KSQLDB = $oldKsqlDbEndpoint
         }
         if ($null -eq $oldSchemaRegistryEndpoint) {
-            Remove-Item Env:RAMAG_TEST_SCHEMA_REGISTRY -ErrorAction SilentlyContinue
+            Remove-Item Env:OPERLITH_TEST_SCHEMA_REGISTRY -ErrorAction SilentlyContinue
         } else {
-            $env:RAMAG_TEST_SCHEMA_REGISTRY = $oldSchemaRegistryEndpoint
+            $env:OPERLITH_TEST_SCHEMA_REGISTRY = $oldSchemaRegistryEndpoint
         }
         if ($null -eq $oldTargetDirectory) {
             Remove-Item Env:CARGO_TARGET_DIR -ErrorAction SilentlyContinue

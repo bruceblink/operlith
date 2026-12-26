@@ -1,6 +1,6 @@
 # Operlith 开发入门指南
 
-本文面向第一次参与 Operlith 开发的贡献者，目标是帮助开发者先建立可运行基线，再沿一条真实功能调用链理解项目，而不是从头阅读全部 crate。旧版应用仍使用 Ramag 标识，新产品名为 Operlith。
+本文面向第一次参与 Operlith 开发的贡献者。先建立可运行基线，再沿一条真实功能调用链理解项目。
 
 架构细节请配合阅读[架构说明](02-architecture.md)，任务范围和执行顺序统一参考[主线开发计划](01-development-plan.md)，构建和发布流程请参考[桌面端构建与发布](06-desktop-release.md)。
 
@@ -23,7 +23,7 @@ Windows 使用 Visual Studio 18 2026 Build Tools 的 C++ workload、Windows 10/1
 
 ```powershell
 . .\scripts\windows\enable-msvc-toolchain.ps1
-cargo test -p ramag-tool-system --lib
+cargo test -p operlith-tool-system --lib
 cargo clippy-all
 ```
 
@@ -77,13 +77,13 @@ cargo dev
 operlith
 ├── Cargo.toml（workspace 配置）
 ├── crates/
-│   ├── ramag-bin
-│   ├── ramag-ui
-│   ├── ramag-tool-*
-│   ├── ramag-app
-│   ├── ramag-domain
-│   ├── ramag-infra-*
-│   └── ramag-terminal
+│   ├── operlith-bin
+│   ├── operlith-ui
+│   ├── operlith-tool-*
+│   ├── operlith-app
+│   ├── operlith-domain
+│   ├── operlith-infra-*
+│   └── operlith-terminal
 ├── docs/（说明与设计）
 ├── scripts/（构建与测试脚本）
 ├── .github/（CI 与发布工作流）
@@ -96,28 +96,28 @@ operlith
 依赖方向遵循务实的 Clean Architecture：
 
 ```text
-ramag-bin（组合入口）
-├── ramag-tool-*、ramag-ui（展示层）
-├── ramag-infra-*（基础设施适配器）
-└── ramag-app（用例编排）
-    └── ramag-domain（实体与接口）
+operlith-bin（组合入口）
+├── operlith-tool-*、operlith-ui（展示层）
+├── operlith-infra-*（基础设施适配器）
+└── operlith-app（用例编排）
+    └── operlith-domain（实体与接口）
 ```
 
 各层职责如下：
 
 | 层 | 职责 |
 |---|---|
-| `ramag-domain` | 定义实体、统一错误和 `Driver`、`Storage`、`Tool` 等抽象接口 |
-| `ramag-app` | 通过 Domain trait 编排业务用例，提供 Service 和 `ToolRegistry` |
-| `ramag-infra-*` | 实现数据库、Git、SSH、剪贴板、本地存储和更新等外部能力 |
-| `ramag-tool-*` | 实现用户可以直接操作的具体工具界面和交互 |
-| `ramag-ui` | 提供 `Shell`、`HomeView`、设置、主题和共享 UI |
-| `ramag-bin` | 创建具体实现、注入依赖、注册工具并启动 GPUI |
-| `ramag-terminal` | 提供 GPUI 内嵌终端内核与视图 |
+| `operlith-domain` | 定义实体、统一错误和 `Driver`、`Storage`、`Tool` 等抽象接口 |
+| `operlith-app` | 通过 Domain trait 编排业务用例，提供 Service 和 `ToolRegistry` |
+| `operlith-infra-*` | 实现数据库、Git、SSH、剪贴板、本地存储和更新等外部能力 |
+| `operlith-tool-*` | 实现用户可以直接操作的具体工具界面和交互 |
+| `operlith-ui` | 提供 `Shell`、`HomeView`、设置、主题和共享 UI |
+| `operlith-bin` | 创建具体实现、注入依赖、注册工具并启动 GPUI |
+| `operlith-terminal` | 提供 GPUI 内嵌终端内核与视图 |
 
 ## 4. 程序启动链路
 
-二进制目标由 [`crates/ramag-bin/Cargo.toml`](../crates/ramag-bin/Cargo.toml) 声明，包名为 `ramag-bin`，生成的程序名为 `ramag`，入口文件是 [`crates/ramag-bin/src/main.rs`](../crates/ramag-bin/src/main.rs)。
+二进制目标由 [`crates/operlith-bin/Cargo.toml`](../crates/operlith-bin/Cargo.toml) 声明，包名为 `operlith-bin`，生成的程序名为 `operlith`，入口文件是 [`crates/operlith-bin/src/main.rs`](../crates/operlith-bin/src/main.rs)。
 
 正常启动链路如下：
 
@@ -149,30 +149,30 @@ open_main_window()
 
 | 文件 | 内容 |
 |---|---|
-| [`main.rs`](../crates/ramag-bin/src/main.rs) | 日志、单实例、GPUI 生命周期、快捷键和后台任务 |
-| [`composition.rs`](../crates/ramag-bin/src/composition.rs) | Driver、Storage、Service 和 Tool 的依赖装配 |
-| [`windows.rs`](../crates/ramag-bin/src/windows.rs) | 主窗口、工具视图注册、托盘和重复启动唤起 |
-| [`shell.rs`](../crates/ramag-ui/src/shell.rs) | ActivityBar、首页、设置和工具页面切换 |
+| [`main.rs`](../crates/operlith-bin/src/main.rs) | 日志、单实例、GPUI 生命周期、快捷键和后台任务 |
+| [`composition.rs`](../crates/operlith-bin/src/composition.rs) | Driver、Storage、Service 和 Tool 的依赖装配 |
+| [`windows.rs`](../crates/operlith-bin/src/windows.rs) | 主窗口、工具视图注册、托盘和重复启动唤起 |
+| [`shell.rs`](../crates/operlith-ui/src/shell.rs) | ActivityBar、首页、设置和工具页面切换 |
 
-`crates/ramag-bin/build.rs` 是 Cargo 编译期构建脚本，不是程序运行入口。
+`crates/operlith-bin/build.rs` 是 Cargo 编译期构建脚本，不是程序运行入口。
 
 ## 5. 推荐的代码阅读顺序
 
 不要先阅读所有基础设施实现。建议按以下顺序理解项目：
 
 1. 阅读[架构说明](02-architecture.md)，理解分层和依赖方向。
-2. 从 [`main()`](../crates/ramag-bin/src/main.rs) 了解应用启动阶段。
-3. 阅读 [`composition.rs`](../crates/ramag-bin/src/composition.rs)，了解具体实现如何注入 Service。
-4. 阅读 [`windows.rs`](../crates/ramag-bin/src/windows.rs)，了解视图如何创建并注册到 `Shell`。
-5. 阅读 [`Tool` trait](../crates/ramag-domain/src/traits/tool.rs) 和 [`ToolRegistry`](../crates/ramag-app/src/tool_registry.rs)。
-6. 阅读 [`Shell`](../crates/ramag-ui/src/shell.rs)，理解页面导航和工具视图容器。
+2. 从 [`main()`](../crates/operlith-bin/src/main.rs) 了解应用启动阶段。
+3. 阅读 [`composition.rs`](../crates/operlith-bin/src/composition.rs)，了解具体实现如何注入 Service。
+4. 阅读 [`windows.rs`](../crates/operlith-bin/src/windows.rs)，了解视图如何创建并注册到 `Shell`。
+5. 阅读 [`Tool` trait](../crates/operlith-domain/src/traits/tool.rs) 和 [`ToolRegistry`](../crates/operlith-app/src/tool_registry.rs)。
+6. 阅读 [`Shell`](../crates/operlith-ui/src/shell.rs)，理解页面导航和工具视图容器。
 7. 选择一个具体工具，沿一次用户操作追踪到基础设施实现。
 
 例如，一次 SQL 查询的主要调用方向是：
 
 ```text
 查询按钮
-→ ramag-tool-dbclient
+→ operlith-tool-dbclient
 → ConnectionService
 → Driver trait
 → MysqlDriver / PostgresDriver
@@ -186,21 +186,21 @@ open_main_window()
 
 | 开发方向 | 首先阅读 | 后续调用链 |
 |---|---|---|
-| 公共界面、主题、主导航 | `ramag-ui` | `ramag-bin/src/windows.rs` |
-| SQL 数据库 | `ramag-tool-dbclient` | `ConnectionService` → `Driver` → `ramag-infra-sql-*` |
-| Redis | `ramag-tool-redis` | `RedisService` → `KvDriver` → `ramag-infra-redis` |
-| MongoDB | `ramag-tool-mongodb` | `MongoService` → `DocDriver` → `ramag-infra-mongodb` |
-| Git | `ramag-tool-vcs` | `GitDriver` → `ramag-infra-git` |
-| SSH/SFTP | `ramag-tool-ssh` | `SshService` → `ramag-infra-ssh` → `ramag-terminal` |
-| 剪贴板 | `ramag-tool-clipboard` | `ClipboardService` → `ClipboardDriver` → `ramag-infra-clipboard` |
-| 本地存储和加密 | `ramag-infra-storage` | `Storage` trait 及使用它的 Service |
+| 公共界面、主题、主导航 | `operlith-ui` | `operlith-bin/src/windows.rs` |
+| SQL 数据库 | `operlith-tool-dbclient` | `ConnectionService` → `Driver` → `operlith-infra-sql-*` |
+| Redis | `operlith-tool-redis` | `RedisService` → `KvDriver` → `operlith-infra-redis` |
+| MongoDB | `operlith-tool-mongodb` | `MongoService` → `DocDriver` → `operlith-infra-mongodb` |
+| Git | `operlith-tool-vcs` | `GitDriver` → `operlith-infra-git` |
+| SSH/SFTP | `operlith-tool-ssh` | `SshService` → `operlith-infra-ssh` → `operlith-terminal` |
+| 剪贴板 | `operlith-tool-clipboard` | `ClipboardService` → `ClipboardDriver` → `operlith-infra-clipboard` |
+| 本地存储和加密 | `operlith-infra-storage` | `Storage` trait 及使用它的 Service |
 | 新增独立工具 | `Tool` 和 `ToolRegistry` | `composition.rs` → `windows.rs` |
 
 ### 6.1 新增 Tool 的典型改动范围
 
 新增业务工具须先由用户明确提出，并更新主线开发计划。确认范围后通常需要：
 
-1. 新建 `ramag-tool-*` crate 并实现 `Tool`。
+1. 新建 `operlith-tool-*` crate 并实现 `Tool`。
 2. 将 crate 加入 workspace。
 3. 在 `build_plugin_host_with_storage` 中注册工具及静态插件描述。
 4. 在 `open_main_window` 中创建视图。
@@ -229,9 +229,9 @@ open_main_window()
 
 ## 8. 开发时必须守住的边界
 
-1. `ramag-domain` 不得依赖 GPUI、sqlx、redb、Redis 或具体 Infra crate。
-2. `ramag-app` 依赖 Domain trait，不直接创建 MySQL、Redis 等具体实现。
-3. 具体实现集中在 `ramag-bin` 组合入口中装配。
+1. `operlith-domain` 不得依赖 GPUI、sqlx、redb、Redis 或具体 Infra crate。
+2. `operlith-app` 依赖 Domain trait，不直接创建 MySQL、Redis 等具体实现。
+3. 具体实现集中在 `operlith-bin` 组合入口中装配。
 4. UI 通过 Service 完成业务操作，不绕过应用层直接访问数据库或存储。
 5. SQL、KV、文档、Git 和 SSH 应保留符合自身语义的接口，不制造万能 Driver。
 6. 只有在存在真实重复和共同约束时才增加共享层。
@@ -255,12 +255,12 @@ git log -10 --oneline
 
 ```text
 cargo fmt --all
-cargo check -p ramag-ui --all-targets
-cargo test -p ramag-ui
-cargo clippy -p ramag-ui --all-targets -- -D warnings
+cargo check -p operlith-ui --all-targets
+cargo test -p operlith-ui
+cargo clippy -p operlith-ui --all-targets -- -D warnings
 ```
 
-上例以 `ramag-ui` 为例，开发其他模块时替换为实际 crate 名称。
+上例以 `operlith-ui` 为例，开发其他模块时替换为实际 crate 名称。
 
 修改跨 crate 接口约定时，应同时测试直接生产者和消费者。
 
@@ -290,14 +290,14 @@ make db-test
 `ui-preview` 复用生产 Shell 和 DBClient 视图，使用进程专属临时 redb、固定测试密钥和三条无密码 MySQL 记录。SQL 连接不注册驱动；Redis/MongoDB 使用拒绝网络请求的验收驱动。数据库表单测试、打开连接、版本读取和同步读取均返回不可用错误，不创建数据库网络连接。正常退出后清理本次临时文件，不读取用户连接或系统凭据。
 
 ```powershell
-& .\scripts\windows\invoke-cargo-msvc.ps1 -CargoCommand run -CargoOptions @('--locked','-p','ramag-bin','--example','ui-preview','--','dbclient','dark','1024','768')
+& .\scripts\windows\invoke-cargo-msvc.ps1 -CargoCommand run -CargoOptions @('--locked','-p','operlith-bin','--example','ui-preview','--','dbclient','dark','1024','768')
 ```
 
 参数依次为页面、主题、宽度和高度。主题使用 `dark` 或 `light`；最后追加 `large` 使用 18px 字号，省略时使用 16px。原生窗口最小尺寸为 1008x672。
 
 列表首次加载后，F6 模拟列表读取失败，F8 模拟长错误，F7 恢复正常读取。每次控制都通过保存临时样例增加连接修订号，再由生产列表刷新。失败状态下可以点击“重试”验证连续失败；搜索框和旧连接应保留。行操作验收只打开编辑、同步或删除对话框，然后取消返回。
 
-此入口验证生产组件的真实窗口行为。完整 `ramag.exe` 的启动、用户配置、驱动连接和跨工具流程需要单独记录；360x640 属于 headless 防御检查。
+此入口验证生产组件的真实窗口行为。完整 `operlith.exe` 的启动、用户配置、驱动连接和跨工具流程需要单独记录；360x640 属于 headless 防御检查。
 
 ### 9.4 提交
 
@@ -361,7 +361,7 @@ pwsh -File scripts/kafka-test/kafka-test.ps1 -Command status
 | 测试服务 | 镜像或版本 | 本机端口 |
 |---|---|---|
 | KRaft Broker | `apache/kafka:4.0.0` | `127.0.0.1:19092` |
-| JMX Exporter | 本地构建 `ramag-kafka-jmx-exporter:1.6.0` | `127.0.0.1:19101/metrics` |
+| JMX Exporter | 本地构建 `operlith-kafka-jmx-exporter:1.6.0` | `127.0.0.1:19101/metrics` |
 | 静态 OpenMetrics 响应 | `nginx:1.31.9-alpine` | `127.0.0.1:19100/metrics` |
 | Kafka Connect | `apache/kafka:4.0.0` | `127.0.0.1:18083` |
 
