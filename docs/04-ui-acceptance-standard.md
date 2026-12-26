@@ -1,6 +1,6 @@
 # Ramag VNext UI、功能与性能验收标准
 
-状态：现行最低验收规范，跨框架适用。当前产品设计见 [VNext](10-vnext-product-design.md)，任务和状态仅在 [唯一开发计划](01-development-plan.md)。旧 Pulse 视觉、固定像素、卡片黄金分割和蓝黑主题不再是未来设计门禁。历史 UI 结果见 [清理前固定证据](https://github.com/bruceblink/ramag-platform/blob/6468e6fc1b34e0cf7d1462fb40c7da7b7cff992c/docs/04-ui-acceptance-standard.md)；用于旧版回归，不假定新客户端通过。
+状态：现行最低验收规范，用于 GPUI Kit / GPUI Fast 新外壳与旧版回归。当前产品设计见 [VNext](10-vnext-product-design.md)，任务和状态仅在 [唯一开发计划](01-development-plan.md)。旧 Pulse 视觉、固定像素、卡片黄金分割和蓝黑主题不再是未来设计门禁。历史 UI 结果见 [清理前固定证据](https://github.com/bruceblink/ramag-platform/blob/6468e6fc1b34e0cf7d1462fb40c7da7b7cff992c/docs/04-ui-acceptance-standard.md)；用于旧版回归，不假定新客户端通过。
 
 ## 1. 视觉与交互
 
@@ -66,7 +66,7 @@ MySQL/PostgreSQL 按方言核对真实元数据、事务和迁移；MongoDB 保�
 
 ## 7. 证据和完成条件
 
-- **候选框架 Headless**：检查布局边界、控件命中、键盘焦点、点击后的状态转换和窗口尺寸；这是每个 UI 切片的最低证据。
+- **GPUI Kit / GPUI Fast Headless**：检查布局边界、控件命中、键盘焦点、点击后的状态转换和窗口尺寸；这是每个 UI 切片的最低证据。
 - **Computer Use 原生窗口**：可用时完成真实窗口打开、连接/数据加载、点击、滚动、编辑和截图；截图必须对应具体验收步骤。
 - **本机 Docker**：需要数据库或协议服务时，只使用仓库脚本定义的本机 Docker；记录服务名、镜像版本、端口、启动/健康状态和停止或清理结果。
 - **质量检查**：Rust workspace 必须通过 `cargo fmt --all -- --check`、`cargo clippy --workspace --all-targets -- -D warnings`；同时运行目标测试、`git diff --check` 和源码尺寸检查（若仓库脚本适用）。

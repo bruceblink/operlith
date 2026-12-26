@@ -1,5 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+// The product must not silently switch to the legacy renderer.
+const _: () = assert!(gpui_kit::GPUI_FAST);
+
 mod app_actions;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 mod clipboard_runtime;
@@ -142,6 +145,7 @@ fn main() -> ExitCode {
         arch = std::env::consts::ARCH,
         process_id = std::process::id(),
         debug = cfg!(debug_assertions),
+        gpui_fast = gpui_kit::GPUI_FAST,
         "application starting"
     );
 

@@ -92,9 +92,15 @@ cocoa = "0.26"
 core-graphics = "0.24"
 core-foundation = "0.10"
 
-# GPUI Kit：统一 GPUI、平台、组件库和默认 Assets 的发布版依赖入口。
-# tree-sitter-languages 保留 VCS、SQL 和 Markdown 编辑器所需的语法支持。
-gpui-kit = { version = "~1.0.0", features = [
+# GPUI Kit 是唯一 UI 框架；生产默认选择 GPUI Fast。
+# 显式关闭 gpui-pre 默认特性，保留原有组件、图标、X11、Web Worker 特性
+# 与 tree-sitter 语法支持（Web Worker 仅保留原依赖能力，不代表 Web 产品已验收）。
+gpui-kit = { version = "~1.0.0", default-features = false, features = [
+    "gpui-fast",
+    "component",
+    "assets",
+    "x11",
+    "web-threads",
     "tree-sitter-languages",
 ] }
 
