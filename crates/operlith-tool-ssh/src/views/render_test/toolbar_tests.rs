@@ -160,8 +160,9 @@ fn click_create_directory(cx: &mut VisualTestContext) -> bool {
 
 #[gpui_kit::test]
 fn sftp_writes_wait_for_confirmed_platform_and_channel(cx: &mut TestAppContext) {
-    let mut profile = profile();
-    profile.ssh_path = Some("/mock/ssh".into());
+    let profile = profile();
+    // 默认 MockSshDriver 已提供可用的 OpenSSH 探测结果；不设置平台专用的本地路径。
+    profile.validate().expect("工作区测试配置应在当前平台有效");
     let preference = SshWorkspacePreference {
         workspaces: vec![SshWorkspaceState {
             profile_id: profile.id.clone(),
@@ -174,6 +175,12 @@ fn sftp_writes_wait_for_confirmed_platform_and_channel(cx: &mut TestAppContext) 
     cx.run_until_parked();
     view.update(cx, |view, cx| {
         let workspace = view.workspace_mut(&profile.id).expect("工作区");
+        assert!(workspace.directory_loaded, "模拟 SFTP 首次目录加载应已完成");
+        assert!(
+            workspace.sftp_error.is_none(),
+            "模拟 SFTP 首次目录加载不应失败：{:?}",
+            workspace.sftp_error
+        );
         workspace.entries = Arc::new(vec![RemoteEntry {
             name: "readme.txt".into(),
             path: "/home/alice/readme.txt".into(),
