@@ -1,4 +1,5 @@
 use super::*;
+use gpui_kit::component::WindowExt as _;
 
 fn assert_inside(
     parent: gpui_kit::Bounds<gpui_kit::Pixels>,
@@ -130,4 +131,126 @@ fn directory_toolbar_wraps_controls_inside_supported_file_browser_widths(cx: &mu
             );
         }
     }
+}
+
+fn button_can_receive_keyboard_focus(cx: &mut VisualTestContext, id: &str) -> bool {
+    let id = gpui_kit::ElementId::from(id.to_owned());
+    for _ in 0..100 {
+        cx.update(|window, app| window.focus_next(app));
+        cx.run_until_parked();
+        let focused = cx.update(|window, _| {
+            gpui_kit::base::test_support::find(window, &[], &id)
+                .expect("按钮应存在")
+                .focused()
+                .unwrap_or(false)
+        });
+        if focused {
+            return true;
+        }
+    }
+    false
+}
+
+fn click_create_directory(cx: &mut VisualTestContext) -> bool {
+    let button = cx.debug_bounds("sftp-mkdir").expect("新建按钮");
+    cx.simulate_click(button.center(), Modifiers::default());
+    cx.run_until_parked();
+    cx.update(|window, app| window.has_active_dialog(app))
+}
+
+#[gpui_kit::test]
+fn sftp_writes_wait_for_confirmed_platform_and_channel(cx: &mut TestAppContext) {
+    let mut profile = profile();
+    profile.ssh_path = Some("/mock/ssh".into());
+    let preference = SshWorkspacePreference {
+        workspaces: vec![SshWorkspaceState {
+            profile_id: profile.id.clone(),
+            last_remote_path: "/home/alice".into(),
+        }],
+        active_profile_id: Some(profile.id.clone()),
+        path_favorites: Vec::new(),
+    };
+    let (view, cx) = add_ssh_window(cx, service(vec![profile.clone()], Some(preference)));
+    cx.run_until_parked();
+    view.update(cx, |view, cx| {
+        let workspace = view.workspace_mut(&profile.id).expect("工作区");
+        workspace.entries = Arc::new(vec![RemoteEntry {
+            name: "readme.txt".into(),
+            path: "/home/alice/readme.txt".into(),
+            kind: RemoteEntryKind::File,
+            size: 10,
+            permissions: Some(0o100644),
+            modified_at: None,
+        }]);
+        workspace.directory_loaded = true;
+        workspace.sftp_loading = false;
+        workspace.directory_loading_path = None;
+        workspace.capability_loading = true;
+        workspace.capabilities = Some(SshRemoteCapabilities {
+            sftp: RemoteCapabilityState::Available,
+            ..Default::default()
+        });
+        cx.notify();
+    });
+    cx.run_until_parked();
+    assert!(button_can_receive_keyboard_focus(cx, "sftp-refresh"));
+    assert!(cx.debug_bounds("sftp-entry-0").is_some());
+    assert!(cx.debug_bounds("ssh-write-capability-status").is_some());
+    assert!(
+        !button_can_receive_keyboard_focus(cx, "sftp-upload"),
+        "平台未确认时不能上传"
+    );
+    assert!(
+        !button_can_receive_keyboard_focus(cx, "sftp-mkdir"),
+        "平台未确认时不能新建目录"
+    );
+    assert!(
+        !click_create_directory(cx),
+        "平台未确认时不应打开新建目录对话框"
+    );
+
+    view.update(cx, |view, cx| {
+        let workspace = view.workspace_mut(&profile.id).expect("工作区");
+        workspace.capability_loading = false;
+        workspace.capabilities = Some(SshRemoteCapabilities {
+            operating_system: RemoteOperatingSystem::Linux,
+            sftp: RemoteCapabilityState::Available,
+            ..Default::default()
+        });
+        cx.notify();
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("ssh-write-capability-status").is_none());
+    assert!(button_can_receive_keyboard_focus(cx, "sftp-upload"));
+    assert!(button_can_receive_keyboard_focus(cx, "sftp-mkdir"));
+    assert!(click_create_directory(cx), "确认后应打开新建目录对话框");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(!cx.update(|window, app| window.has_active_dialog(app)));
+
+    view.update(cx, |view, cx| {
+        let workspace = view.workspace_mut(&profile.id).expect("工作区");
+        workspace.capabilities.as_mut().expect("能力").sftp = RemoteCapabilityState::Failed;
+        cx.notify();
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("ssh-write-capability-status").is_some());
+    assert!(!button_can_receive_keyboard_focus(cx, "sftp-upload"));
+    assert!(!button_can_receive_keyboard_focus(cx, "sftp-mkdir"));
+    assert!(
+        !click_create_directory(cx),
+        "SFTP 失败时不应打开新建目录对话框"
+    );
+    assert!(button_can_receive_keyboard_focus(cx, "sftp-refresh"));
+
+    view.update(cx, |view, cx| {
+        let workspace = view.workspace_mut(&profile.id).expect("工作区");
+        workspace.profile.production = true;
+        workspace.capabilities.as_mut().expect("能力").sftp = RemoteCapabilityState::Available;
+        cx.notify();
+    });
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("sftp-upload").is_none());
+    assert!(cx.debug_bounds("sftp-mkdir").is_none());
+    assert!(button_can_receive_keyboard_focus(cx, "sftp-refresh"));
 }

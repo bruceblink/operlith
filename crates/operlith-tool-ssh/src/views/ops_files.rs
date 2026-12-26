@@ -20,6 +20,26 @@ enum RemoteMutation {
 }
 
 impl SshView {
+    pub(super) fn require_remote_write(
+        &mut self,
+        id: &SshProfileId,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let reason = match self
+            .workspaces
+            .iter()
+            .find(|workspace| workspace.profile_id() == id)
+        {
+            Some(workspace) if workspace.remote_write_available() => return true,
+            Some(workspace) if workspace.profile.production => "生产连接为只读",
+            Some(_) => "远端写入能力尚未确认，请等待检查或重新连接",
+            None => "SSH 工作区已关闭",
+        };
+        self.notice = Some(Notice::error(reason));
+        cx.notify();
+        false
+    }
+
     pub(super) fn refresh_active_directory(&mut self, cx: &mut Context<Self>) {
         if self.view_mode != super::model::ViewMode::Workspace {
             return;
@@ -390,6 +410,9 @@ impl SshView {
         mutation: RemoteMutation,
         cx: &mut Context<Self>,
     ) {
+        if !self.require_remote_write(&workspace_id, cx) {
+            return;
+        }
         let Some(workspace) = self.workspace_mut(&workspace_id) else {
             return;
         };

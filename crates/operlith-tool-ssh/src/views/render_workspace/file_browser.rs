@@ -30,6 +30,7 @@ impl SshView {
         let preview_loading = workspace.file_preview_loading;
         let sftp_locked = workspace.profile.production;
         let connection_available = self.profile_connection_available(&workspace.profile);
+        let write_available = workspace.remote_write_available();
         let (total_directories, total_files) = directory_counts(&entries);
         let (visible_directories, visible_files) = filtered_indices
             .as_ref()
@@ -121,7 +122,7 @@ impl SshView {
                             .debug_selector(|| "sftp-upload".into())
                             .icon(operlith_ui::icons::upload())
                             .tooltip("上传")
-                            .disabled(loading || busy || !connection_available)
+                            .disabled(loading || busy || !connection_available || !write_available)
                             .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
                                 this.pick_upload(window, cx);
                             })),
@@ -134,7 +135,7 @@ impl SshView {
                             .debug_selector(|| "sftp-mkdir".into())
                             .icon(operlith_ui::icons::folder_plus())
                             .tooltip("新建")
-                            .disabled(loading || busy || !connection_available)
+                            .disabled(loading || busy || !connection_available || !write_available)
                             .on_click(cx.listener(|this, _: &ClickEvent, window, cx| {
                                 this.prompt_create_directory(window, cx);
                             })),
@@ -218,7 +219,7 @@ impl SshView {
         } else {
             let menu_state = RemoteEntryMenuState {
                 connection_available,
-                allow_write: !sftp_locked,
+                allow_write: write_available,
                 directory_loading: loading,
                 operation_busy: busy,
                 preview_loading,
@@ -284,6 +285,27 @@ impl SshView {
             .border_color(border)
             .child(self.render_directory_breadcrumb(workspace_id.clone(), &path, cx))
             .child(toolbar)
+            .when(
+                connection_available && !sftp_locked && !write_available,
+                |browser| {
+                    browser.child(
+                        div()
+                            .id("ssh-write-capability-status")
+                            .debug_selector(|| "ssh-write-capability-status".into())
+                            .w_full()
+                            .flex_none()
+                            .px(px(10.0))
+                            .py(px(4.0))
+                            .text_xs()
+                            .text_color(cx.theme().muted_foreground)
+                            .child(if workspace.capability_loading {
+                                "正在确认远端写入能力"
+                            } else {
+                                "远端写入能力未确认，请重新连接"
+                            }),
+                    )
+                },
+            )
             .child(div().flex_1().min_h_0().child(body))
             .child(
                 h_flex()

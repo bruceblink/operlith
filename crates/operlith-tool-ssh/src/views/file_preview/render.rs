@@ -24,15 +24,19 @@ impl Render for RemoteFileEditor {
         let editor_height = px(layout.editor_height);
         let read_only = self.is_read_only();
         let dirty = self.is_dirty();
+        let write_available = self.remote_write_available(cx);
         let windowed = self.windowed;
         let chunk_loading = self.chunk_loading;
         let auto_refresh_available = self.auto_refresh_available;
         let auto_refresh = self.auto_refresh;
         let has_previous = self.chunk_offset > 0;
         let has_next = self.chunk_end < self.total_bytes;
-        let read_only_metadata = self
+        let mut read_only_metadata = self
             .read_only_reason()
             .map_or_else(String::new, |reason| format!(" · 只读（{reason}）"));
+        if !read_only && !write_available {
+            read_only_metadata.push_str(" · 写入能力未确认");
+        }
         let metadata = if windowed {
             format!(
                 "{} · {}–{} · {} 行 · {}{}",
@@ -197,7 +201,7 @@ impl Render for RemoteFileEditor {
                                         .small()
                                         .label("保存")
                                         .loading(self.saving)
-                                        .disabled(!dirty || self.saving)
+                                        .disabled(!dirty || self.saving || !write_available)
                                         .on_click(cx.listener(
                                             |this, _: &ClickEvent, window, cx| {
                                                 this.save(window, cx);

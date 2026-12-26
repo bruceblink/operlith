@@ -154,6 +154,7 @@ struct RemoteFileEditor {
     saving: bool,
     save_generation: u64,
     _subscription: Subscription,
+    _owner_subscription: Subscription,
 }
 
 impl RemoteFileEditor {
@@ -199,6 +200,7 @@ impl RemoteFileEditor {
                     cx.notify();
                 }
             });
+        let owner_subscription = cx.observe(&owner, |_, _, cx| cx.notify());
         Self {
             service,
             owner,
@@ -224,11 +226,21 @@ impl RemoteFileEditor {
             saving: false,
             save_generation: 0,
             _subscription: subscription,
+            _owner_subscription: owner_subscription,
         }
     }
 
     fn is_read_only(&self) -> bool {
         self.read_only_reason().is_some()
+    }
+
+    fn remote_write_available(&self, cx: &gpui_kit::App) -> bool {
+        self.owner
+            .read(cx)
+            .workspaces
+            .iter()
+            .find(|workspace| workspace.profile_id() == &self.profile.id)
+            .is_some_and(|workspace| workspace.remote_write_available())
     }
 
     fn read_only_reason(&self) -> Option<&'static str> {
@@ -472,6 +484,14 @@ impl RemoteFileEditor {
 
     fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.saving || self.is_read_only() || !self.is_dirty() {
+            return;
+        }
+        if !self.remote_write_available(cx) {
+            operlith_ui::push_responsive_notification(
+                window,
+                Notification::error("远端写入能力尚未确认，请等待检查或重新连接"),
+                cx,
+            );
             return;
         }
         let contents = self.input.read(cx).value().to_string();

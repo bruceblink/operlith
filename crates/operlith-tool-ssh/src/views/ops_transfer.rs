@@ -45,11 +45,7 @@ impl SshView {
                     cx.notify();
                     return;
                 };
-                if !this
-                    .workspaces
-                    .iter()
-                    .any(|workspace| workspace.profile_id() == &workspace_id)
-                {
+                if !this.require_remote_write(&workspace_id, cx) {
                     return;
                 }
                 let remote_path = match join_remote_path(&target_directory, name) {
@@ -174,6 +170,9 @@ impl SshView {
         overwrite: OverwritePolicy,
         cx: &mut Context<Self>,
     ) {
+        if !self.require_remote_write(&workspace_id, cx) {
+            return;
+        }
         let Some(profile) = self.profile_for_workspace(&workspace_id) else {
             return;
         };
@@ -316,6 +315,11 @@ impl SshView {
         else {
             return;
         };
+        if task.direction == TransferDirection::Upload
+            && !self.require_remote_write(&task.profile_id, cx)
+        {
+            return;
+        }
         let Some(profile) = self.profile_for_workspace(&task.profile_id) else {
             warn!(
                 operation = "ssh_transfer_retry",

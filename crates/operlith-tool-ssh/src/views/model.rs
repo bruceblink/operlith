@@ -2,7 +2,8 @@ use std::sync::Arc;
 
 use gpui_kit::{Entity, SharedString};
 use operlith_domain::entities::{
-    RemoteEntry, SshProfile, SshProfileId, SshRemoteCapabilities, SshSessionState,
+    RemoteCapabilityState, RemoteEntry, RemoteOperatingSystem, SshProfile, SshProfileId,
+    SshRemoteCapabilities, SshSessionState,
 };
 use operlith_terminal::{TerminalCore, TerminalExit, TerminalView};
 
@@ -210,6 +211,18 @@ impl SshWorkspace {
 
     pub fn profile_id(&self) -> &SshProfileId {
         &self.profile.id
+    }
+
+    /// 目录可先于平台探测加载。写操作需与服务的 SFTP 和平台检查一致。
+    pub(super) fn remote_write_available(&self) -> bool {
+        !self.profile.production
+            && self.capabilities.as_ref().is_some_and(|capabilities| {
+                capabilities.sftp == RemoteCapabilityState::Available
+                    && matches!(
+                        capabilities.operating_system,
+                        RemoteOperatingSystem::Linux | RemoteOperatingSystem::Windows
+                    )
+            })
     }
 
     pub fn next_terminal_label(&mut self) -> SharedString {

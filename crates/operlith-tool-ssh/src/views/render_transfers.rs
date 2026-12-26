@@ -38,9 +38,11 @@ impl SshView {
             .iter()
             .filter(|task| task.status == TransferStatus::Completed)
             .count();
+        let write_available = workspace.remote_write_available();
         let mut rows = v_flex().w_full();
         for task in &tasks {
-            rows = rows.child(transfer_row(task.clone(), cx));
+            let can_retry = task.direction != TransferDirection::Upload || write_available;
+            rows = rows.child(transfer_row(task.clone(), can_retry, cx));
         }
         v_flex()
             .id("ssh-transfer-panel")
@@ -110,7 +112,11 @@ impl SshView {
     }
 }
 
-fn transfer_row(task: TransferTask, cx: &mut Context<SshView>) -> impl IntoElement {
+fn transfer_row(
+    task: TransferTask,
+    can_retry: bool,
+    cx: &mut Context<SshView>,
+) -> impl IntoElement {
     let status = transfer_status(task.status);
     let status_color = match task.status {
         TransferStatus::Completed => cx.theme().success,
@@ -219,12 +225,13 @@ fn transfer_row(task: TransferTask, cx: &mut Context<SshView>) -> impl IntoEleme
                 task.status,
                 TransferStatus::Failed | TransferStatus::Cancelled
             ),
-            |row| row.child(transfer_retry_buttons(id, cx)),
+            |row| row.child(transfer_retry_buttons(id, can_retry, cx)),
         )
 }
 
 fn transfer_retry_buttons(
     id: operlith_domain::entities::TransferId,
+    can_retry: bool,
     cx: &mut Context<SshView>,
 ) -> impl IntoElement {
     let id_for_retry = id.clone();
@@ -235,6 +242,7 @@ fn transfer_retry_buttons(
                 .outline()
                 .xsmall()
                 .label("重试")
+                .disabled(!can_retry)
                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                     this.retry_transfer(id_for_retry.clone(), OverwritePolicy::Refuse, cx);
                 })),
@@ -246,6 +254,7 @@ fn transfer_retry_buttons(
             .danger()
             .xsmall()
             .label("覆盖")
+            .disabled(!can_retry)
             .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                 this.confirm_overwrite_retry(id.clone(), window, cx);
             })),
