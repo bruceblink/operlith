@@ -1,38 +1,40 @@
-# Operlith V0.5 交互设计原型
+# Operlith 交互原型
 
-这是 2026 年 12 月 26 日用户确认的 V0.5 视觉与工作流基线。后续在原生实现中迭代，不将原型当作产品实现。
+[打开当前原型](Operlith-V0.5-Interactive.html)可查看七个工作区。下载 HTML 后可直接用浏览器打开。原型不需要启动服务。
 
-- [可交互原型](Operlith-V0.5-Interactive.html)：下载后直接在浏览器中打开，不需启动服务。
-- 保留 Facet 品牌、七个入口（Home、Develop、Data、Connect、Observe、Activity、Settings）、浅色和夜间模式、密度与 Focus 模式。
-- 竖屏支持自适应导航、单列文件、完整数据记录、可折叠 Resources 和 Details，以及较大触摸目标。
-- 数据和操作均为合成示例，不访问真实文件、Git、SQL、SSH、账号、凭据或系统资源。原型不参与桌面程序编译和打包。
-- 原始 HTML 与已评审的 V0.5 交付文件及评审 ZIP 内对应文件字节完全一致，SHA-256 为 `5ce81114b9f8db398c5000e8caa0a50fb0663cb1c13e3b42fb8bd7e412def6c9`。
+当前版本基于已确认的 V0.5 原件继续打磨，保留 Facet 标志、工作区和浅色、夜间、密度及 Focus 设置。原始文件可从 [V0.5 归档提交](https://github.com/bruceblink/operlith/blob/e703f87134803b26834d92805644434f6b610288/docs/prototypes/operlith-v0.5/Operlith-V0.5-Interactive.html)查看。原件的 SHA-256 为 `5ce81114b9f8db398c5000e8caa0a50fb0663cb1c13e3b42fb8bd7e412def6c9`。
 
-## 验证
+## 打磨内容
 
-2026 年 12 月 26 日，在 macOS ARM64 使用 Playwright 1.66.1、Chrome 159.0.8154.113 的无头浏览器重新执行原评审测试：
+- 首页筛选后，资源列表、主操作和详情显示同一个资源。无匹配项时可清除筛选。
+- 支持从搜索框按 Enter 打开匹配资源。键盘选择和页面跳转保留可见焦点。
+- 调整工作区标题、导航和资源列表的层次，减少重复说明。
+- 调整窄屏顶部布局、列表和详情入口，便于在较小屏幕上查看内容。
 
-- 工作流回归：106/106。
-- 竖屏响应式：614/614，五种尺寸、两套根字号、两种主题、七个工作区，共 140 个页面状态。
-- Resources / Details 首个控件命中：16/16。
-- 两种主题的 14 组指定颜色对比采样最低 4.86:1。
-- 两个主要测试均无 JavaScript 错误或 HTTP(S) 请求。
+## 数据范围
 
-上述为浏览器模拟证据，不代表真实 iPhone、Safari、原生桌面窗口、整站辅助技术或生产性能验收。此前 V0.5 桌面截图对照结果为七个工作区在排除底部版本标记后的像素差为零。
+所有资源、查询结果、连接状态和活动记录均为浏览器中的合成示例。操作不会访问真实数据库、文件、网络、凭据或系统资源。刷新页面会重置状态。原型不参与桌面程序的编译和打包。
 
-## 复验方法
+## 本地复验
 
-在独立临时目录使用 Node.js 和 Playwright 1.66.1；已有 Chromium 或 Chrome 可设置绝对路径环境变量 `OPERLITH_CHROMIUM_PATH`，否则使用 Playwright 安装的 Chromium。测试会在运行目录生成截图，请在项目外运行。控件命中失败或指定颜色对比低于 4.5:1 时，对应脚本返回非零退出状态；对比断言基于未舍入数值：
+在仓库外的临时目录安装 Playwright。下面命令中的 `REPO_DIR` 请改为仓库的绝对路径。安装 Chromium 后执行检查，截图会写入临时目录。
 
 ```sh
-PROTOTYPE_DIR=/absolute/path/to/operlith/docs/prototypes/operlith-v0.5
+REPO_DIR=/absolute/path/to/Operlith
+TEST_DIR=$(mktemp -d)
+cd "$TEST_DIR"
 npm install --prefix . playwright@1.66.1
 npx playwright install chromium
-export NODE_PATH="$(pwd)/node_modules"
-node "$PROTOTYPE_DIR/verify.cjs"
-node "$PROTOTYPE_DIR/mobile-test.cjs"
-node "$PROTOTYPE_DIR/reach.cjs"
-node "$PROTOTYPE_DIR/contrast.cjs"
+export NODE_PATH="$TEST_DIR/node_modules"
+CHECK_DIR="$REPO_DIR/docs/prototypes/operlith-v0.5"
+node "$CHECK_DIR/verify.cjs"
+node "$CHECK_DIR/mobile-test.cjs"
+node "$CHECK_DIR/reach.cjs"
+node "$CHECK_DIR/contrast.cjs"
 ```
 
-保留现有 GPUI Kit 1.0.0 与 GPUI 0.3.0 渲染路线；2026 年 12 月 26 日用户撤回 GPUI Fast 迁移决定。原型归档不改动 Cargo 依赖、默认入口、现有开发分支或用户数据。
+如使用已安装的 Chrome，可将 `OPERLITH_CHROMIUM_PATH` 设为其可执行文件的绝对路径。
+
+2026 年 12 月 26 日，在 macOS ARM64 使用 Playwright 1.66.1 和 Chrome 159.0.8154.113 复验。工作流脚本通过 109 项检查，其中包含搜索、键盘、进程筛选、前进后退和两种桌面尺寸下首页主操作的可见性断言。竖屏脚本通过 614 项检查，覆盖 140 个页面状态。控件命中通过 16 项检查。两种主题的 14 组指定颜色对比最低为 4.86:1。工作流和竖屏脚本均未记录 JavaScript 错误或 HTTP(S) 请求。
+
+这些结果覆盖浏览器模拟。真实移动设备、屏幕阅读器和原生桌面体验仍需单独验收。
