@@ -43,7 +43,7 @@ VNext 将重新设计产品信息架构、工具工作流和界面，旧版保�
 
 Operlith is an independent local developer workstation. Existing GPUI tools remain available to people. Authorized AI clients may later access versioned capabilities through CLI, local API or MCP. Production capability endpoints have yet to ship.
 
-The [interactive prototype](docs/prototypes/operlith-v0.5/Operlith-V0.5-Interactive.html) opens offline as one HTML file with embedded CSS and JavaScript. The next development priority is the native Home using GPUI.
+The [interactive prototype](docs/prototypes/operlith-v0.5/Operlith-V0.5-Interactive.html) opens offline as one HTML file with embedded CSS and JavaScript. The native Home preview uses GPUI and synthetic resources.
 
 | 可验证交付 | 当前状态 |
 |---|---|
@@ -56,6 +56,17 @@ The [interactive prototype](docs/prototypes/operlith-v0.5/Operlith-V0.5-Interact
 | 数据边界 | 连接配置、凭据与剪贴历史保存于本机，Operlith 不主动上传这些数据 |
 
 Operlith is under active independent development. Contributions, reproducible feedback, and security reports are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+
+## 原生工作台首页预览
+
+以 PR #127 的交互原型为参考，独立预览首页资源搜索、选择、详情、打开与返回，以及主题和密度设置。预览使用进程内合成数据，不连接数据库、远程主机或凭据库。当前默认桌面入口保持原有功能。
+
+```bash
+cargo run --locked -p operlith-ui --example operlith-home
+cargo run --locked -p operlith-ui --example operlith-home -- --size 360x640
+```
+
+可使用 `1024x768` 和 `1440x900` 检查桌面布局。Mac 本地交互验收和当前限制见[主线开发计划](docs/01-development-plan.md)。
 
 ## 项目关系 / Project relationship
 
