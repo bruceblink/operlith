@@ -4,7 +4,7 @@ use std::{
     fs,
     path::PathBuf,
     process::{Child, Command, Stdio},
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 use gpui_kit::{Entity, Modifiers, TestAppContext, VisualTestContext};
@@ -56,6 +56,38 @@ impl TestProcesses {
     fn stop(&mut self, index: usize) {
         self.children[index].kill().test_unwrap();
         self.children[index].wait().test_unwrap();
+    }
+
+    fn collect(&self) -> (HostCollector, Snapshot, [ProcessIdentity; 2]) {
+        let mut collector = HostCollector::new();
+        // Portable collectors verify identities across two consecutive observations.
+        let _ = collector.collect();
+        let snapshot = collector.collect();
+        let identities = [self.children[0].id(), self.children[1].id()].map(|pid| {
+            snapshot
+                .processes
+                .iter()
+                .find(|row| row.identity.pid == pid)
+                .test_unwrap()
+                .identity
+                .clone()
+        });
+        for (index, identity) in identities.iter().enumerate() {
+            assert_ne!(identity.start_time_ticks, 0);
+            let row = snapshot
+                .processes
+                .iter()
+                .find(|row| row.identity == *identity)
+                .test_unwrap();
+            assert_eq!(row.name, self.names[index]);
+        }
+        (collector, snapshot, identities)
+    }
+
+    fn assert_running(&mut self) {
+        for child in &mut self.children {
+            assert!(child.try_wait().test_unwrap().is_none());
+        }
     }
 }
 
@@ -122,32 +154,20 @@ fn select_process(
     assert!(cx.debug_bounds("process-detail-field:6").is_some());
 }
 
+fn open_terminate_confirmation(cx: &mut VisualTestContext) {
+    let id: gpui_kit::ElementId = "end-task".into();
+    let button =
+        cx.update(|window, _| gpui_kit::base::test_support::find(window, &[], &id).test_unwrap());
+    assert!(button.visible());
+    cx.simulate_click(button.bounds().center(), Modifiers::none());
+    draw(cx);
+}
+
 #[gpui_kit::test]
 fn real_process_search_and_exit_reconcile_details(cx: &mut TestAppContext) {
     let mut children = TestProcesses::start();
     let pids = [children.children[0].id(), children.children[1].id()];
-    let mut collector = HostCollector::new();
-    // Portable collectors verify identities across two consecutive observations.
-    let _ = collector.collect();
-    let snapshot = collector.collect();
-    let identities = pids.map(|pid| {
-        snapshot
-            .processes
-            .iter()
-            .find(|row| row.identity.pid == pid)
-            .test_unwrap()
-            .identity
-            .clone()
-    });
-    for (index, identity) in identities.iter().enumerate() {
-        assert_ne!(identity.start_time_ticks, 0);
-        let row = snapshot
-            .processes
-            .iter()
-            .find(|row| row.identity == *identity)
-            .test_unwrap();
-        assert_eq!(row.name, children.names[index]);
-    }
+    let (mut collector, snapshot, identities) = children.collect();
 
     let (workspace, panel, cx) = process_harness(cx);
     deliver(&workspace, snapshot, cx);
@@ -191,6 +211,109 @@ fn real_process_search_and_exit_reconcile_details(cx: &mut TestAppContext) {
             .any(|row| row.identity == identities[1])
     );
     deliver(&workspace, final_snapshot, cx);
+    assert!(cx.read(|cx| panel.read(cx).selected.is_none()));
+    assert!(cx.debug_bounds("process-detail-field:6").is_none());
+    let directory = children.directory.clone();
+    drop(children);
+    assert!(!directory.exists());
+}
+
+#[gpui_kit::test]
+fn confirmed_action_ends_only_the_selected_owned_process(cx: &mut TestAppContext) {
+    let executor = cx.executor();
+    let mut children = TestProcesses::start();
+    let (mut collector, snapshot, identities) = children.collect();
+
+    let (workspace, panel, cx) = process_harness(cx);
+    deliver(&workspace, snapshot, cx);
+    search(&panel, &children.names[0], cx);
+    select_process(&panel, &identities[0], cx);
+    cx.update(|_, cx| {
+        panel.update(cx, |panel, _| {
+            // The fixture normally disables actions. Enable only after verifying
+            // the exact identity of the test-owned child above.
+            panel.shared.borrow_mut().allow_process_actions = true;
+        });
+    });
+    open_terminate_confirmation(cx);
+    let cancel = cx.debug_bounds("process-action:cancel").test_unwrap();
+    cx.simulate_click(cancel.center(), Modifiers::none());
+    draw(cx);
+    cx.run_until_parked();
+    assert!(cx.read(|cx| {
+        let panel = panel.read(cx);
+        panel.process_state.confirmation.is_none() && !panel.shared.borrow().process_action.busy
+    }));
+    children.assert_running();
+
+    open_terminate_confirmation(cx);
+    let confirmed_identity = cx.read(|cx| {
+        panel
+            .read(cx)
+            .process_state
+            .confirmation
+            .as_ref()
+            .test_unwrap()
+            .0
+            .clone()
+    });
+    assert_eq!(confirmed_identity, identities[0]);
+    children.assert_running();
+    let confirm = cx.debug_bounds("process-action:confirm").test_unwrap();
+    // Production uses a blocking worker for the native signal.
+    executor.allow_parking();
+    cx.simulate_click(confirm.center(), Modifiers::none());
+    draw(cx);
+
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let mut exit_status = None;
+    loop {
+        for _ in 0..100 {
+            if !executor.tick() {
+                break;
+            }
+        }
+        if exit_status.is_none() {
+            exit_status = children.children[0].try_wait().test_unwrap();
+        }
+        let finished = cx.read(|cx| !panel.read(cx).shared.borrow().process_action.busy);
+        if exit_status.is_some() && finished {
+            break;
+        }
+        assert!(Instant::now() < deadline, "owned process did not exit");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    executor.forbid_parking();
+    use std::os::unix::process::ExitStatusExt;
+    assert_eq!(exit_status.test_unwrap().signal(), Some(15));
+    assert!(cx.read(|cx| {
+        panel
+            .read(cx)
+            .shared
+            .borrow()
+            .process_action
+            .notice
+            .contains("正在等待进程列表更新")
+    }));
+    assert!(children.children[1].try_wait().test_unwrap().is_none());
+    cx.update(|_, cx| {
+        panel.update(cx, |panel, _| {
+            panel.shared.borrow_mut().allow_process_actions = false;
+        });
+    });
+    let next = collector.collect();
+    assert!(
+        !next
+            .processes
+            .iter()
+            .any(|row| row.identity == identities[0])
+    );
+    assert!(
+        next.processes
+            .iter()
+            .any(|row| row.identity == identities[1])
+    );
+    deliver(&workspace, next, cx);
     assert!(cx.read(|cx| panel.read(cx).selected.is_none()));
     assert!(cx.debug_bounds("process-detail-field:6").is_none());
     let directory = children.directory.clone();
