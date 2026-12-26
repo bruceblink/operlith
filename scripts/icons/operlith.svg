@@ -1,3 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024"><defs><linearGradient id="sfacet" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#263D42"/><stop offset="1" stop-color="#0C2028"/></linearGradient></defs>
-<rect x="48" y="48" width="928" height="928" rx="214" fill="url(#sfacet)"/><rect x="49" y="49" width="926" height="926" rx="213" stroke="#7C9A91" stroke-opacity=".32" stroke-width="2" fill="none"/>
-<path d="M552 230H406L230 406V620L333 723L409 647L338 576V450L450 338H552L606 284Z" fill="#F0F6F2"/><path d="M552 230H406L230 406V620L333 723L409 647L338 576V450L450 338H552L606 284Z" transform="rotate(180 512 512)" fill="#65E4BF"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <rect x="48" y="48" width="928" height="928" rx="214" fill="#142C2E"/>
+  <path d="M552 230H406L230 406V620L333 723L409 647L338 576V450L450 338H552L606 284Z" fill="#F0F6F2"/>
+  <path d="M552 230H406L230 406V620L333 723L409 647L338 576V450L450 338H552L606 284Z" transform="rotate(180 512 512)" fill="#65E4BF"/>
+</svg>
