@@ -1,0 +1,536 @@
+mod commit_row;
+mod file_tab_target;
+mod stable_id;
+mod status_colors;
+
+pub(super) use commit_row::render_commit_row;
+pub(super) use file_tab_target::{FileTabTarget, find_file_tab_index};
+pub(super) use stable_id::{
+    find_hunk_index_by_key, stable_branch_element_id, stable_commit_path_element_id,
+    stable_compare_file_element_id, stable_diff_line_element_id, stable_diff_spacer_key,
+    stable_file_element_id, stable_hunk_key, stable_path_element_id, stable_remote_element_id,
+    stable_tag_element_id,
+};
+pub(super) use status_colors::GitStatusColors;
+
+use gpui_kit::component::{Disableable as _, IconName, Sizable as _, button::ButtonVariants as _};
+use gpui_kit::{AnyElement, ClickEvent, Context, IntoElement, SharedString, Window};
+use operlith_domain::entities::{Branch, FileChangeKind, FileDiff, Remote};
+
+use super::vcs_view::VcsView;
+
+/// 异步状态槽必须按 Arc 身份确认归属，不能只判断槽非空；否则旧任务会误伤后续任务。
+pub(super) fn is_current_arc_slot<T>(
+    current: Option<&std::sync::Arc<T>>,
+    expected: &std::sync::Arc<T>,
+) -> bool {
+    current.is_some_and(|current| std::sync::Arc::ptr_eq(current, expected))
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum ViewMode {
+    Workspace,
+    History,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum ActiveView {
+    RepoList,
+    Session,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum FilesViewMode {
+    Project,
+    Changes,
+    Stash,
+}
+
+impl FilesViewMode {
+    pub(super) fn label(self) -> &'static str {
+        match self {
+            FilesViewMode::Project => "项目",
+            FilesViewMode::Changes => "变更",
+            FilesViewMode::Stash => "储藏",
+        }
+    }
+
+    pub(super) fn id_str(self) -> &'static str {
+        match self {
+            FilesViewMode::Project => "project",
+            FilesViewMode::Changes => "changes",
+            FilesViewMode::Stash => "stash",
+        }
+    }
+}
+
+/// 历史列表的引用过滤器；保存完整 Git ref，避免分支名与 tag 同名时产生歧义。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct HistoryRefFilter {
+    pub(super) label: String,
+    pub(super) revision: String,
+}
+
+impl HistoryRefFilter {
+    /// 创建本地或远程分支过滤器，并把短名转换为不会误匹配的完整 ref。
+    pub(super) fn branch(name: &str, is_remote: bool) -> Self {
+        let (kind, prefix) = if is_remote {
+            ("远程分支", "refs/remotes/")
+        } else {
+            ("本地分支", "refs/heads/")
+        };
+        Self {
+            label: format!("{kind}：{name}"),
+            revision: format!("{prefix}{name}"),
+        }
+    }
+
+    /// 创建 tag 过滤器，使用 refs/tags/ 避免和同名分支混淆。
+    pub(super) fn tag(name: &str) -> Self {
+        Self {
+            label: format!("标签：{name}"),
+            revision: format!("refs/tags/{name}"),
+        }
+    }
+}
+
+pub(super) const HISTORY_PAGE_SIZE: usize = 1_000;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum DiffViewMode {
+    Standard,
+    FullFile,
+}
+
+impl DiffViewMode {
+    pub(super) fn context_lines(self) -> u32 {
+        match self {
+            DiffViewMode::Standard => 3,
+            DiffViewMode::FullFile => 999_999,
+        }
+    }
+
+    pub(super) fn toggled(self) -> Self {
+        match self {
+            DiffViewMode::Standard => DiffViewMode::FullFile,
+            DiffViewMode::FullFile => DiffViewMode::Standard,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(super) enum FileOp {
+    Stage,
+    Unstage,
+    Discard,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(super) enum RemoteOp {
+    Fetch,
+    Pull,
+    Push,
+    /// 使用 `--force-with-lease`。
+    PushForce,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(super) enum GroupKind {
+    Staged,
+    Unstaged,
+    Untracked,
+    Conflict,
+}
+
+#[derive(Clone)]
+pub(super) struct FileContentSnapshot {
+    pub path: String,
+    pub text: std::rc::Rc<String>,
+    pub line_count: usize,
+    /// 异步保存只可清理同代草稿。
+    pub revision: u64,
+    pub dirty: bool,
+    /// 截断预览禁止编辑，避免覆盖未加载内容。
+    pub truncated: bool,
+    pub binary: bool,
+    pub error: Option<String>,
+}
+
+/// Render 持有 Window 时写入 Code Editor；路径校验防止旧的 defer 覆盖新标签。
+pub(super) struct PendingFileEditorLoad {
+    pub path: String,
+    pub text: std::rc::Rc<String>,
+    pub language: gpui_kit::SharedString,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum FileTabSource {
+    Changes(GroupKind),
+    ProjectFiles,
+    Commit {
+        commit_id: String,
+        change_kind: Option<FileChangeKind>,
+    },
+    Compare {
+        from: String,
+        to: String,
+    },
+}
+
+#[derive(Clone)]
+pub(super) struct FileTab {
+    pub path: String,
+    pub source: FileTabSource,
+    pub cached_diff: Option<std::rc::Rc<FileDiff>>,
+    /// 与差异缓存同代的语法树。
+    pub cached_diff_syntax: Option<std::rc::Rc<super::syntax::DiffSyntaxSnapshot>>,
+    pub cached_content: Option<FileContentSnapshot>,
+}
+
+impl FileTab {
+    pub(super) fn is_dirty(&self) -> bool {
+        matches!(self.source, FileTabSource::ProjectFiles)
+            && self
+                .cached_content
+                .as_ref()
+                .is_some_and(|snapshot| snapshot.dirty)
+    }
+}
+
+#[derive(Debug, Clone)]
+pub(super) enum StashOp {
+    Apply(String),
+    Pop(String),
+    Drop(String),
+}
+
+#[derive(Debug, Clone)]
+pub(super) enum BranchOp {
+    Checkout(String),
+    /// `(名称, 基点)`；无基点时基于 HEAD。
+    Create(String, Option<String>),
+    /// `(名称, 是否强制)`。
+    Delete(String, bool),
+    Merge(String),
+    Rebase(String),
+}
+
+/// 远程分支必须落到本地 tracking 分支，不能直接 checkout 成 detached HEAD。
+pub(super) fn checkout_remote_branch_op(
+    remote_branch: &str,
+    local_branches: &[Branch],
+) -> Result<BranchOp, String> {
+    let Some((_, local_name)) = remote_branch.split_once('/') else {
+        return Err(format!("远程分支名无效：{remote_branch}"));
+    };
+    if local_name.is_empty() {
+        return Err(format!("远程分支名无效：{remote_branch}"));
+    }
+    match local_branches
+        .iter()
+        .find(|branch| branch.name == local_name)
+    {
+        None => Ok(BranchOp::Create(
+            local_name.to_string(),
+            Some(remote_branch.to_string()),
+        )),
+        Some(branch) if branch.upstream.as_deref() == Some(remote_branch) => {
+            Ok(BranchOp::Checkout(local_name.to_string()))
+        }
+        Some(branch) => Err(format!(
+            "本地分支「{local_name}」已存在，但上游是「{}」，未自动改写关联；请切换该本地分支或先在 Git 中调整 upstream",
+            branch.upstream.as_deref().unwrap_or("未设置")
+        )),
+    }
+}
+
+/// 首次 Push / Tag Push 的默认 remote：约定优先 origin，否则仅在唯一候选时自动选择。
+pub(super) fn default_remote_name(remotes: &[Remote]) -> Result<String, String> {
+    if remotes.iter().any(|remote| remote.name == "origin") {
+        return Ok("origin".into());
+    }
+    match remotes {
+        [remote] => Ok(remote.name.clone()),
+        [] => Err("当前仓库没有 remote：请先配置远程仓库再 Push".into()),
+        _ => Err(format!(
+            "当前仓库有多个 remote（{}），且没有 origin；请先为分支设置 upstream，避免推送到错误仓库",
+            remotes
+                .iter()
+                .map(|remote| remote.name.as_str())
+                .collect::<Vec<_>>()
+                .join("、")
+        )),
+    }
+}
+
+/// 首次 Push 在“多个 remote 且没有 origin”时必须让用户显式选择，不能猜目标。
+pub(super) fn needs_first_push_remote_picker(
+    op: RemoteOp,
+    remotes: &[Remote],
+    upstream: Option<&str>,
+) -> bool {
+    matches!(op, RemoteOp::Push | RemoteOp::PushForce)
+        && upstream.is_none()
+        && remotes.len() > 1
+        && !remotes.iter().any(|remote| remote.name == "origin")
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum ConflictOp {
+    UseOurs,
+    UseTheirs,
+    MarkResolved,
+}
+
+/// `Skip` 仅 rebase 支持（merge / cherry-pick 时按钮置灰）
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum OperationStep {
+    Continue,
+    Abort,
+    Skip,
+}
+
+pub(super) fn operation_label(op: operlith_domain::entities::RepoOperation) -> &'static str {
+    use operlith_domain::entities::RepoOperation;
+    match op {
+        RepoOperation::Merge => "合并",
+        RepoOperation::Rebase => "Rebase",
+        RepoOperation::CherryPick => "Cherry-pick",
+        RepoOperation::Revert => "Revert",
+    }
+}
+
+pub(super) fn step_label(step: OperationStep) -> &'static str {
+    match step {
+        OperationStep::Continue => "继续",
+        OperationStep::Abort => "中止",
+        OperationStep::Skip => "跳过",
+    }
+}
+
+pub(super) fn reset_kind_label(kind: operlith_domain::entities::ResetKind) -> &'static str {
+    use operlith_domain::entities::ResetKind;
+    match kind {
+        ResetKind::Soft => "--soft",
+        ResetKind::Mixed => "--mixed",
+        ResetKind::Hard => "--hard",
+    }
+}
+
+#[derive(Debug, Clone)]
+pub(super) enum TagOp {
+    Create {
+        name: String,
+        message: Option<String>,
+        target: Option<String>,
+    },
+    Delete(String),
+    Push(String),
+}
+
+pub(super) fn file_op_button(
+    id_prefix: &'static str,
+    label: &'static str,
+    op: FileOp,
+    path: String,
+    busy: bool,
+    cx: &mut Context<VcsView>,
+) -> AnyElement {
+    let id = stable_path_element_id(id_prefix, &path);
+    let mut btn = operlith_ui::clickable_button(id)
+        .ghost()
+        .xsmall()
+        .tooltip(label)
+        .disabled(busy);
+    btn = match op {
+        FileOp::Stage => btn.icon(IconName::Plus),
+        FileOp::Unstage => btn.icon(IconName::Minus),
+        FileOp::Discard => btn.icon(operlith_ui::icons::trash()),
+    };
+    btn.on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+        this.confirm_file_op(op, path.clone(), window, cx);
+    }))
+    .into_any_element()
+}
+
+pub(super) fn side_op_button(
+    id: impl Into<SharedString>,
+    tooltip: &'static str,
+    icon: impl Into<gpui_kit::component::Icon>,
+    busy: bool,
+    on_click: impl Fn(&mut VcsView, &mut Window, &mut Context<VcsView>) + 'static,
+    cx: &mut Context<VcsView>,
+) -> AnyElement {
+    operlith_ui::clickable_button(id.into())
+        .ghost()
+        .xsmall()
+        .icon(icon)
+        .tooltip(tooltip)
+        .disabled(busy)
+        .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+            on_click(this, window, cx);
+        }))
+        .into_any_element()
+}
+
+pub(super) fn code_to_letter(kind: Option<FileChangeKind>) -> &'static str {
+    match kind {
+        Some(FileChangeKind::Modified) => "M",
+        Some(FileChangeKind::Added) => "A",
+        Some(FileChangeKind::Deleted) => "D",
+        Some(FileChangeKind::Renamed) => "R",
+        Some(FileChangeKind::Copied) => "C",
+        Some(FileChangeKind::TypeChanged) => "T",
+        Some(FileChangeKind::Untracked) => "?",
+        Some(FileChangeKind::Conflicted) => "U",
+        None => " ",
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use operlith_domain::entities::{Branch, BranchKind, CommitId, Remote};
+
+    use super::{
+        BranchOp, FileContentSnapshot, FileTab, FileTabSource, HistoryRefFilter, RemoteOp,
+        checkout_remote_branch_op, default_remote_name, is_current_arc_slot,
+        needs_first_push_remote_picker,
+    };
+
+    fn local(name: &str, upstream: Option<&str>) -> Branch {
+        Branch {
+            name: name.into(),
+            kind: BranchKind::Local,
+            commit: CommitId("abc".into()),
+            is_head: false,
+            upstream: upstream.map(str::to_owned),
+            ahead: None,
+            behind: None,
+        }
+    }
+
+    fn remote(name: &str) -> Remote {
+        Remote {
+            name: name.into(),
+            fetch_url: String::new(),
+            push_url: None,
+        }
+    }
+
+    #[test]
+    fn remote_branch_creates_or_reuses_matching_tracking_branch() {
+        assert!(matches!(
+            checkout_remote_branch_op("origin/feature/a", &[]),
+            Ok(BranchOp::Create(name, Some(base)))
+                if name == "feature/a" && base == "origin/feature/a"
+        ));
+        assert!(matches!(
+            checkout_remote_branch_op(
+                "origin/main",
+                &[local("main", Some("origin/main"))]
+            ),
+            Ok(BranchOp::Checkout(name)) if name == "main"
+        ));
+    }
+
+    #[test]
+    fn remote_branch_does_not_retarget_existing_local_branch() {
+        let result =
+            checkout_remote_branch_op("upstream/main", &[local("main", Some("origin/main"))]);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn history_ref_filter_uses_unambiguous_refs() {
+        let local = HistoryRefFilter::branch("feature/ui", false);
+        assert_eq!(local.label, "本地分支：feature/ui");
+        assert_eq!(local.revision, "refs/heads/feature/ui");
+
+        let remote = HistoryRefFilter::branch("origin/main", true);
+        assert_eq!(remote.label, "远程分支：origin/main");
+        assert_eq!(remote.revision, "refs/remotes/origin/main");
+
+        let tag = HistoryRefFilter::tag("v1.2.3");
+        assert_eq!(tag.label, "标签：v1.2.3");
+        assert_eq!(tag.revision, "refs/tags/v1.2.3");
+    }
+
+    #[test]
+    fn default_remote_prefers_origin_or_the_only_remote() {
+        assert_eq!(
+            default_remote_name(&[remote("upstream")]).unwrap(),
+            "upstream"
+        );
+        assert_eq!(
+            default_remote_name(&[remote("upstream"), remote("origin")]).unwrap(),
+            "origin"
+        );
+        assert!(default_remote_name(&[remote("a"), remote("b")]).is_err());
+    }
+
+    #[test]
+    fn first_push_with_ambiguous_remotes_requires_picker() {
+        let remotes = [remote("upstream"), remote("fork")];
+        assert!(needs_first_push_remote_picker(
+            RemoteOp::Push,
+            &remotes,
+            None
+        ));
+        assert!(!needs_first_push_remote_picker(
+            RemoteOp::Pull,
+            &remotes,
+            None
+        ));
+        assert!(!needs_first_push_remote_picker(
+            RemoteOp::Push,
+            &remotes,
+            Some("fork/main")
+        ));
+        assert!(!needs_first_push_remote_picker(
+            RemoteOp::Push,
+            &[remote("origin"), remote("upstream")],
+            None
+        ));
+    }
+
+    #[test]
+    fn async_slot_identity_rejects_replacement_value() {
+        let original = std::sync::Arc::new(false);
+        let replacement = std::sync::Arc::new(false);
+
+        assert!(is_current_arc_slot(Some(&original), &original));
+        assert!(!is_current_arc_slot(Some(&replacement), &original));
+        assert!(!is_current_arc_slot(None, &original));
+    }
+
+    #[test]
+    fn project_file_tab_is_dirty_only_with_unsaved_content() {
+        let mut tab = FileTab {
+            path: "src/lib.rs".into(),
+            source: FileTabSource::ProjectFiles,
+            cached_diff: None,
+            cached_diff_syntax: None,
+            cached_content: None,
+        };
+        assert!(!tab.is_dirty());
+
+        tab.cached_content = Some(FileContentSnapshot {
+            path: tab.path.clone(),
+            text: std::rc::Rc::new(String::new()),
+            line_count: 1,
+            revision: 1,
+            dirty: false,
+            truncated: false,
+            binary: false,
+            error: None,
+        });
+        assert!(!tab.is_dirty());
+
+        assert!(tab.cached_content.as_mut().is_some_and(|snapshot| {
+            snapshot.dirty = true;
+            true
+        }));
+        assert!(tab.is_dirty());
+    }
+}

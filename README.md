@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="scripts/icons/ramag.svg" width="112" alt="Operlith" />
+  <img src="scripts/icons/operlith-mark-light.svg" width="112" alt="Operlith" />
 </p>
 
 <h1 align="center">Operlith</h1>
@@ -13,16 +13,12 @@
 </p>
 
 <p align="center">
-  MySQL · PostgreSQL · SQLite · Redis · MongoDB · Git · SSH / SFTP · COS / OSS · Clipboard
-</p>
-
-<p align="center">
-  Database · Git · SSH · Object Storage · Clipboard · Rust + GPUI Kit
+  MySQL · PostgreSQL · SQLite · Redis · MongoDB · Git · SSH / SFTP · COS / OSS · Clipboard · Rust + GPUI Kit
 </p>
 
 <p align="center">
   <a href="https://github.com/bruceblink/operlith/releases">本项目 Releases</a> ·
-  <a href="https://github.com/tools-rs/ramag">上游 Ramag</a> ·
+  <a href="docs/prototypes/operlith-v0.5/Operlith-V0.5-Interactive.html">交互原型</a> ·
   <a href="#快速开始">快速开始</a> ·
   <a href="#核心工作台">功能</a> ·
   <a href="docs/01-development-plan.md">主线开发计划</a> ·
@@ -31,53 +27,43 @@
   <a href="SECURITY.md">安全</a>
 </p>
 
-<p align="center">
-  <img src="docs/screenshots/v0.0.5/home-light.png" alt="Operlith 旧版 Ramag 工作台基线：数据库、Git、SSH、云存储与剪贴板">
-</p>
-
 ---
 
 ## 项目状态 / Project status
 
-Operlith（原 Ramag Platform）是基于 [`tools-rs/ramag`](https://github.com/tools-rs/ramag) 演进的独立下游项目。Operlith 的产品定位是独立开发者本地工作站，服务人类和 AI，保留数据库、Git、SSH、API、消息系统、对象存储、容器、剪贴板和系统监控等现有工作台及 GPUI Kit 界面。2026-10-24 起仅移除本机协作和独立 JSON Path 提取器。
+Operlith 是独立开发者本地工作站，服务人类和获授权的 AI 客户端。现有 GPUI Kit 工作台覆盖数据库、Git、SSH、API、消息系统、对象存储、容器、剪贴板和系统监控。上游来源与维护范围见[架构说明](docs/02-architecture.md)。
 
-Ramag 自主管理本地资源、授权、执行、数据、凭据、安装、发布与更新。它不属于 Personal Agent Platform（PAP）体系，不要求安装 PAP 或连接任何管理平台；PAP 与其他 AI 客户端只可作为可选外部消费者，经相同的版本化、受授权的 CLI/API/MCP 能力接口调用。默认关闭外部调用和数据出站。Ramag 不承担通用 Agent 编排、模型托管或云端任务调度。人类原生操作继续可用，不等待 AI 能力或外部项目开发。
+Operlith 自主管理本地资源、授权、执行、数据、凭据、安装、发布与更新。人类可独立使用原生工作台。后续获授权的 AI 客户端可通过版本化 CLI、API 或 MCP 能力接口接入。外部调用和数据出站默认关闭，生产能力接口尚未交付。
 
-2026-12-26 已确定 Operlith 产品名称与 Facet 品牌标识。现有已发布 Ramag 软件、内部 crate/安装标识、数据目录和历史 Release 不因项目品牌变更而改写；GitHub 已更名为 `bruceblink/operlith`（仓库 ID 不变），历史 Release 完整保留。旧 v0.11.0 自动更新器可能因新仓库路径无法更新，可手动下载新版本；新源码兼容迁移见 PR #122。
+2026-12-26 已确定 Operlith 产品名称与 Facet 品牌标识。应用标识为 `app.likanug.operlith`。数据目录使用 `ProjectDirs::from("app", "likanug", "operlith")`，凭据使用独立的 Operlith 名称。程序不迁移旧版本数据。历史 Release 和用户数据继续保留。
 
 VNext 将重新设计产品信息架构、工具工作流和界面，旧版保留为可运行的回归基线。新方案优先吸收 Arke、Argus 与 Tabletist 的交互、性能和人机共用能力经验，具体源码依据及验收边界见 [VNext 产品设计](docs/10-vnext-product-design.md)。
 
-目前 v0.11.0 已正式发布；J1-A 已取得受限的系统摘要采样和 Linux 执行夹具证据，生产启动、完整回收、跨平台能力门面、CLI/API/MCP 尚未交付。详见[独立工作站架构](docs/02-architecture.md#独立开发者工作站架构)和[唯一主线开发计划](docs/01-development-plan.md)。本地能力与验收边界见[本地能力安全合同](docs/09-local-capability-security.md)。旧联合路线已退役，历史从固定提交可回读。
+目前 v0.11.0 已正式发布。J1-A 已取得受限的系统摘要采样和 Linux 执行测试程序证据，生产启动、完整回收、跨平台能力接口、CLI/API/MCP 尚未交付。详见[独立工作站架构](docs/02-architecture.md#独立开发者工作站架构)和[唯一主线开发计划](docs/01-development-plan.md)。本地能力与验收边界见[本地能力安全规范](docs/09-local-capability-security.md)。旧联合路线已退役，历史可从固定提交查阅。
 
-Ramag is an independent local developer workstation, not a component of Personal Agent Platform (PAP). Existing GPUI tools remain the core product. Humans continue to work independently; authorized AI clients may later use the same versioned capabilities through CLI, local API or MCP. PAP is only an optional external client. Ramag owns its local runtime, data, credentials and release lifecycle. No production headless capability endpoint or PAP connection has shipped.
+Operlith is an independent local developer workstation. Existing GPUI tools remain available to people. Authorized AI clients may later access versioned capabilities through CLI, local API or MCP. Production capability endpoints have yet to ship.
+
+The [interactive prototype](docs/prototypes/operlith-v0.5/Operlith-V0.5-Interactive.html) opens offline as one HTML file with embedded CSS and JavaScript. The next development priority is the native Home using GPUI.
 
 | 可验证交付 | 当前状态 |
 |---|---|
-| 项目身份 | `bruceblink/operlith`，独立下游项目；不代表 `tools-rs/ramag` 官方主线 |
-| 代码基线 | 沿用 Ramag `0.0.5` workspace 基线，并包含本仓库后续的 UI 修复与平台设计记录 |
+| 项目身份 | `bruceblink/operlith`，独立下游项目 |
+| 代码基线 | Rust 2024 workspace，包含现有桌面工具与 VNext 开发记录 |
 | 独立发布 | 本项目提供三平台安装包、更新清单和 SHA-256 清单；正式版本以 [GitHub Releases](https://github.com/bruceblink/operlith/releases/latest) 为准，源码版本不代表已经发布 |
 | 插件平台 | 系统监控试点和九批保留工具已完成编译期静态插件装配；接口见[静态插件接口与开发手册](docs/05-plugin-development-guide.md)，当前任务统一见[主线开发计划](docs/01-development-plan.md)；动态加载和插件市场未进入实现范围 |
-| 上游协作 | 通用修复可整理后向 `tools-rs/ramag` 提交独立 PR；平台化架构和专属功能在本仓库继续演进 |
+| 上游协作 | 通用修复可整理为独立 PR，平台架构和专属功能在本仓库继续演进 |
 | 支持平台 | Linux x86_64、macOS 12+（Apple Silicon）、Windows 10/11 x64；三平台安装包见本项目 Releases |
-| 数据边界 | 连接配置、凭据与剪贴历史保存于本机；Ramag 不提供托管服务，也不主动上传这些数据 |
+| 数据边界 | 连接配置、凭据与剪贴历史保存于本机，Operlith 不主动上传这些数据 |
 
 Operlith is under active independent development. Contributions, reproducible feedback, and security reports are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 
 ## 项目关系 / Project relationship
 
-```text
-tools-rs/ramag                         上游项目：通用修复和兼容性协作
-        ↑ 独立 PR
-bruceblink/operlith              当前项目：平台化设计、内置插件和独立演进
-```
+Operlith 独立维护平台核心、原生能力协议、GPUI 客户端和工作台。通用修复可从上游基线整理为独立 PR。来源和依赖关系见[架构说明](docs/02-architecture.md)。
 
-本项目不是上游仓库的镜像，也不会把平台化设计等待上游合并后才继续。提交上游的变更应保持单一职责、可独立验证，并从上游基线单独整理。平台核心、原生能力协议、GPUI 客户端和所有原生工作台留在本仓库。
+## 为什么选择 Operlith
 
-This is not a mirror of the upstream repository. General fixes may be prepared as focused upstream pull requests, while the platform core, plugin API, and downstream product direction remain independently maintained here.
-
-## 为什么选择 Ramag
-
-Ramag 的价值来自 Rust/GPUI 原生工作区、远程连接、本地安全边界和已有工具的稳定维护。数据库、Git、对象存储和其他工作台由 Ramag 统一提供。其他工具产品与本仓库保持独立进程、代码包、凭据、存储和发布物。同一经授权的版本化能力门面将逐步服务人类和 AI 客户端。PAP 不是先决条件，不共享内部 Rust 类型或运行时，不默认向模型或远程设备输出本地数据。
+Operlith 提供 Rust 和 GPUI 原生工作区、远程连接与本地数据保护。数据库、Git、对象存储和其他工作台共用窗口与交互组件。经授权的版本化能力将逐步服务人类和 AI 客户端。默认关闭向模型或远程设备发送本地数据。
 
 | 一个工作台 | 本地优先 | 面向真实数据量 | 原生交互 |
 |---|---|---|---|
@@ -87,7 +73,7 @@ Ramag 的价值来自 Rust/GPUI 原生工作区、远程连接、本地安全边
 连接数据库处理数据  ↔  在 Git 中检查改动  ↔  通过 SSH 操作远程主机  ↔  管理云端对象  ↔  找回剪贴上下文
 ```
 
-## 当前已发布版本工作台（VNext 回归参考）
+## 核心工作台
 
 | 工作台 | 解决的问题 | 核心能力 |
 |---|---|---|
@@ -101,19 +87,19 @@ Ramag 的价值来自 Rust/GPUI 原生工作区、远程连接、本地安全边
 
 ### 直接安装
 
-本项目的 [Releases 页面](https://github.com/bruceblink/operlith/releases) 提供三平台安装包。Windows x64 提供安装程序，macOS 提供 Apple Silicon DMG，Linux x86_64 提供 Debian 安装包与 AppImage。上游 Ramag 安装包不代表本项目的发布物。
+本项目的 [Releases 页面](https://github.com/bruceblink/operlith/releases) 提供三平台安装包。Windows x64 提供安装程序，macOS 提供 Apple Silicon DMG，Linux x86_64 提供 Debian 安装包与 AppImage。具体文件名与签名状态以对应 Release 为准。
 
-各平台安装包命名如下：
+各平台安装包格式如下。
 
 | 系统 | 安装包 | 最低版本 |
 |---|---|---|
-| Apple Silicon Mac | `Ramag-*-macos-arm64.dmg` | macOS 12 |
-| Windows x64 | `Ramag-*-windows-x64-setup.exe` | Windows 10 |
-| Linux x86_64 | `Ramag-*-linux-amd64.deb` / `Ramag-*-linux-x86_64.AppImage` | Ubuntu 24.04 或兼容发行版 |
+| Apple Silicon Mac | DMG | macOS 12 |
+| Windows x64 | 安装程序 | Windows 10 |
+| Linux x86_64 | Debian 安装包或 AppImage | Ubuntu 24.04 或兼容发行版 |
 
-> 当前 workspace 版本为 `0.11.0`。最近一次核查的正式版本为 [`v0.11.0`](https://github.com/bruceblink/operlith/releases/tag/v0.11.0)。各平台的签名情况见[发布说明](CHANGELOG.md#ramag-0110)。
+> 当前 workspace 版本为 `0.11.0`。最近一次核查的正式版本为 [`v0.11.0`](https://github.com/bruceblink/operlith/releases/tag/v0.11.0)。各平台的签名情况见[发布说明](CHANGELOG.md)。
 
-Git 功能需要系统已安装 `git`；SSH 管理、内嵌终端和数据库 SSH 隧道需要系统 OpenSSH。数据库、Git 仓库、SSH 凭据和剪贴板内容不会上传到 Ramag 服务。
+Git 功能需要系统已安装 `git`；SSH 管理、内嵌终端和数据库 SSH 隧道需要系统 OpenSSH。数据库、Git 仓库、SSH 凭据和剪贴板内容不会上传到 Operlith 服务。
 
 当前源码的正式构建会自动检测本项目的最新稳定 Release。可在“设置 → 关于”关闭自动检测，
 或手动检查、下载和取消。没有新版本时显示“当前已是最新版本”。
@@ -122,7 +108,7 @@ Git 功能需要系统已安装 `git`；SSH 管理、内嵌终端和数据库 SS
 当同平台旧安装包已缓存且 Release 提供更小的差分包时，客户端优先下载差分包并重建安装器；
 缺少旧包、补丁不可用或校验失败时改为完整包。具体条件见[更新检测与下载](docs/06-desktop-release.md#更新检测与下载)。
 
-Windows CPU 温度监测需要单个物理 CPU 包、受支持的型号及单独安装的[官方签名 PawnIO 驱动](https://github.com/namazso/PawnIO.Setup/releases/tag/2.2.0)。当前支持 Intel Alder Lake 型号 `0x9a`（具备 package DTS）和 AMD Zen 3 系列 `0x19` / 型号 `0x21`（包括 Ryzen 9 5900X）。在系统监控 Thermals 页点击 **Enable CPU temperatures…**，由用户确认 Windows 授权；Ramag 主窗口保持原权限。缺少驱动、授权被拒或采集失败时显示具体原因，不填充虚假的零温度。Ramag 不自动安装驱动；禁用或退出后需要重新启用温度采集。
+Windows CPU 温度监测需要单个物理 CPU 包、受支持的型号及单独安装的[官方签名 PawnIO 驱动](https://github.com/namazso/PawnIO.Setup/releases/tag/2.2.0)。当前支持 Intel Alder Lake 型号 `0x9a`（具备 package DTS）和 AMD Zen 3 系列 `0x19` / 型号 `0x21`（包括 Ryzen 9 5900X）。在系统监控 Thermals 页点击 **Enable CPU temperatures…**，由用户确认 Windows 授权；Operlith 主窗口保持原权限。缺少驱动、授权被拒或采集失败时显示具体原因，不填充虚假的零温度。Operlith 不自动安装驱动；禁用或退出后需要重新启用温度采集。
 
 ### 从源码运行
 
@@ -139,7 +125,7 @@ xcode-select --install
 ```text
 git clone https://github.com/bruceblink/operlith.git
 cd operlith
-cargo run -p ramag-bin
+cargo run --locked -p operlith-bin
 ```
 
 日常开发命令由 Cargo 配置统一提供：
@@ -147,22 +133,22 @@ cargo run -p ramag-bin
 ```text
 cargo dev           # 运行 Debug 桌面应用
 cargo dev-release   # 运行 Release 桌面应用
-cargo build         # 构建 workspace 并生成 ramag 可执行文件
-cargo run -p ramag-bin # 运行桌面应用
+cargo build         # 构建 workspace
+cargo run --locked -p operlith-bin # 运行桌面应用
 cargo fmt-check     # 检查格式
 cargo check-all     # 检查 workspace 所有 target
 cargo clippy-all    # 运行 Clippy，警告视为错误
 cargo test-all      # 运行 workspace 测试
 ```
 
-Linux 上 Ramag 使用 Secret Service 保存本地数据加密主密钥。Ubuntu/WSL 运行源码前需安装 `gnome-keyring`；WSL 通常没有桌面登录自动创建的 D-Bus 会话，可在会话中启动应用：
+Linux 上 Operlith 使用 Secret Service 保存本地数据加密主密钥。Ubuntu/WSL 运行源码前需安装 `gnome-keyring`；WSL 通常没有桌面登录自动创建的 D-Bus 会话，可在会话中启动应用：
 
 ```bash
 sudo apt install gnome-keyring
-dbus-run-session -- ./target/release/ramag
+dbus-run-session -- ./target/release/operlith
 ```
 
-若运行 Debug 版本，把最后一行替换为 `dbus-run-session -- cargo run -p ramag-bin`。已有 redb 数据库但原系统凭据不可用时，Ramag 会停止启动以免覆盖数据；请先恢复创建该数据库时保存的主密钥，不要删除数据库或凭据条目。
+若运行 Debug 版本，把最后一行替换为 `dbus-run-session -- cargo run --locked -p operlith-bin`。已有 redb 数据库但原系统凭据不可用时，Operlith 会停止启动以免覆盖数据；请先恢复创建该数据库时保存的主密钥，不要删除数据库或凭据条目。
 
 三个平台仍需要各自的原生开发组件：Windows 使用 Visual Studio 18 2026 Build Tools 的 C++ workload、Windows 10/11 SDK 和 CMake；Release 还需要 FXC 与 Inno Setup。macOS 需要 Xcode Command Line Tools；Linux 需要桌面开发库，完整列表见[桌面端构建与发布](docs/06-desktop-release.md#本地-linux-打包)。Rust stable channel、Cargo.lock 和日常命令由仓库统一管理。首次构建需要下载 GPUI 等依赖，耗时会明显长于后续增量构建。
 
@@ -171,7 +157,7 @@ Windows 日常开发先在当前 PowerShell 激活 MSVC 环境；脚本通过 `v
 ```powershell
 . .\scripts\windows\enable-msvc-toolchain.ps1
 cargo build
-cargo run -p ramag-bin
+cargo run --locked -p operlith-bin
 cargo check-all
 cargo clippy-all
 cargo test-all
@@ -185,7 +171,6 @@ Linux 和 macOS 直接执行同样的 Cargo 命令；Windows 原生构建和打�
 
 从连接、结构浏览、查询，到结果编辑和完整迁移，多类数据库共用一套清晰的工作流。
 
-![MySQL、PostgreSQL、Redis 与 MongoDB 统一连接管理](docs/screenshots/v0.0.5/database-connections-light.png)
 
 ### MySQL、PostgreSQL 与 SQLite
 
@@ -198,7 +183,6 @@ Linux 和 macOS 直接执行同样的 Cargo 命令；Windows 原生构建和打�
 
 SQLite 以本地数据库文件为连接目标，支持 `:memory:`、相对路径和 Windows 绝对路径；连接配置不会伪造端口、认证、TLS 或 SSH 参数。SQLite 查询使用单连接池，支持显式事务、保存点、回滚、表结构元数据、外键、索引、触发器和视图读取。
 
-![Ramag MySQL 查询编辑器与十万行结果分页](docs/screenshots/v0.0.5/database-mysql-query-light.png)
 
 ### Redis
 
@@ -225,7 +209,6 @@ SQLite 以本地数据库文件为连接目标，支持 `:memory:`、相对路�
 - 结果搜索支持字符串 ID 与整数 ID 双向转换，内置 Base10、Base16、Base36、Base58 Bitcoin、Base58 Flickr 和自定义字符表，也可调用经过路径、超时与输出上限校验的外部转换器。
 - SQL、Redis、MongoDB 使用独立执行 runtime，某个慢查询不会直接挤占其他数据库的任务线程。
 
-![Ramag 数据库客户端设置与连接配置](docs/screenshots/v0.0.5/settings-database-light.png)
 
 ### 统一操作与快捷键
 
@@ -245,7 +228,7 @@ SQLite 以本地数据库文件为连接目标，支持 `:memory:`、相对路�
 
 ### Git 工作台
 
-Ramag 的 Git 体验围绕“看清改动，然后安全完成操作”展开，而不是把命令行按钮化。
+Operlith 的 Git 体验围绕“看清改动，然后安全完成操作”展开，而不是把命令行按钮化。
 
 > 执行关键 Git 写操作前，建议确认工作区状态并保留可恢复点。
 
@@ -264,9 +247,7 @@ Ramag 的 Git 体验围绕“看清改动，然后安全完成操作”展开，
 
 写操作与网络认证直接复用系统 Git、SSH Agent 和用户已有配置，不在应用中再造一套不兼容的凭据体系。
 
-![Ramag Git 仓库管理与仓库列表](docs/screenshots/v0.0.5/git-repositories-light.png)
 
-![Ramag Git 工作区、项目文件与 SQL 编辑器](docs/screenshots/v0.0.5/git-workspace-light.png)
 
 ### SSH 管理
 
@@ -284,10 +265,6 @@ SSH 管理把连接配置、内嵌终端和远程文件浏览放在同一个工�
 - JumpServer 导入支持保存多个加密登录、读取组织与资产树、选择授权账号，并生成可继续编辑和测试的 SSH 连接。
 - 生产连接会禁止 SFTP 上传、编辑、重命名和删除；内嵌终端仍可使用，命令权限由远端账号和服务器策略负责。
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/v0.0.2/ssh-workspace-dark.png">
-  <img src="docs/screenshots/v0.0.2/ssh-workspace-light.png" alt="Ramag v0.0.2 SSH 内嵌终端与 SFTP 文件工作区">
-</picture>
 
 ### 云存储工作台
 
@@ -317,13 +294,9 @@ SSH 管理把连接配置、内嵌终端和远程文件浏览放在同一个工�
 
 ### Windows 系统设置
 
-Windows 用户可打开“设置 → 系统设置”，启用“关闭时最小化到任务栏托盘”。启用后关闭主窗口只会隐藏窗口，Ramag 会继续在后台运行；点击托盘图标可重新打开窗口，使用托盘菜单中的“退出 Ramag”才会结束进程。关闭此开关后恢复默认的关闭行为。
+Windows 用户可打开“设置 → 系统设置”，启用“关闭时最小化到任务栏托盘”。启用后关闭主窗口只会隐藏窗口，Operlith 会继续在后台运行；点击托盘图标可重新打开窗口，使用托盘菜单中的“退出 Operlith”才会结束进程。关闭此开关后恢复默认的关闭行为。
 
-![Windows 系统设置中的关闭到任务栏托盘开关](docs/screenshots/v0.0.5/settings-system-tray-windows.png)
 
-| 剪贴历史与类型筛选 | 采集、自动粘贴与应用黑名单设置 |
-|---|---|
-| ![剪贴历史、搜索与类型筛选](docs/screenshots/v0.0.1/clipboard-history-light.png) | ![剪贴板隐私与采集设置](docs/screenshots/v0.0.1/clipboard-settings-light.png) |
 
 剪贴板采集默认关闭，需要在设置中主动启用。常用快捷键：
 
@@ -368,27 +341,27 @@ Windows 用户可打开“设置 → 系统设置”，启用“关闭时最小�
 - 查询结果、元数据、图片、剪贴历史、Redis 集合和导入行都有显式数量与字节预算。
 - 外部命令、路径、连接标识和导入内容在进入执行层前校验，不静默吞掉错误。
 
-应用数据写入操作系统标准用户数据目录，核心数据库文件名为 `ramag.redb`，日志位于同一数据目录的 `logs/ramag.log`。卸载应用不会自动删除用户数据库、凭据、剪贴板媒体或日志；需要清理时请先确认数据不再需要。
+应用数据写入操作系统标准用户数据目录，核心数据库文件名为 `operlith.redb`，日志位于同一数据目录的 `logs/operlith.log`。卸载应用不会自动删除用户数据库、凭据、剪贴板媒体或日志；需要清理时请先确认数据不再需要。
 
 ## 项目结构
 
-Operlith（现行 `ramag-*` 内部 crate）是一个 Rust 2024 Cargo workspace，采用务实的 Clean Architecture。数据库、Git、云存储、剪贴板和其他现有工具继续保留，并通过编译期静态第一方插件装配。平台核心负责通用宿主能力，业务工具保留独立 crate；维护范围和执行顺序统一见[主线开发计划](docs/01-development-plan.md)。
+Operlith（现行 `operlith-*` 内部 crate）是一个 Rust 2024 Cargo workspace，采用务实的 Clean Architecture。数据库、Git、云存储、剪贴板和其他现有工具继续保留，并通过编译期静态第一方插件装配。平台核心负责通用宿主能力，业务工具保留独立 crate；维护范围和执行顺序统一见[主线开发计划](docs/01-development-plan.md)。
 
 下图列出组合入口装配的组件，不表示完整的 crate 依赖图：
 
 ```text
-ramag-bin（入口与依赖装配）
-├── ramag-tool-*（工具界面）
-├── ramag-ui（主壳与共享组件）
-├── ramag-infra-*（基础设施适配器）
-├── ramag-terminal（内嵌终端）
-├── ramag-app（用例与工具注册）
-└── ramag-domain（实体与抽象接口）
+operlith-bin（入口与依赖装配）
+├── operlith-tool-*（工具界面）
+├── operlith-ui（主壳与共享组件）
+├── operlith-infra-*（基础设施适配器）
+├── operlith-terminal（内嵌终端）
+├── operlith-app（用例与工具注册）
+└── operlith-domain（实体与抽象接口）
 ```
 
-`ramag-bin` 还负责快捷键和平台生命周期。`ramag-tool-*` 包含数据库、Redis、MongoDB、Git、
-SSH、云存储、容器和剪贴板工具。`ramag-infra-*` 提供数据库、Git、SSH/SFTP、云存储、更新、
-剪贴板、隧道和本地存储适配器。`ramag-domain` 不依赖 GUI 或具体基础设施。
+`operlith-bin` 还负责快捷键和平台生命周期。`operlith-tool-*` 包含数据库、Redis、MongoDB、Git、
+SSH、云存储、容器和剪贴板工具。`operlith-infra-*` 提供数据库、Git、SSH/SFTP、云存储、更新、
+剪贴板、隧道和本地存储适配器。`operlith-domain` 不依赖 GUI 或具体基础设施。
 
 这种分层让核心逻辑可以脱离 GUI 测试，也避免 SQL、KV、文档数据库和 Git 被塞进一个含义模糊的通用接口。详细依赖方向和各 crate 职责见[架构说明](docs/02-architecture.md)；插件生命周期、接口和承载限制见[静态插件接口与开发手册](docs/05-plugin-development-guide.md)。
 
@@ -400,8 +373,8 @@ SSH、云存储、容器和剪贴板工具。`ramag-infra-*` 提供数据库、G
 |---|---|
 | `cargo dev` | Debug 模式运行桌面应用 |
 | `cargo dev-release` | Release 模式在本机运行，不生成安装包 |
-| `cargo build` | 构建 workspace 并生成 `ramag` 可执行文件 |
-| `cargo run -p ramag-bin` | 运行桌面应用 |
+| `cargo build` | 构建 workspace 并生成 `operlith` 可执行文件 |
+| `cargo run --locked -p operlith-bin` | 运行桌面应用 |
 | `cargo check -p <package>` | 检查指定 crate |
 | `cargo test -p <package>` | 测试指定 crate |
 | `cargo check-all` | 检查 workspace 所有 target 是否可编译 |
@@ -428,11 +401,11 @@ cargo clippy-all
 cargo test-all
 ```
 
-外部数据库集成测试在缺少 `RAMAG_TEST_*` 环境变量时会自动跳过；需要完整验证时使用 `make db-test`，它会管理专用 Docker 容器、测试数据与本地测试凭据。`make db-test-clean` 会删除这些专用容器、数据卷和凭据，属于破坏性操作，请确认后再执行。
+外部数据库集成测试在缺少 `OPERLITH_TEST_*` 环境变量时会自动跳过。需要完整验证时使用 `make db-test`，它会管理专用 Docker 容器、测试数据与本地测试凭据。`make db-test-clean` 会删除这些专用容器、数据卷和凭据，属于破坏性操作，请确认后再执行。
 
 ## 平台与文档
 
-Ramag 支持 Linux x86_64、macOS 12+（Apple Silicon）和 Windows 10/11 x64。Linux 提供 Debian 安装包与 AppImage，并支持 X11 与 Wayland；Windows on ARM 仅计划通过系统 x64 模拟运行，尚未列为已完成人工验收的平台。
+Operlith 支持 Linux x86_64、macOS 12+（Apple Silicon）和 Windows 10/11 x64。Linux 提供 Debian 安装包与 AppImage，并支持 X11 与 Wayland；Windows on ARM 仅计划通过系统 x64 模拟运行，尚未列为已完成人工验收的平台。
 
 - [性能报告：VCS、数据库与剪贴板](docs/08-performance.md)
 - [开发主线与设计文档](docs/README.md)
@@ -447,12 +420,12 @@ Ramag 支持 Linux x86_64、macOS 12+（Apple Silicon）和 Windows 10/11 x64。
 - [安全策略](SECURITY.md)
 - [社区行为准则](CODE_OF_CONDUCT.md)
 
-发现本项目的问题时，请在 [Operlith Issues](https://github.com/bruceblink/operlith/issues) 中附上操作系统、Ramag 版本、复现步骤和必要日志；提交前请移除连接地址、用户名、密码和业务数据。确认问题属于上游通用缺陷后，再到 [`tools-rs/ramag`](https://github.com/tools-rs/ramag/issues) 提交聚焦的上游 Issue 或 PR。
+发现本项目的问题时，请在 [Operlith Issues](https://github.com/bruceblink/operlith/issues) 中附上操作系统、Operlith 版本、复现步骤和必要日志；提交前请移除连接地址、用户名、密码和业务数据。
 
 ## License
 
 [GNU General Public License v3.0 only](https://www.gnu.org/licenses/gpl-3.0.html)
 
 系统采集模块吸收 [System Pulse](https://github.com/eas4ai/system-pulse) 的采集源码，保留
-[GPL-3.0-or-later](crates/ramag-infra-system/COPYING) 与
-[来源和修改记录](crates/ramag-infra-system/SOURCE.md)。可选 Windows 温度模块的 PawnIO 组件保留其 LGPL 许可证及对应源码。
+[GPL-3.0-or-later](crates/operlith-infra-system/COPYING) 与
+[来源和修改记录](crates/operlith-infra-system/SOURCE.md)。可选 Windows 温度模块的 PawnIO 组件保留其 LGPL 许可证及对应源码。

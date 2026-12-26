@@ -1,0 +1,46 @@
+[package]
+name = "operlith-tool-mongodb"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Operlith MongoDB 工具：仿 MySQL 三栏 UI（左 db/collection 树 + 中多 Tab 查询编辑 + 下结果）"
+
+[lints]
+workspace = true
+
+[dependencies]
+# 历史时间戳本地化展示（workspace 既有依赖复用）
+chrono = { workspace = true }
+operlith-domain = { workspace = true }
+operlith-app = { workspace = true }
+operlith-ui = { workspace = true }
+
+# GPUI
+gpui-kit = { workspace = true }
+
+# 编辑器 / 过滤框补全 provider（实现 gpui_kit::component::CompletionProvider）
+anyhow = { workspace = true }
+lsp-types = { workspace = true }
+ropey = { workspace = true }
+parking_lot = { workspace = true }
+
+# 结果导出：原生文件保存框 + 线程结果回传主线程
+rfd = { workspace = true }
+futures = { workspace = true }
+
+# JSON 操作（编辑器内容解析 / pretty print）
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+# GPUI Action 派生（仅 derive 用）
+schemars = { workspace = true }
+
+# 日志
+tracing = { workspace = true }
+
+[dev-dependencies]
+# 结果表滚动回归测试：仅测试构建启用 headless 窗口与输入模拟。
+gpui-kit = { workspace = true, features = ["test-support"] }
+async-trait = { workspace = true }
+operlith-infra-mongodb = { workspace = true }

@@ -93,7 +93,7 @@ env:
   CARGO_INCREMENTAL: "0"
   CARGO_PROFILE_DEV_DEBUG: "0"
   CARGO_PROFILE_TEST_DEBUG: "0"
-  RAMAG_PACKAGE_PUBLISHER: ${{ github.repository_owner }}
+  OPERLITH_PACKAGE_PUBLISHER: ${{ github.repository_owner }}
 
 jobs:
   source-quality:
@@ -201,7 +201,7 @@ jobs:
             packages+=(bsdiff dpkg-dev file jq patchelf shellcheck squashfs-tools xauth xvfb xz-utils)
           fi
           sudo apt-get "${apt_options[@]}" install --yes --no-install-recommends "${packages[@]}"
-          desktop-file-validate scripts/linux/com.ramag.Ramag.desktop
+          desktop-file-validate scripts/linux/app.likanug.operlith.desktop
 
       - name: Install Rust stable toolchain
         if: runner.os != 'Windows'
@@ -269,7 +269,7 @@ jobs:
       - name: Restore lean Cargo dependency and build cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          prefix-key: ramag-quality-v3
+          prefix-key: operlith-quality-v3
           # Preserve the previous per-platform prefix after moving to a matrix.
           shared-key: ${{ matrix.cache-key }}
           workspaces: ". -> target"
@@ -301,7 +301,7 @@ jobs:
             printf "%s\n" "$keyring_password" |
               gnome-keyring-daemon --components=secrets --daemonize --unlock
             unset keyring_password
-            cargo test --locked -p ramag-infra-storage --lib \
+            cargo test --locked -p operlith-infra-storage --lib \
               keyring::tests::system_credential_store_round_trips_isolated_master_key \
               -- --ignored --exact --test-threads=1
           '
@@ -309,7 +309,7 @@ jobs:
       - name: Test isolated system credential store
         if: runner.os != 'Linux'
         run: >-
-          cargo test --locked -p ramag-infra-storage --lib
+          cargo test --locked -p operlith-infra-storage --lib
           keyring::tests::system_credential_store_round_trips_isolated_master_key
           -- --ignored --exact --test-threads=1
 
@@ -318,11 +318,11 @@ jobs:
       # This policy is identical on Linux, macOS, and Windows.
       - name: Check opt-in UI profiler
         if: github.event_name == 'workflow_dispatch'
-        run: cargo check --locked -p ramag-bin --features ui-profiling --examples
+        run: cargo check --locked -p operlith-bin --features ui-profiling --examples
 
       - name: Test opt-in UI profiler
         if: github.event_name == 'workflow_dispatch'
-        run: cargo test --locked -p ramag-ui --features ui-profiling --lib profiling::tests -- --test-threads=1
+        run: cargo test --locked -p operlith-ui --features ui-profiling --lib profiling::tests -- --test-threads=1
 
       - name: Smoke test Linux native window
         if: github.event_name == 'workflow_dispatch' && runner.os == 'Linux'
@@ -333,7 +333,7 @@ jobs:
           binary=target/debug/examples/ui-preview
           if [[ ! -x "$binary" ]]; then
             echo "::notice::Workspace test did not produce ui-preview; building fallback."
-            cargo build --locked -p ramag-bin --example ui-preview
+            cargo build --locked -p operlith-bin --example ui-preview
           fi
           bash scripts/linux/smoke-ui.sh "$binary"
 
@@ -346,7 +346,7 @@ jobs:
           binary=target/debug/examples/ui-preview
           if [[ ! -x "$binary" ]]; then
             echo "::notice::Workspace test did not produce ui-preview; building fallback."
-            cargo build --locked -p ramag-bin --example ui-preview
+            cargo build --locked -p operlith-bin --example ui-preview
           fi
           [[ -x "$binary" ]]
           "$binary" --smoke home dark 1440 900
@@ -360,7 +360,7 @@ jobs:
           $binary = "./target/$($env:CARGO_BUILD_TARGET)/debug/examples/ui-preview.exe"
           if (-not (Test-Path -LiteralPath $binary -PathType Leaf)) {
             Write-Host "::notice::Workspace test did not produce ui-preview; building fallback."
-            cargo build --locked -p ramag-bin --example ui-preview
+            cargo build --locked -p operlith-bin --example ui-preview
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
           if (-not (Test-Path -LiteralPath $binary -PathType Leaf)) {
@@ -402,10 +402,10 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.build_packages && github.ref == 'refs/heads/main' && runner.os == 'Linux'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: ramag-linux-${{ github.sha }}
+          name: operlith-linux-${{ github.sha }}
           path: |
-            target/linux-dist/Ramag-*-linux-amd64.deb
-            target/linux-dist/Ramag-*-linux-x86_64.AppImage
+            target/linux-dist/Operlith-*-linux-amd64.deb
+            target/linux-dist/Operlith-*-linux-x86_64.AppImage
             target/linux-dist/SHA256SUMS.txt
           if-no-files-found: error
           compression-level: 0
@@ -420,9 +420,9 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.build_packages && github.ref == 'refs/heads/main' && runner.os == 'macOS'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: ramag-macos-${{ github.sha }}
+          name: operlith-macos-${{ github.sha }}
           path: |
-            target/macos-dist/Ramag-*-macos-arm64.dmg
+            target/macos-dist/Operlith-*-macos-arm64.dmg
             target/macos-dist/SHA256SUMS.txt
           if-no-files-found: error
           compression-level: 0
@@ -438,9 +438,9 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.build_packages && github.ref == 'refs/heads/main' && runner.os == 'Windows'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: ramag-windows-${{ github.sha }}
+          name: operlith-windows-${{ github.sha }}
           path: |
-            target/windows-dist/Ramag-*-windows-x64-setup.exe
+            target/windows-dist/Operlith-*-windows-x64-setup.exe
             target/windows-dist/SHA256SUMS.txt
           if-no-files-found: error
           compression-level: 0

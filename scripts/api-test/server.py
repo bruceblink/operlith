@@ -27,7 +27,7 @@ class ApiHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Connection", "close")
-        self.send_header("X-Ramag-Docker", "api-http")
+        self.send_header("X-Operlith-Docker", "api-http")
         for name, header_value in (headers or {}).items():
             self.send_header(name, header_value)
         self.end_headers()
@@ -47,7 +47,7 @@ class ApiHandler(BaseHTTPRequestHandler):
         if parsed.path == "/health":
             self.send_json(200, {"status": "healthy"})
         elif parsed.path == "/json":
-            self.send_json(200, {"ok": True, "service": "ramag-api-http-test"})
+            self.send_json(200, {"ok": True, "service": "operlith-api-http-test"})
         elif parsed.path == "/error":
             self.send_json(418, {"error": "teapot"}, {"X-Error-Case": "non-2xx"})
         elif parsed.path == "/auth":
@@ -55,7 +55,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 self.send_json(
                     401,
                     {"authenticated": False},
-                    {"WWW-Authenticate": 'Basic realm="ramag-api"'},
+                    {"WWW-Authenticate": 'Basic realm="operlith-api"'},
                 )
             else:
                 self.send_json(200, {"authenticated": True})
@@ -154,7 +154,7 @@ class ApiHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/plain")
         self.send_header("Content-Length", str(sum(len(chunk) for chunk in chunks)))
         self.send_header("Connection", "close")
-        self.send_header("X-Ramag-Docker", "api-http")
+        self.send_header("X-Operlith-Docker", "api-http")
         self.end_headers()
         for chunk in chunks:
             try:

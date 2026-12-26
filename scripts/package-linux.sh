@@ -9,7 +9,7 @@ LINUX_DIR="$SCRIPT_DIR/linux"
 BUILD_DIR="$REPO_DIR/target/linux-package"
 DIST_DIR="$REPO_DIR/target/linux-dist"
 TOOLS_DIR="$REPO_DIR/target/linux-tools"
-APP_ID="com.ramag.Ramag"
+APP_ID="app.likanug.operlith"
 LINUXDEPLOY_URL="https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage"
 LINUXDEPLOY_SHA256="c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d"
 # Pin the runtime release: the upstream `continuous` asset changes without a new URL.
@@ -57,12 +57,12 @@ version="$(linux_get_app_version "$REPO_DIR")"
 linux_assert_tag_matches_version "$version"
 deb_name="$(linux_get_deb_asset_name "$version")"
 appimage_name="$(linux_get_appimage_asset_name "$version")"
-package_author="$(ramag_package_get_author "$REPO_DIR")"
+package_author="$(operlith_package_get_author "$REPO_DIR")"
 package_author_email="${package_author}@users.noreply.github.com"
 
 cd "$REPO_DIR"
-cargo build --locked --release -p ramag-bin
-binary="$REPO_DIR/target/release/ramag"
+cargo build --locked --release -p operlith-bin
+binary="$REPO_DIR/target/release/operlith"
 [[ -x "$binary" ]] || fail "Release binary was not created."
 readelf -h "$binary" | grep -Fq 'Advanced Micro Devices X86-64' || \
     fail "Release binary is not Linux x86_64."
@@ -71,18 +71,18 @@ rm -rf "$BUILD_DIR" "$DIST_DIR"
 mkdir -p "$BUILD_DIR" "$DIST_DIR" "$TOOLS_DIR"
 
 deb_root="$BUILD_DIR/deb-root"
-install -Dm755 "$binary" "$deb_root/usr/bin/ramag"
+install -Dm755 "$binary" "$deb_root/usr/bin/operlith"
 install -Dm644 "$LINUX_DIR/$APP_ID.desktop" \
     "$deb_root/usr/share/applications/$APP_ID.desktop"
-install -Dm644 "$SCRIPT_DIR/icons/ramag.svg" \
+install -Dm644 "$SCRIPT_DIR/icons/operlith.svg" \
     "$deb_root/usr/share/icons/hicolor/scalable/apps/$APP_ID.svg"
-install -Dm644 "$REPO_DIR/LICENSE" "$deb_root/usr/share/doc/ramag/LICENSE"
+install -Dm644 "$REPO_DIR/LICENSE" "$deb_root/usr/share/doc/operlith/LICENSE"
 for notice in COPYING SOURCE.md; do
-    install -Dm644 "$REPO_DIR/crates/ramag-infra-system/$notice" \
-        "$deb_root/usr/share/doc/ramag/system-pulse/$notice"
+    install -Dm644 "$REPO_DIR/crates/operlith-infra-system/$notice" \
+        "$deb_root/usr/share/doc/operlith/system-pulse/$notice"
 done
-install -Dm644 "$REPO_DIR/crates/ramag-infra-system/src/intel/UAPI-NOTICE" \
-    "$deb_root/usr/share/doc/ramag/system-pulse/UAPI-NOTICE"
+install -Dm644 "$REPO_DIR/crates/operlith-infra-system/src/intel/UAPI-NOTICE" \
+    "$deb_root/usr/share/doc/operlith/system-pulse/UAPI-NOTICE"
 installed_size="$(du -sk "$deb_root/usr" | awk '{print $1}')"
 mkdir -p "$deb_root/DEBIAN"
 sed -e "s/@VERSION@/$version/g" -e "s/@INSTALLED_SIZE@/$installed_size/g" \
@@ -92,7 +92,7 @@ sed -e "s/@VERSION@/$version/g" -e "s/@INSTALLED_SIZE@/$installed_size/g" \
 dpkg-deb --root-owner-group -Zxz -z9 --build "$deb_root" "$DIST_DIR/$deb_name"
 dpkg-deb --info "$DIST_DIR/$deb_name" >/dev/null
 dpkg-deb --contents "$DIST_DIR/$deb_name" >"$BUILD_DIR/deb-contents.txt"
-grep -Fq './usr/bin/ramag' "$BUILD_DIR/deb-contents.txt"
+grep -Fq './usr/bin/operlith' "$BUILD_DIR/deb-contents.txt"
 
 linuxdeploy="${LINUXDEPLOY_PATH:-$TOOLS_DIR/linuxdeploy-x86_64.AppImage}"
 appimage_runtime="$TOOLS_DIR/runtime-x86_64"
@@ -102,17 +102,17 @@ fi
 download_verified_tool "$APPIMAGE_RUNTIME_URL" "$APPIMAGE_RUNTIME_SHA256" "$appimage_runtime"
 [[ -x "$linuxdeploy" ]] || fail "linuxdeploy is not executable: $linuxdeploy"
 
-app_dir="$BUILD_DIR/Ramag.AppDir"
+app_dir="$BUILD_DIR/Operlith.AppDir"
 appimage_icon="$BUILD_DIR/$APP_ID.svg"
-install -Dm644 "$SCRIPT_DIR/icons/ramag.svg" "$appimage_icon"
+install -Dm644 "$SCRIPT_DIR/icons/operlith.svg" "$appimage_icon"
 APPIMAGE_EXTRACT_AND_RUN=1 "$linuxdeploy" \
     --appdir "$app_dir" \
     --executable "$binary" \
     --desktop-file "$LINUX_DIR/$APP_ID.desktop" \
     --icon-file "$appimage_icon"
-install -Dm644 "$REPO_DIR/LICENSE" "$app_dir/usr/share/doc/ramag/LICENSE"
-cp -R "$deb_root/usr/share/doc/ramag/system-pulse" "$app_dir/usr/share/doc/ramag/system-pulse"
-appimage_squashfs="$BUILD_DIR/Ramag.squashfs"
+install -Dm644 "$REPO_DIR/LICENSE" "$app_dir/usr/share/doc/operlith/LICENSE"
+cp -R "$deb_root/usr/share/doc/operlith/system-pulse" "$app_dir/usr/share/doc/operlith/system-pulse"
+appimage_squashfs="$BUILD_DIR/Operlith.squashfs"
 mksquashfs "$app_dir" "$appimage_squashfs" \
     -noappend -all-root -comp zstd -b 131072 >/dev/null
 cp "$appimage_runtime" "$DIST_DIR/$appimage_name"
@@ -125,7 +125,7 @@ mkdir -p "$appimage_extract_dir"
     cd "$appimage_extract_dir"
     "$DIST_DIR/$appimage_name" --appimage-extract >/dev/null
     [[ -x squashfs-root/AppRun ]]
-    [[ -x squashfs-root/usr/bin/ramag ]]
+    [[ -x squashfs-root/usr/bin/operlith ]]
     [[ -f "squashfs-root/$APP_ID.desktop" ]]
     [[ -f "squashfs-root/$APP_ID.svg" ]]
 )

@@ -18,20 +18,20 @@ macos_get_app_version() {
     fi
     if ! package_count="$(
         printf '%s' "$metadata" |
-            jq -r '[.packages[] | select(.name == "ramag-bin")] | length'
+            jq -r '[.packages[] | select(.name == "operlith-bin")] | length'
     )"; then
         echo "Failed to parse Cargo metadata." >&2
         return 1
     fi
     if [[ "$package_count" != "1" ]]; then
-        echo "Cargo metadata must contain exactly one ramag-bin package." >&2
+        echo "Cargo metadata must contain exactly one operlith-bin package." >&2
         return 1
     fi
     if ! version="$(
         printf '%s' "$metadata" |
-            jq -er '.packages[] | select(.name == "ramag-bin") | .version'
+            jq -er '.packages[] | select(.name == "operlith-bin") | .version'
     )"; then
-        echo "Failed to read the ramag-bin version from Cargo metadata." >&2
+        echo "Failed to read the operlith-bin version from Cargo metadata." >&2
         return 1
     fi
     if ! macos_is_supported_semver "$version"; then
@@ -72,7 +72,7 @@ macos_get_release_asset_name() {
             return 1
             ;;
     esac
-    printf 'Ramag-%s-macos-%s.dmg\n' "$version" "$architecture"
+    printf 'Operlith-%s-macos-%s.dmg\n' "$version" "$architecture"
 }
 
 macos_assert_tag_matches_version() {

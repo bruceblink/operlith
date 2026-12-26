@@ -1,43 +1,43 @@
 [workspace]
 resolver = "3"
 members = [
-    "crates/ramag-domain",
-    "crates/ramag-app",
-    "crates/ramag-infra-mysql",
-    "crates/ramag-infra-postgres",
-    "crates/ramag-infra-sqlite",
-    "crates/ramag-infra-redis",
-    "crates/ramag-infra-mongodb",
-    "crates/ramag-infra-sql-shared",
-    "crates/ramag-infra-storage",
-    "crates/ramag-infra-git",
-    "crates/ramag-infra-clipboard",
-    "crates/ramag-infra-tunnel",
-    "crates/ramag-infra-ssh",
-    "crates/ramag-infra-object-storage",
-    "crates/ramag-infra-update",
-    "crates/ramag-infra-kafka",
-    "crates/ramag-infra-mqtt",
-    "crates/ramag-infra-api",
-    "crates/ramag-infra-container-docker",
-    "crates/ramag-infra-container-registry",
-    "crates/ramag-terminal",
-    "crates/ramag-tool-dbclient",
-    "crates/ramag-tool-api",
-    "crates/ramag-tool-kafka",
-    "crates/ramag-tool-mqtt",
-    "crates/ramag-tool-redis",
-    "crates/ramag-tool-mongodb",
-    "crates/ramag-tool-vcs",
-    "crates/ramag-tool-clipboard",
-    "crates/ramag-tool-ssh",
-    "crates/ramag-tool-object-storage",
-    "crates/ramag-tool-container",
-    "crates/ramag-tool-system",
-    "crates/ramag-infra-system",
-    "crates/ramag-system-model",
-    "crates/ramag-ui",
-    "crates/ramag-bin",
+    "crates/operlith-domain",
+    "crates/operlith-app",
+    "crates/operlith-infra-mysql",
+    "crates/operlith-infra-postgres",
+    "crates/operlith-infra-sqlite",
+    "crates/operlith-infra-redis",
+    "crates/operlith-infra-mongodb",
+    "crates/operlith-infra-sql-shared",
+    "crates/operlith-infra-storage",
+    "crates/operlith-infra-git",
+    "crates/operlith-infra-clipboard",
+    "crates/operlith-infra-tunnel",
+    "crates/operlith-infra-ssh",
+    "crates/operlith-infra-object-storage",
+    "crates/operlith-infra-update",
+    "crates/operlith-infra-kafka",
+    "crates/operlith-infra-mqtt",
+    "crates/operlith-infra-api",
+    "crates/operlith-infra-container-docker",
+    "crates/operlith-infra-container-registry",
+    "crates/operlith-terminal",
+    "crates/operlith-tool-dbclient",
+    "crates/operlith-tool-api",
+    "crates/operlith-tool-kafka",
+    "crates/operlith-tool-mqtt",
+    "crates/operlith-tool-redis",
+    "crates/operlith-tool-mongodb",
+    "crates/operlith-tool-vcs",
+    "crates/operlith-tool-clipboard",
+    "crates/operlith-tool-ssh",
+    "crates/operlith-tool-object-storage",
+    "crates/operlith-tool-container",
+    "crates/operlith-tool-system",
+    "crates/operlith-infra-system",
+    "crates/operlith-system-model",
+    "crates/operlith-ui",
+    "crates/operlith-bin",
 ]
 
 [workspace.package]
@@ -50,41 +50,41 @@ repository = "https://github.com/bruceblink/operlith"
 
 [workspace.dependencies]
 # 内部 crate
-ramag-domain = { path = "crates/ramag-domain" }
-ramag-app = { path = "crates/ramag-app" }
-ramag-infra-mysql = { path = "crates/ramag-infra-mysql" }
-ramag-infra-postgres = { path = "crates/ramag-infra-postgres" }
-ramag-infra-sqlite = { path = "crates/ramag-infra-sqlite" }
-ramag-infra-redis = { path = "crates/ramag-infra-redis" }
-ramag-infra-mongodb = { path = "crates/ramag-infra-mongodb" }
-ramag-infra-sql-shared = { path = "crates/ramag-infra-sql-shared" }
-ramag-infra-storage = { path = "crates/ramag-infra-storage" }
-ramag-infra-git = { path = "crates/ramag-infra-git" }
-ramag-infra-clipboard = { path = "crates/ramag-infra-clipboard" }
-ramag-infra-tunnel = { path = "crates/ramag-infra-tunnel" }
-ramag-infra-ssh = { path = "crates/ramag-infra-ssh" }
-ramag-infra-object-storage = { path = "crates/ramag-infra-object-storage" }
-ramag-infra-update = { path = "crates/ramag-infra-update" }
-ramag-infra-kafka = { path = "crates/ramag-infra-kafka" }
-ramag-infra-mqtt = { path = "crates/ramag-infra-mqtt" }
-ramag-infra-api = { path = "crates/ramag-infra-api" }
-ramag-infra-container-docker = { path = "crates/ramag-infra-container-docker" }
-ramag-infra-container-registry = { path = "crates/ramag-infra-container-registry" }
-ramag-terminal = { path = "crates/ramag-terminal" }
-ramag-tool-dbclient = { path = "crates/ramag-tool-dbclient" }
-ramag-tool-api = { path = "crates/ramag-tool-api" }
-ramag-tool-kafka = { path = "crates/ramag-tool-kafka" }
-ramag-tool-mqtt = { path = "crates/ramag-tool-mqtt" }
-ramag-tool-redis = { path = "crates/ramag-tool-redis" }
-ramag-tool-mongodb = { path = "crates/ramag-tool-mongodb" }
-ramag-tool-vcs = { path = "crates/ramag-tool-vcs" }
-ramag-tool-clipboard = { path = "crates/ramag-tool-clipboard" }
-ramag-tool-ssh = { path = "crates/ramag-tool-ssh" }
-ramag-tool-object-storage = { path = "crates/ramag-tool-object-storage" }
-ramag-tool-container = { path = "crates/ramag-tool-container" }
-ramag-tool-system = { path = "crates/ramag-tool-system" }
-ramag-infra-system = { path = "crates/ramag-infra-system" }
-ramag-ui = { path = "crates/ramag-ui" }
+operlith-domain = { path = "crates/operlith-domain" }
+operlith-app = { path = "crates/operlith-app" }
+operlith-infra-mysql = { path = "crates/operlith-infra-mysql" }
+operlith-infra-postgres = { path = "crates/operlith-infra-postgres" }
+operlith-infra-sqlite = { path = "crates/operlith-infra-sqlite" }
+operlith-infra-redis = { path = "crates/operlith-infra-redis" }
+operlith-infra-mongodb = { path = "crates/operlith-infra-mongodb" }
+operlith-infra-sql-shared = { path = "crates/operlith-infra-sql-shared" }
+operlith-infra-storage = { path = "crates/operlith-infra-storage" }
+operlith-infra-git = { path = "crates/operlith-infra-git" }
+operlith-infra-clipboard = { path = "crates/operlith-infra-clipboard" }
+operlith-infra-tunnel = { path = "crates/operlith-infra-tunnel" }
+operlith-infra-ssh = { path = "crates/operlith-infra-ssh" }
+operlith-infra-object-storage = { path = "crates/operlith-infra-object-storage" }
+operlith-infra-update = { path = "crates/operlith-infra-update" }
+operlith-infra-kafka = { path = "crates/operlith-infra-kafka" }
+operlith-infra-mqtt = { path = "crates/operlith-infra-mqtt" }
+operlith-infra-api = { path = "crates/operlith-infra-api" }
+operlith-infra-container-docker = { path = "crates/operlith-infra-container-docker" }
+operlith-infra-container-registry = { path = "crates/operlith-infra-container-registry" }
+operlith-terminal = { path = "crates/operlith-terminal" }
+operlith-tool-dbclient = { path = "crates/operlith-tool-dbclient" }
+operlith-tool-api = { path = "crates/operlith-tool-api" }
+operlith-tool-kafka = { path = "crates/operlith-tool-kafka" }
+operlith-tool-mqtt = { path = "crates/operlith-tool-mqtt" }
+operlith-tool-redis = { path = "crates/operlith-tool-redis" }
+operlith-tool-mongodb = { path = "crates/operlith-tool-mongodb" }
+operlith-tool-vcs = { path = "crates/operlith-tool-vcs" }
+operlith-tool-clipboard = { path = "crates/operlith-tool-clipboard" }
+operlith-tool-ssh = { path = "crates/operlith-tool-ssh" }
+operlith-tool-object-storage = { path = "crates/operlith-tool-object-storage" }
+operlith-tool-container = { path = "crates/operlith-tool-container" }
+operlith-tool-system = { path = "crates/operlith-tool-system" }
+operlith-infra-system = { path = "crates/operlith-infra-system" }
+operlith-ui = { path = "crates/operlith-ui" }
 
 # macOS FFI（剪贴板驱动；与 gpui_macos 同款绑定与版本，依赖树内已有零新增编译单元）
 objc = "0.2"
@@ -223,7 +223,7 @@ rfd = "0.15"
 # 文件系统监听（VCS 外部改动自动刷新）；7.0 与依赖树既有版本一致，不引入第二份
 notify = "7"
 
-# System Pulse 的平台后端仅由 ramag-infra-system 持有。
+# System Pulse 的平台后端仅由 operlith-infra-system 持有。
 windows = { version = "0.58.0", features = ["Wdk", "Wdk_System", "Wdk_System_SystemServices"] }
 
 # 错误处理

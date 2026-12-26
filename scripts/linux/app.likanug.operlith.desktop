@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Operlith
+Comment=Developer database, Git and SSH toolkit
+Exec=operlith
+Icon=app.likanug.operlith
+Terminal=false
+Categories=Development;Database;
+StartupNotify=true
+StartupWMClass=app.likanug.operlith

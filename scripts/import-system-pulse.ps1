@@ -6,8 +6,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $sourcePath = [IO.Path]::GetFullPath($SourceRoot)
 $workspacePath = [IO.Path]::GetFullPath($WorkspaceRoot)
-$toolPath = Join-Path $workspacePath 'crates\ramag-tool-system'
-$modelPath = Join-Path $workspacePath 'crates\ramag-system-model'
+$toolPath = Join-Path $workspacePath 'crates\operlith-tool-system'
+$modelPath = Join-Path $workspacePath 'crates\operlith-system-model'
 $encoding = [Text.UTF8Encoding]::new($false)
 
 # Import application code without its standalone executable, tray or workspace.
@@ -26,7 +26,7 @@ function Copy-SourceTree([string]$From, [string]$To, [string[]]$Exclude) {
         New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
         if ($file.Extension -in @('.rs', '.toml', '.md', '.txt')) {
             $contents = [IO.File]::ReadAllText($file.FullName).Replace("`r`n", "`n")
-            $contents = $contents.Replace('system_pulse_collectors', 'ramag_infra_system')
+            $contents = $contents.Replace('system_pulse_collectors', 'operlith_infra_system')
             [IO.File]::WriteAllText($destination, $contents, $encoding)
         } else {
             Copy-Item -LiteralPath $file.FullName -Destination $destination

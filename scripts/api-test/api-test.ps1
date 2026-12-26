@@ -11,8 +11,8 @@ $ScriptDirectory = Split-Path -Parent $MyInvocation.MyCommand.Path
 $RepositoryRoot = Split-Path -Parent (Split-Path -Parent $ScriptDirectory)
 $ComposeFile = Join-Path $ScriptDirectory "compose.yaml"
 $ProjectName = "api-test"
-$ContainerName = "ramag-api-http-test"
-$ProxyContainerName = "ramag-api-http-proxy-test"
+$ContainerName = "operlith-api-http-test"
+$ProxyContainerName = "operlith-api-http-proxy-test"
 $TestHost = "127.0.0.1"
 $TestPort = "18089"
 $Endpoint = "http://{0}:{1}" -f $TestHost, $TestPort
@@ -51,7 +51,7 @@ function Wait-ApiHealthy {
 }
 
 function Start-ApiTest {
-    Repair-RamagDockerTestContainers `
+    Repair-OperlithDockerTestContainers `
         -ContainerNames $DockerTestContainers `
         -LogPrefix "api-test" | Out-Null
     try {
@@ -59,7 +59,7 @@ function Start-ApiTest {
         Wait-ApiHealthy
     } catch {
         Write-Warning "[api-test] Docker HTTP fixture is unavailable; recreating its containers before retrying."
-        Recreate-RamagDockerTestContainers `
+        Recreate-OperlithDockerTestContainers `
             -ContainerNames $DockerTestContainers `
             -LogPrefix "api-test"
         Invoke-ApiCompose -Arguments @("up", "--build", "--detach")
@@ -83,28 +83,28 @@ switch ($Command) {
     }
     "test" {
         Start-ApiTest
-        $env:RAMAG_TEST_API_HTTP_URL = $Endpoint
-        $env:RAMAG_TEST_API_OAUTH2_TOKEN_URL = "$Endpoint/oauth/token"
-        $env:RAMAG_TEST_API_OAUTH2_CLIENT_ID = "oauth-client"
-        $env:RAMAG_TEST_API_OAUTH2_CLIENT_SECRET = "oauth-secret"
-        $env:RAMAG_TEST_API_OAUTH2_SCOPE = "api.read"
-        $env:RAMAG_TEST_API_HTTP_MTLS_URL = $TlsEndpoint
-        $env:RAMAG_TEST_API_TLS_DIRECTORY = $TlsDirectory
-        $env:RAMAG_TEST_API_HTTP_PROXY_URL = $ProxyEndpoint
-        $env:RAMAG_TEST_API_PROXY_USERNAME = $ProxyUsername
-        $env:RAMAG_TEST_API_PROXY_PASSWORD = $ProxyPassword
-        & powershell -NoProfile -ExecutionPolicy Bypass -File $CargoWrapper test --locked -p ramag-infra-api --test docker_http
+        $env:OPERLITH_TEST_API_HTTP_URL = $Endpoint
+        $env:OPERLITH_TEST_API_OAUTH2_TOKEN_URL = "$Endpoint/oauth/token"
+        $env:OPERLITH_TEST_API_OAUTH2_CLIENT_ID = "oauth-client"
+        $env:OPERLITH_TEST_API_OAUTH2_CLIENT_SECRET = "oauth-secret"
+        $env:OPERLITH_TEST_API_OAUTH2_SCOPE = "api.read"
+        $env:OPERLITH_TEST_API_HTTP_MTLS_URL = $TlsEndpoint
+        $env:OPERLITH_TEST_API_TLS_DIRECTORY = $TlsDirectory
+        $env:OPERLITH_TEST_API_HTTP_PROXY_URL = $ProxyEndpoint
+        $env:OPERLITH_TEST_API_PROXY_USERNAME = $ProxyUsername
+        $env:OPERLITH_TEST_API_PROXY_PASSWORD = $ProxyPassword
+        & powershell -NoProfile -ExecutionPolicy Bypass -File $CargoWrapper test --locked -p operlith-infra-api --test docker_http
         if ($LASTEXITCODE -ne 0) {
             throw "API HTTP Docker integration test failed with exit code $LASTEXITCODE"
         }
-        Write-Host "[api-test] Passed against local Docker ramag-api-http-test; container remains running for reuse."
+        Write-Host "[api-test] Passed against local Docker operlith-api-http-test; container remains running for reuse."
     }
     "down" {
         Invoke-ApiCompose -Arguments @("down")
-        Write-Host "[api-test] Stopped ramag-api-http-test."
+        Write-Host "[api-test] Stopped operlith-api-http-test."
     }
     "clean" {
         Invoke-ApiCompose -Arguments @("down", "--volumes", "--remove-orphans")
-        Write-Host "[api-test] Removed ramag-api-http-test resources."
+        Write-Host "[api-test] Removed operlith-api-http-test resources."
     }
 }

@@ -3,6 +3,7 @@
 target
 target-msvc-*
 artifacts
-.ramag
+.operlith
+**/*.redb
 *.log
 node_modules

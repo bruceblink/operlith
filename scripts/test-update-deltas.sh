@@ -2,11 +2,11 @@
 set -euo pipefail
 
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-test_dir=$(mktemp -d "${TMPDIR:-/tmp}/ramag-update-deltas.XXXXXX")
+test_dir=$(mktemp -d "${TMPDIR:-/tmp}/operlith-update-deltas.XXXXXX")
 trap 'rm -rf -- "$test_dir"' EXIT
 mkdir -p "$test_dir/previous" "$test_dir/release"
-base_name=Ramag-1.0.0-linux-amd64.deb
-target_name=Ramag-1.1.0-linux-amd64.deb
+base_name=Operlith-1.0.0-linux-amd64.deb
+target_name=Operlith-1.1.0-linux-amd64.deb
 head -c 1048576 /dev/zero >"$test_dir/previous/$base_name"
 cp "$test_dir/previous/$base_name" "$test_dir/release/$target_name"
 printf 'updated' | dd of="$test_dir/release/$target_name" bs=1 seek=5000 conv=notrunc status=none

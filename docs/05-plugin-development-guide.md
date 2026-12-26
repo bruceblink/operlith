@@ -1,6 +1,6 @@
-# Ramag 插件接口与开发手册
+# Operlith 插件接口与开发手册
 
-> 适用基线：Ramag `0.9.2` 的第一阶段静态 Rust/GPUI 插件和第二阶段可安装插件基础模型。
+> 适用基线：Operlith `0.9.2` 的第一阶段静态 Rust/GPUI 插件和第二阶段可安装插件基础模型。
 > 更新日期：2026-11-13。
 > 本文合并接口设计与开发方法；任务、状态和执行顺序只在[主线开发计划](01-development-plan.md)维护。
 
@@ -10,7 +10,7 @@
 
 | 名称 | English / Acronym | 本手册中的职责 | 不表示什么 |
 |---|---|---|---|
-| 静态插件 | Built-in Plugin | 编译进 Ramag、通过 Rust 接口注册的工具 | 不表示可从外部目录动态加载 |
+| 静态插件 | Built-in Plugin | 编译进 Operlith、通过 Rust 接口注册的工具 | 不表示可从外部目录动态加载 |
 | 可安装插件 | Installable Plugin | 由插件包清单描述、可持久化安装状态的外部插件候选 | 当前不表示已启动外部进程或已执行第三方代码 |
 | 插件清单 | Plugin Descriptor | 描述身份、API 版本、入口、能力和设置模式 | 不表示已经授予全部权限 |
 | 插件包清单 | Plugin Package Manifest | 描述包版本、运行时、入口、能力和 SHA-256 摘要 | 不替代签名验证、沙箱和安装器 |
@@ -76,11 +76,11 @@ flowchart TB
 
 进程外宿主在使用 `enabled` 状态前会重新核对包摘要，并执行握手、消息大小、超时和崩溃隔离；签名验证和操作系统权限隔离仍未实现。安装、更新和卸载必须继续使用独立的原子包目录与回滚记录。
 
-`PluginProcessHost` 使用 `PluginPackageManifest.entrypoint` 解析包内普通文件，拒绝绝对路径、父目录和符号链接。宿主清空继承环境，只保留 `PATH`、Windows `SystemRoot` 和 `RAMAG_PLUGIN_ID`、`RAMAG_PLUGIN_PROTOCOL_VERSION`、`RAMAG_PLUGIN_PACKAGE_ROOT`。握手通过后，入口调用按请求顺序发送，超时或协议错误会结束当前会话。stderr 只保留有界尾部，不把完整进程输出写入日志。
+`PluginProcessHost` 使用 `PluginPackageManifest.entrypoint` 解析包内普通文件，拒绝绝对路径、父目录和符号链接。宿主清空继承环境，只保留 `PATH`、Windows `SystemRoot` 和 `OPERLITH_PLUGIN_ID`、`OPERLITH_PLUGIN_PROTOCOL_VERSION`、`OPERLITH_PLUGIN_PACKAGE_ROOT`。握手通过后，入口调用按请求顺序发送，超时或协议错误会结束当前会话。stderr 只保留有界尾部，不把完整进程输出写入日志。
 
 `PluginPackageInstaller` 从本地解包目录读取 `plugin.json`，也可以通过 `install_from_archive` 接收受限本地 `tar.gz` 归档。归档先读取快照，再扫描和解包；压缩后最多 `64 MiB`，最多 `1024` 项，解包内容最多 `64 MiB`，拒绝父目录、根路径、重复路径、符号链接、硬链接和特殊文件。解包结果继续交给目录安装器，使用稳定的相对文件路径和文件内容计算 SHA-256，清单文件不参与自身摘要。目录安装器还拒绝源目录位于包目录内、符号链接和不支持的文件类型；有效包先复制到临时目录，再备份旧版本目录并替换，状态保存失败时恢复旧版本目录。卸载时先校验状态对应的版本目录，再将目录改名为同级备份，删除状态后清理备份；状态操作或清理失败会尝试恢复目录和状态，不删除其他插件或版本。插件设置页提供确认后的卸载入口和本地归档安装入口；归档选择和安装在后台执行，成功后更新插件行，失败时保留列表并显示错误状态卡。状态保存失败、卸载失败和安装记录中的最近错误使用统一的错误状态卡显示，包含错误标题、图标、边框和稳定调试选择器；该反馈只改变显示，不改变状态存储或恢复逻辑。
 
-`PluginPackageCatalog::parse_json` 用于读取本地 v1 目录清单候选。它只校验格式和包元数据，不发起 HTTP 请求，不下载归档，不解包，不执行代码，也不改变安装状态。`PluginPackageCatalogDocument` 另外解析 v2 signed envelope，对固定 payload 执行 Ed25519 校验，并检查 `key_id` 与 HTTPS 来源前缀绑定；v1 目录保留 `LegacyUnsigned` 状态，只能作为未验证候选展示。目录清单条目通过格式校验和信任策略后才能进入可信下载或安装流程；获取器、存储器和设置页仍需显式传递并检查信任状态。
+`PluginPackageCatalog::parse_json` 用于读取本地 v1 目录清单候选。它只校验格式和包元数据，不发起 HTTP 请求，不下载归档，不解包，不执行代码，也不改变安装状态。`PluginPackageCatalogDocument` 另外解析 v2 signed envelope，对固定 payload 执行 Ed25519 校验，并检查 `key_id` 与 HTTPS 来源前缀绑定。内置发行密钥标识为 `operlith-release-2026-v1`，来源前缀为 `https://raw.githubusercontent.com/bruceblink/operlith/refs/tags/`。v1 目录保留 `LegacyUnsigned` 状态，只能作为未验证候选展示。目录清单条目通过格式校验和信任策略后才能进入可信下载或安装流程。获取器、存储器和设置页仍需显式传递并检查信任状态。
 
 `PluginPackageDownloader` 只接受已经通过 `PluginPackageCatalogEntry::validate` 的候选。目录字段 `archive_sha256` 表示整个 `.tar.gz` 归档的摘要；包内 `PluginPackageManifest.package_sha256` 表示解包文件内容摘要。生产构造器默认使用 HTTPS、要求 `HTTP 200`、禁止重定向，并同时限制响应头和流式累计大小为 `64 MiB`。下载内容先写同目录临时文件，完成 `flush`、`sync_all` 和归档 SHA-256 核对后再通过不覆盖的原子发布完成落盘；最终目标父目录拒绝符号链接或非目录，已存在目标文件不会被覆盖。`PluginPackageDownloader::new` 使用 workspace 的 `rustls-no-provider`，应用启动层必须先安装 TLS provider；`download_to_managed_runtime` 为 GPUI 等非 Tokio 执行器提供专用 runtime 入口。下载器不调用安装器或执行包内容。当前已使用本地 Docker HTTPS fixture 验证真实 `tar.gz` 成功落盘、SHA-256、HTTP 错误、超量响应、摘要错误和临时文件清理；公网证书链、真实设置页点击和下载后安装仍需独立验收。
 
@@ -92,7 +92,7 @@ flowchart TB
 
 应用从插件状态目录读取 `catalog.json`，校验成功后把候选注入插件设置页。设置页只展示候选元数据；空目录、损坏清单和不兼容条目不会阻止内置工具启动，也不会写入安装状态。
 
-当前实现可以使用 `ramag-plugin-helper` 完成跨平台真实进程的握手、回显调用和关闭验收；启动前还会重新核对包摘要。该辅助进程只服务测试，不是主程序入口。macOS/Linux 入口启动时创建独立 Unix process group，Windows 入口启动后立即加入配置了 `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` 的 Job Object；协议错误、调用超时和关闭超时时先终止进程组或 Job Object，再回收直接子进程。Windows Job Object 的真实子孙进程验收需要 Windows 运行环境；公网来源信任、签名、沙箱、资源配额和第三方窗口仍需独立切片。
+当前实现可以使用 `operlith-plugin-helper` 完成跨平台真实进程的握手、回显调用和关闭验收；启动前还会重新核对包摘要。该辅助进程只服务测试，不是主程序入口。macOS/Linux 入口启动时创建独立 Unix process group，Windows 入口启动后立即加入配置了 `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` 的 Job Object；协议错误、调用超时和关闭超时时先终止进程组或 Job Object，再回收直接子进程。Windows Job Object 的真实子孙进程验收需要 Windows 运行环境；公网来源信任、签名、沙箱、资源配额和第三方窗口仍需独立切片。
 
 | 项目 | 接口上限与兼容要求 |
 |---|---|
@@ -104,7 +104,7 @@ flowchart TB
 
 ## 能力范围
 
-插件必须使用稳定的小写 ASCII `PluginId`，入口 ID 必须与工具元数据 ID 一致。宿主当前接受的能力只有 `ui.entry`、`ui.notification`、`storage.plugin` 和 `task.scoped`。插件不能直接读取全局配置、其他插件设置、凭据、连接配置或 `ramag-ui` 内部对象。
+插件必须使用稳定的小写 ASCII `PluginId`，入口 ID 必须与工具元数据 ID 一致。宿主当前接受的能力只有 `ui.entry`、`ui.notification`、`storage.plugin` 和 `task.scoped`。插件不能直接读取全局配置、其他插件设置、凭据、连接配置或 `operlith-ui` 内部对象。
 
 | 能力 | 允许用途 | 边界 |
 |---|---|---|
@@ -117,12 +117,12 @@ flowchart TB
 
 ## 创建工具插件
 
-插件实现 `ramag_domain::Tool`，把工具身份集中在 `ToolMeta`，再用 `StaticPluginAdapter` 接入宿主：
+插件实现 `operlith_domain::Tool`，把工具身份集中在 `ToolMeta`，再用 `StaticPluginAdapter` 接入宿主：
 
 ```rust
 use std::sync::Arc;
-use ramag_app::{StaticPluginAdapter, StaticPluginHost};
-use ramag_domain::{Tool, ToolMeta};
+use operlith_app::{StaticPluginAdapter, StaticPluginHost};
+use operlith_domain::{Tool, ToolMeta};
 
 struct ExampleTool { meta: ToolMeta }
 
@@ -157,7 +157,7 @@ fn register_example(host: &StaticPluginHost) -> Result<(), Box<dyn std::error::E
 
 需要记录成功入口运行指标时，使用返回的 `PluginTaskExecution::join_with_metrics()`。它返回 `PluginTaskCompletion`，可读取受预算保护的结果、`elapsed()` 和 `output_bytes()`；需要同时记录取消、超时或失败时，使用 `join_with_outcome()` 返回的 `PluginTaskOutcome`。普通调用继续使用 `join()`，以保持只关心结果的接口不变。`elapsed()` 从任务提交开始计时，包含调度等待，只用于 headless 运行记录，不等同于 GPUI 首帧时间或进程级内存测量。
 
-任务预算由 `ramag-app::plugin_tasks` 执行：单插件最多 `8` 个活动任务，名称最多 `128` 字节且
+任务预算由 `operlith-app::plugin_tasks` 执行：单插件最多 `8` 个活动任务，名称最多 `128` 字节且
 拒绝控制字符，最长运行 `60s`，单次结果最多 `1 MiB`。入口上限可以进一步收紧预算。
 输入先检查大小再占用任务名额；超时、关闭、卸载和用户取消都发送取消信号。
 入口执行错误最多保留 `512` 字节，并保持 UTF-8 边界。接口声明的 `4 MiB` 不放宽任务结果的 `1 MiB` 限制。
@@ -167,7 +167,7 @@ fn register_example(host: &StaticPluginHost) -> Result<(), Box<dyn std::error::E
 每个静态插件注册成功后，宿主会从 `catalog_entries` 生成第一方目录项。默认实现只声明桌面原生支持；只有已经提供独立 Web/WASM 计算适配的入口才允许覆盖该方法并标记 `web: true`。目录记录 API 版本、能力、数据处理范围和审核状态，不执行目录中的代码。
 
 ```rust
-use ramag_app::PluginCatalogEntry;
+use operlith_app::PluginCatalogEntry;
 
 impl StaticPlugin for ExamplePlugin {
     // descriptor/tool/execute implementations omitted
@@ -184,7 +184,7 @@ impl StaticPlugin for ExamplePlugin {
 }
 ```
 
-桌面端直接调用现有工具的 Rust 核心。浏览器端属于独立实现范围。Ramag 的 WASM 适配不在当前路线内，不能获得桌面凭据、网络、文件系统或 GPUI 能力。此前的 JSON Path/WASM 参考实现已经移除；新的计算插件只有在用户明确说明后才进入计划。
+桌面端直接调用现有工具的 Rust 核心。浏览器端属于独立实现范围。Operlith 的 WASM 适配不在当前路线内，不能获得桌面凭据、网络、文件系统或 GPUI 能力。此前的 JSON Path/WASM 参考实现已经移除；新的计算插件只有在用户明确说明后才进入计划。
 
 ## 插件设置和敏感数据
 
@@ -194,7 +194,7 @@ impl StaticPlugin for ExamplePlugin {
 
 需要声明完整描述时，使用 `PluginDescriptor::new`，再通过 builder 添加说明、能力和设置。设置只允许 `Boolean`、`Integer`、`String`、`Enum` 和 `StringList`，并受数量、长度和枚举值上限约束。API 主版本不同、重复插件 ID、重复入口 ID、未知能力、非法设置键和默认值类型错误都会在注册阶段返回诊断。
 
-`ramag-bin` 在启动时创建 `StaticPluginHost`，注册内置工具后调用 `initialize_all`；退出时调用 `shutdown_all`。插件状态包括 `Registered`、`Initializing`、`Ready`、`ShuttingDown`、`Failed` 和 `Unloaded`。一个插件失败不得阻塞其他插件，也不得让失败插件继续出现在可用工具列表中。
+`operlith-bin` 在启动时创建 `StaticPluginHost`，注册内置工具后调用 `initialize_all`；退出时调用 `shutdown_all`。插件状态包括 `Registered`、`Initializing`、`Ready`、`ShuttingDown`、`Failed` 和 `Unloaded`。一个插件失败不得阻塞其他插件，也不得让失败插件继续出现在可用工具列表中。
 
 ### 能力授予和运行时检查
 
@@ -228,7 +228,7 @@ git diff --check
 
 ## 当前未实现能力
 
-当前版本可以解析可安装插件清单、按调用方请求获取并保存受限 HTTPS 目录、在设置页保存目录源并手动刷新、下载并安全安装已校验的本地缓存包、安装本地目录或受限 `tar.gz` 归档并保存本地安装状态，也有最小独立插件进程宿主。Unix 平台已经清理插件进程组，Windows 已加入 Job Object 进程树清理实现，应用层具备 signed catalog 核心校验；设置页信任状态和缓存门控已接入（见 `crates/ramag-ui/src/plugin_diagnostics/catalog_state.rs` 及 `plugin_diagnostics_tests_catalog.rs`）。隔离 HTTPS 全流程和实际 Windows 设置页证据仍待补充，正式第三方插件执行仍缺少完整签名门控、操作系统沙箱、资源配额和安装回滚。Windows Job Object 仍需在 Windows 真实环境验证入口创建子孙进程后的关闭结果。用户明确要求这些能力时，先更新[主线开发计划](01-development-plan.md)，完成威胁模型、权限边界和协议决策，再安排实现。
+当前版本可以解析可安装插件清单、按调用方请求获取并保存受限 HTTPS 目录、在设置页保存目录源并手动刷新、下载并安全安装已校验的本地缓存包、安装本地目录或受限 `tar.gz` 归档并保存本地安装状态，也有最小独立插件进程宿主。Unix 平台已经清理插件进程组，Windows 已加入 Job Object 进程树清理实现，应用层具备 signed catalog 核心校验；设置页信任状态和缓存门控已接入（见 `crates/operlith-ui/src/plugin_diagnostics/catalog_state.rs` 及 `plugin_diagnostics_tests_catalog.rs`）。隔离 HTTPS 全流程和实际 Windows 设置页证据仍待补充，正式第三方插件执行仍缺少完整签名门控、操作系统沙箱、资源配额和安装回滚。Windows Job Object 仍需在 Windows 真实环境验证入口创建子孙进程后的关闭结果。用户明确要求这些能力时，先更新[主线开发计划](01-development-plan.md)，完成威胁模型、权限边界和协议决策，再安排实现。
 
 ## 承载与兼容决策
 
@@ -242,7 +242,7 @@ git diff --check
 
 插件新增可选描述时保持 API 主版本；新增 API 次版本能力必须显式声明并支持旧宿主拒绝。
 API 主版本变化另建接口。入口 ID、设置键或能力重命名按兼容性变化处理，提供迁移或保留旧标识。
-静态插件随 Ramag 主程序升级。可安装插件的清单和本地状态先独立于静态注册流程；这些决定不批准外部插件分发、第三方代码执行或恢复已移除工具。
+静态插件随 Operlith 主程序升级。可安装插件的清单和本地状态先独立于静态注册流程；这些决定不批准外部插件分发、第三方代码执行或恢复已移除工具。
 
 ## 安全边界与验证
 
@@ -262,8 +262,8 @@ API 主版本变化另建接口。入口 ID、设置键或能力重命名按兼�
 ## 交付顺序
 
 1. 先更新主线文档中的设计确认和验收条件。
-2. 在 `ramag-domain` 定义有界实体和纯计算核心，再在 `ramag-app` 编排宿主服务。
-3. 在 `ramag-tool-*` 中实现 GPUI 视图，并在 `ramag-bin` 完成依赖装配。
+2. 在 `operlith-domain` 定义有界实体和纯计算核心，再在 `operlith-app` 编排宿主服务。
+3. 在 `operlith-tool-*` 中实现 GPUI 视图，并在 `operlith-bin` 完成依赖装配。
 4. 通过目标测试、对应 UI 验收和 workspace 检查后，创建英文 Conventional Commit。推送遵守用户授权和仓库流程。
 
 插件维护先明确一个可独立验证的改动，复用现有目录、设置和工具入口。

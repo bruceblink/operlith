@@ -63,9 +63,9 @@ def check_ico(path: Path) -> None:
 
 
 def main() -> None:
-    for name in ("ramag.svg", "operlith-mark-light.svg", "operlith-mark-dark.svg"):
+    for name in ("operlith.svg", "operlith-mark-light.svg", "operlith-mark-dark.svg"):
         check_svg(ROOT / name)
-    check_ico(ROOT / "ramag.ico")
+    check_ico(ROOT / "operlith.ico")
     print("Operlith scalable icon sources and seven ICO sizes verified.")
 
 

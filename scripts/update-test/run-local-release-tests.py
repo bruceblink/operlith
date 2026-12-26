@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run synthetic old/new release tests over loopback HTTPS on macOS/Linux."""
+"""Run synthetic Operlith release tests over loopback HTTPS on macOS/Linux."""
 import functools
 import http.server
 import os
@@ -10,14 +10,13 @@ import tempfile
 import threading
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
-LEGACY = "/bruceblink/ramag-platform/releases"
-RENAMED = "/bruceblink/operlith/releases"
+RELEASES = "/bruceblink/operlith/releases"
 TAG = "v1.1.0"
 
 
-def run_fixture(repo):
-    release_path = f"/bruceblink/{repo}/releases"
-    with tempfile.TemporaryDirectory(prefix="ramag-local-release-") as directory:
+def run_fixture():
+    release_path = RELEASES
+    with tempfile.TemporaryDirectory(prefix="operlith-local-release-") as directory:
         root = Path(directory)
         (root / "html").mkdir()
         (root / "logs").mkdir()
@@ -39,10 +38,8 @@ def run_fixture(repo):
                     log.write(fmt % args + "\n")
 
             def do_HEAD(self):
-                if self.path == LEGACY + "/latest":
-                    target = RENAMED + "/latest" if repo == "operlith" else f"{LEGACY}/tag/{TAG}"
-                elif self.path == RENAMED + "/latest" and repo == "operlith":
-                    target = f"{RENAMED}/tag/{TAG}"
+                if self.path == RELEASES + "/latest":
+                    target = f"{RELEASES}/tag/{TAG}"
                 elif self.path == f"{release_path}/tag/{TAG}":
                     self.send_response(200)
                     self.end_headers()
@@ -63,15 +60,14 @@ def run_fixture(repo):
             worker.start()
             env = os.environ.copy()
             env.update(
-                RAMAG_UPDATE_TEST_ROOT=str(root),
-                RAMAG_UPDATE_TEST_PORT=str(server.server_port),
-                RAMAG_UPDATE_TEST_REPOSITORY=repo,
+                OPERLITH_UPDATE_TEST_ROOT=str(root),
+                OPERLITH_UPDATE_TEST_PORT=str(server.server_port),
             )
-            print(f"HTTPS fixture: {repo}", flush=True)
+            print("HTTPS fixture: Operlith", flush=True)
             try:
                 subprocess.run(
                     [
-                        "cargo", "test", "--locked", "-p", "ramag-infra-update",
+                        "cargo", "test", "--locked", "-p", "operlith-infra-update",
                         "--lib", "local_release_tests", "--", "--ignored", "--test-threads=1",
                     ],
                     cwd=REPOSITORY_ROOT,
@@ -84,5 +80,4 @@ def run_fixture(repo):
 
 
 if __name__ == "__main__":
-    for repository in ("ramag-platform", "operlith"):
-        run_fixture(repository)
+    run_fixture()

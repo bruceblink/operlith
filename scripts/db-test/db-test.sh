@@ -6,11 +6,11 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 COMPOSE_FILE="$SCRIPT_DIR/compose.yaml"
 SEED_DIR="$SCRIPT_DIR/seed"
-ENV_FILE="${RAMAG_DB_TEST_ENV_FILE:-$REPO_DIR/.ramag/db-test.env}"
-PROJECT_NAME="ramag-db-test"
+ENV_FILE="${OPERLITH_DB_TEST_ENV_FILE:-$REPO_DIR/.operlith/db-test.env}"
+PROJECT_NAME="operlith-db-test"
 # 仅用于绑定 127.0.0.1 的本地测试容器，不得复用到其他环境。
-FIXED_TEST_PASSWORD="ramag_test_only"
-FIXED_MYSQL_ROOT_PASSWORD="ramag_root_test_only"
+FIXED_TEST_PASSWORD="operlith_test_only"
+FIXED_MYSQL_ROOT_PASSWORD="operlith_root_test_only"
 
 log() {
     printf '[db-test] %s\n' "$*"
@@ -28,10 +28,10 @@ require_command() {
 managed_volumes_exist() {
     local volume
     for volume in \
-        ramag-db-test-mysql-data \
-        ramag-db-test-postgres-data \
-        ramag-db-test-redis-data \
-        ramag-db-test-mongo-data; do
+        operlith-db-test-mysql-data \
+        operlith-db-test-postgres-data \
+        operlith-db-test-redis-data \
+        operlith-db-test-mongo-data; do
         if docker volume inspect "$volume" >/dev/null 2>&1; then
             return 0
         fi
@@ -43,11 +43,11 @@ environment_uses_fixed_credentials() {
     (
         # shellcheck disable=SC1090
         source "$ENV_FILE"
-        [[ "${RAMAG_DB_TEST_MYSQL_PASSWORD:-}" == "$FIXED_TEST_PASSWORD" ]] \
-            && [[ "${RAMAG_DB_TEST_MYSQL_ROOT_PASSWORD:-}" == "$FIXED_MYSQL_ROOT_PASSWORD" ]] \
-            && [[ "${RAMAG_DB_TEST_POSTGRES_PASSWORD:-}" == "$FIXED_TEST_PASSWORD" ]] \
-            && [[ "${RAMAG_DB_TEST_REDIS_PASSWORD:-}" == "$FIXED_TEST_PASSWORD" ]] \
-            && [[ "${RAMAG_DB_TEST_MONGO_PASSWORD:-}" == "$FIXED_TEST_PASSWORD" ]]
+        [[ "${OPERLITH_DB_TEST_MYSQL_PASSWORD:-}" == "$FIXED_TEST_PASSWORD" ]] \
+            && [[ "${OPERLITH_DB_TEST_MYSQL_ROOT_PASSWORD:-}" == "$FIXED_MYSQL_ROOT_PASSWORD" ]] \
+            && [[ "${OPERLITH_DB_TEST_POSTGRES_PASSWORD:-}" == "$FIXED_TEST_PASSWORD" ]] \
+            && [[ "${OPERLITH_DB_TEST_REDIS_PASSWORD:-}" == "$FIXED_TEST_PASSWORD" ]] \
+            && [[ "${OPERLITH_DB_TEST_MONGO_PASSWORD:-}" == "$FIXED_TEST_PASSWORD" ]]
     )
 }
 
@@ -65,7 +65,7 @@ read_environment_value() {
 # 默认凭据固定，确保本地连接配置可重复使用；显式指定环境文件时尊重调用方配置。
 create_environment() {
     local allow_existing_volumes="${1:-false}"
-    if [[ -n "${RAMAG_DB_TEST_ENV_FILE:-}" ]]; then
+    if [[ -n "${OPERLITH_DB_TEST_ENV_FILE:-}" ]]; then
         [[ -f "$ENV_FILE" ]] || fail "Custom environment file does not exist: $ENV_FILE"
         chmod 600 "$ENV_FILE"
         return
@@ -80,38 +80,38 @@ create_environment() {
         fail "Existing db-test volumes use legacy random credentials. Run 'make db-test-clean' once, then retry."
     fi
 
-    local mysql_port="${RAMAG_DB_TEST_MYSQL_PORT:-}"
-    local postgres_port="${RAMAG_DB_TEST_POSTGRES_PORT:-}"
-    local redis_port="${RAMAG_DB_TEST_REDIS_PORT:-}"
-    local mongo_port="${RAMAG_DB_TEST_MONGO_PORT:-}"
+    local mysql_port="${OPERLITH_DB_TEST_MYSQL_PORT:-}"
+    local postgres_port="${OPERLITH_DB_TEST_POSTGRES_PORT:-}"
+    local redis_port="${OPERLITH_DB_TEST_REDIS_PORT:-}"
+    local mongo_port="${OPERLITH_DB_TEST_MONGO_PORT:-}"
     if [[ -f "$ENV_FILE" ]]; then
-        mysql_port="${mysql_port:-$(read_environment_value RAMAG_DB_TEST_MYSQL_PORT)}"
-        postgres_port="${postgres_port:-$(read_environment_value RAMAG_DB_TEST_POSTGRES_PORT)}"
-        redis_port="${redis_port:-$(read_environment_value RAMAG_DB_TEST_REDIS_PORT)}"
-        mongo_port="${mongo_port:-$(read_environment_value RAMAG_DB_TEST_MONGO_PORT)}"
+        mysql_port="${mysql_port:-$(read_environment_value OPERLITH_DB_TEST_MYSQL_PORT)}"
+        postgres_port="${postgres_port:-$(read_environment_value OPERLITH_DB_TEST_POSTGRES_PORT)}"
+        redis_port="${redis_port:-$(read_environment_value OPERLITH_DB_TEST_REDIS_PORT)}"
+        mongo_port="${mongo_port:-$(read_environment_value OPERLITH_DB_TEST_MONGO_PORT)}"
     fi
 
     mkdir -p "$(dirname "$ENV_FILE")"
     umask 077
     {
-        printf 'RAMAG_DB_TEST_MYSQL_PORT=%s\n' "${mysql_port:-13306}"
-        printf 'RAMAG_DB_TEST_MYSQL_DATABASE=ramag_test\n'
-        printf 'RAMAG_DB_TEST_MYSQL_USER=ramag\n'
-        printf 'RAMAG_DB_TEST_MYSQL_PASSWORD=%s\n' "$FIXED_TEST_PASSWORD"
-        printf 'RAMAG_DB_TEST_MYSQL_ROOT_PASSWORD=%s\n' "$FIXED_MYSQL_ROOT_PASSWORD"
-        printf 'RAMAG_DB_TEST_POSTGRES_PORT=%s\n' "${postgres_port:-15432}"
-        printf 'RAMAG_DB_TEST_POSTGRES_DATABASE=ramag_test\n'
-        printf 'RAMAG_DB_TEST_POSTGRES_USER=ramag\n'
-        printf 'RAMAG_DB_TEST_POSTGRES_PASSWORD=%s\n' "$FIXED_TEST_PASSWORD"
-        printf 'RAMAG_DB_TEST_REDIS_PORT=%s\n' "${redis_port:-16379}"
-        printf 'RAMAG_DB_TEST_REDIS_PASSWORD=%s\n' "$FIXED_TEST_PASSWORD"
-        printf 'RAMAG_DB_TEST_MONGO_PORT=%s\n' "${mongo_port:-27018}"
-        printf 'RAMAG_DB_TEST_MONGO_DATABASE=ramag_demo\n'
-        printf 'RAMAG_DB_TEST_MONGO_USER=ramag\n'
-        printf 'RAMAG_DB_TEST_MONGO_PASSWORD=%s\n' "$FIXED_TEST_PASSWORD"
+        printf 'OPERLITH_DB_TEST_MYSQL_PORT=%s\n' "${mysql_port:-13306}"
+        printf 'OPERLITH_DB_TEST_MYSQL_DATABASE=operlith_test\n'
+        printf 'OPERLITH_DB_TEST_MYSQL_USER=operlith\n'
+        printf 'OPERLITH_DB_TEST_MYSQL_PASSWORD=%s\n' "$FIXED_TEST_PASSWORD"
+        printf 'OPERLITH_DB_TEST_MYSQL_ROOT_PASSWORD=%s\n' "$FIXED_MYSQL_ROOT_PASSWORD"
+        printf 'OPERLITH_DB_TEST_POSTGRES_PORT=%s\n' "${postgres_port:-15432}"
+        printf 'OPERLITH_DB_TEST_POSTGRES_DATABASE=operlith_test\n'
+        printf 'OPERLITH_DB_TEST_POSTGRES_USER=operlith\n'
+        printf 'OPERLITH_DB_TEST_POSTGRES_PASSWORD=%s\n' "$FIXED_TEST_PASSWORD"
+        printf 'OPERLITH_DB_TEST_REDIS_PORT=%s\n' "${redis_port:-16379}"
+        printf 'OPERLITH_DB_TEST_REDIS_PASSWORD=%s\n' "$FIXED_TEST_PASSWORD"
+        printf 'OPERLITH_DB_TEST_MONGO_PORT=%s\n' "${mongo_port:-27018}"
+        printf 'OPERLITH_DB_TEST_MONGO_DATABASE=operlith_demo\n'
+        printf 'OPERLITH_DB_TEST_MONGO_USER=operlith\n'
+        printf 'OPERLITH_DB_TEST_MONGO_PASSWORD=%s\n' "$FIXED_TEST_PASSWORD"
     } >"$ENV_FILE"
     chmod 600 "$ENV_FILE"
-    log "Prepared fixed local test credentials at .ramag/db-test.env"
+    log "Prepared fixed local test credentials at .operlith/db-test.env"
 }
 
 load_environment() {
@@ -121,21 +121,21 @@ load_environment() {
     set +a
 
     local required=(
-        RAMAG_DB_TEST_MYSQL_PORT
-        RAMAG_DB_TEST_MYSQL_DATABASE
-        RAMAG_DB_TEST_MYSQL_USER
-        RAMAG_DB_TEST_MYSQL_PASSWORD
-        RAMAG_DB_TEST_MYSQL_ROOT_PASSWORD
-        RAMAG_DB_TEST_POSTGRES_PORT
-        RAMAG_DB_TEST_POSTGRES_DATABASE
-        RAMAG_DB_TEST_POSTGRES_USER
-        RAMAG_DB_TEST_POSTGRES_PASSWORD
-        RAMAG_DB_TEST_REDIS_PORT
-        RAMAG_DB_TEST_REDIS_PASSWORD
-        RAMAG_DB_TEST_MONGO_PORT
-        RAMAG_DB_TEST_MONGO_DATABASE
-        RAMAG_DB_TEST_MONGO_USER
-        RAMAG_DB_TEST_MONGO_PASSWORD
+        OPERLITH_DB_TEST_MYSQL_PORT
+        OPERLITH_DB_TEST_MYSQL_DATABASE
+        OPERLITH_DB_TEST_MYSQL_USER
+        OPERLITH_DB_TEST_MYSQL_PASSWORD
+        OPERLITH_DB_TEST_MYSQL_ROOT_PASSWORD
+        OPERLITH_DB_TEST_POSTGRES_PORT
+        OPERLITH_DB_TEST_POSTGRES_DATABASE
+        OPERLITH_DB_TEST_POSTGRES_USER
+        OPERLITH_DB_TEST_POSTGRES_PASSWORD
+        OPERLITH_DB_TEST_REDIS_PORT
+        OPERLITH_DB_TEST_REDIS_PASSWORD
+        OPERLITH_DB_TEST_MONGO_PORT
+        OPERLITH_DB_TEST_MONGO_DATABASE
+        OPERLITH_DB_TEST_MONGO_USER
+        OPERLITH_DB_TEST_MONGO_PASSWORD
     )
     local name
     for name in "${required[@]}"; do
@@ -248,7 +248,7 @@ seed_redis() {
     '
     compose exec --no-TTY redis sh -ec '
         export REDISCLI_AUTH="$REDIS_PASSWORD"
-        exec redis-cli --no-auth-warning --eval /opt/ramag-db-test/seed/redis.lua
+        exec redis-cli --no-auth-warning --eval /opt/operlith-db-test/seed/redis.lua
     '
 }
 
@@ -259,7 +259,7 @@ seed_mongo() {
             --username="$MONGO_INITDB_ROOT_USERNAME" \
             --password="$MONGO_INITDB_ROOT_PASSWORD" \
             --authenticationDatabase=admin \
-            --file=/opt/ramag-db-test/seed/mongo.js
+            --file=/opt/operlith-db-test/seed/mongo.js
     '
 }
 
@@ -301,7 +301,7 @@ verify_seed() {
             --username="$MONGO_INITDB_ROOT_USERNAME" \
             --password="$MONGO_INITDB_ROOT_PASSWORD" \
             --authenticationDatabase=admin \
-            --eval="const d=db.getSiblingDB(process.env.RAMAG_DB_TEST_MONGO_DATABASE); print([d.users.countDocuments({}),d.products.countDocuments({}),d.orders.countDocuments({}),d.type_matrix.countDocuments({}),d.large_documents.countDocuments({}),d.metrics.countDocuments({}),d.capped_events.countDocuments({})].join(String.fromCharCode(58)))"
+            --eval="const d=db.getSiblingDB(process.env.OPERLITH_DB_TEST_MONGO_DATABASE); print([d.users.countDocuments({}),d.products.countDocuments({}),d.orders.countDocuments({}),d.type_matrix.countDocuments({}),d.large_documents.countDocuments({}),d.metrics.countDocuments({}),d.capped_events.countDocuments({})].join(String.fromCharCode(58)))"
     ' | tr -d '\r' | tail -n 1)"
     [[ "$mongo_counts" == "20000:15000:60000:2:100:20000:10000" ]] || fail "Unexpected MongoDB counts: $mongo_counts"
 
@@ -319,33 +319,33 @@ seed_databases() {
 }
 
 export_test_environment() {
-    export RAMAG_TEST_MYSQL_HOST=127.0.0.1
-    export RAMAG_TEST_MYSQL_PORT="$RAMAG_DB_TEST_MYSQL_PORT"
-    export RAMAG_TEST_MYSQL_USER="$RAMAG_DB_TEST_MYSQL_USER"
-    export RAMAG_TEST_MYSQL_PASSWORD="$RAMAG_DB_TEST_MYSQL_PASSWORD"
-    export RAMAG_TEST_MYSQL_DB="$RAMAG_DB_TEST_MYSQL_DATABASE"
+    export OPERLITH_TEST_MYSQL_HOST=127.0.0.1
+    export OPERLITH_TEST_MYSQL_PORT="$OPERLITH_DB_TEST_MYSQL_PORT"
+    export OPERLITH_TEST_MYSQL_USER="$OPERLITH_DB_TEST_MYSQL_USER"
+    export OPERLITH_TEST_MYSQL_PASSWORD="$OPERLITH_DB_TEST_MYSQL_PASSWORD"
+    export OPERLITH_TEST_MYSQL_DB="$OPERLITH_DB_TEST_MYSQL_DATABASE"
     # 迁移回灌测试需创建 / 删除临时库；与日常 CRUD 集成账号分离。
-    export RAMAG_TEST_MYSQL_ADMIN_USER=root
-    export RAMAG_TEST_MYSQL_ADMIN_PASSWORD="$RAMAG_DB_TEST_MYSQL_ROOT_PASSWORD"
+    export OPERLITH_TEST_MYSQL_ADMIN_USER=root
+    export OPERLITH_TEST_MYSQL_ADMIN_PASSWORD="$OPERLITH_DB_TEST_MYSQL_ROOT_PASSWORD"
 
-    export RAMAG_TEST_PG_HOST=127.0.0.1
-    export RAMAG_TEST_PG_PORT="$RAMAG_DB_TEST_POSTGRES_PORT"
-    export RAMAG_TEST_PG_USER="$RAMAG_DB_TEST_POSTGRES_USER"
-    export RAMAG_TEST_PG_PASSWORD="$RAMAG_DB_TEST_POSTGRES_PASSWORD"
-    export RAMAG_TEST_PG_DB="$RAMAG_DB_TEST_POSTGRES_DATABASE"
+    export OPERLITH_TEST_PG_HOST=127.0.0.1
+    export OPERLITH_TEST_PG_PORT="$OPERLITH_DB_TEST_POSTGRES_PORT"
+    export OPERLITH_TEST_PG_USER="$OPERLITH_DB_TEST_POSTGRES_USER"
+    export OPERLITH_TEST_PG_PASSWORD="$OPERLITH_DB_TEST_POSTGRES_PASSWORD"
+    export OPERLITH_TEST_PG_DB="$OPERLITH_DB_TEST_POSTGRES_DATABASE"
 
-    export RAMAG_TEST_REDIS_HOST=127.0.0.1
-    export RAMAG_TEST_REDIS_PORT="$RAMAG_DB_TEST_REDIS_PORT"
-    export RAMAG_TEST_REDIS_USERNAME=''
-    export RAMAG_TEST_REDIS_PASSWORD="$RAMAG_DB_TEST_REDIS_PASSWORD"
+    export OPERLITH_TEST_REDIS_HOST=127.0.0.1
+    export OPERLITH_TEST_REDIS_PORT="$OPERLITH_DB_TEST_REDIS_PORT"
+    export OPERLITH_TEST_REDIS_USERNAME=''
+    export OPERLITH_TEST_REDIS_PASSWORD="$OPERLITH_DB_TEST_REDIS_PASSWORD"
 
-    export RAMAG_TEST_MONGO_HOST=127.0.0.1
-    export RAMAG_TEST_MONGO_PORT="$RAMAG_DB_TEST_MONGO_PORT"
-    export RAMAG_TEST_MONGO_DB="$RAMAG_DB_TEST_MONGO_DATABASE"
-    export RAMAG_TEST_MONGO_USER="$RAMAG_DB_TEST_MONGO_USER"
-    export RAMAG_TEST_MONGO_PASSWORD="$RAMAG_DB_TEST_MONGO_PASSWORD"
+    export OPERLITH_TEST_MONGO_HOST=127.0.0.1
+    export OPERLITH_TEST_MONGO_PORT="$OPERLITH_DB_TEST_MONGO_PORT"
+    export OPERLITH_TEST_MONGO_DB="$OPERLITH_DB_TEST_MONGO_DATABASE"
+    export OPERLITH_TEST_MONGO_USER="$OPERLITH_DB_TEST_MONGO_USER"
+    export OPERLITH_TEST_MONGO_PASSWORD="$OPERLITH_DB_TEST_MONGO_PASSWORD"
 
-    export RAMAG_TEST_DATASET=full
+    export OPERLITH_TEST_DATASET=full
     export RUST_TEST_THREADS=1
 }
 
@@ -391,11 +391,11 @@ run_workspace_tests() {
 show_status() {
     prepare
     compose ps
-    printf '\nLocal endpoints (credentials stay in .ramag/db-test.env):\n'
-    printf '  MySQL:     127.0.0.1:%s/%s\n' "$RAMAG_DB_TEST_MYSQL_PORT" "$RAMAG_DB_TEST_MYSQL_DATABASE"
-    printf '  PostgreSQL: 127.0.0.1:%s/%s\n' "$RAMAG_DB_TEST_POSTGRES_PORT" "$RAMAG_DB_TEST_POSTGRES_DATABASE"
-    printf '  Redis:     127.0.0.1:%s (DB 0 data, DB 15 integration tests)\n' "$RAMAG_DB_TEST_REDIS_PORT"
-    printf '  MongoDB:   127.0.0.1:%s/%s\n' "$RAMAG_DB_TEST_MONGO_PORT" "$RAMAG_DB_TEST_MONGO_DATABASE"
+    printf '\nLocal endpoints (credentials stay in .operlith/db-test.env):\n'
+    printf '  MySQL:     127.0.0.1:%s/%s\n' "$OPERLITH_DB_TEST_MYSQL_PORT" "$OPERLITH_DB_TEST_MYSQL_DATABASE"
+    printf '  PostgreSQL: 127.0.0.1:%s/%s\n' "$OPERLITH_DB_TEST_POSTGRES_PORT" "$OPERLITH_DB_TEST_POSTGRES_DATABASE"
+    printf '  Redis:     127.0.0.1:%s (DB 0 data, DB 15 integration tests)\n' "$OPERLITH_DB_TEST_REDIS_PORT"
+    printf '  MongoDB:   127.0.0.1:%s/%s\n' "$OPERLITH_DB_TEST_MONGO_PORT" "$OPERLITH_DB_TEST_MONGO_DATABASE"
 }
 
 stop_databases() {

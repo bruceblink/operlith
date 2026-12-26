@@ -35,7 +35,7 @@ assert_equal "1.2.3" "$(macos_get_bundle_version "1.2.3")" \
 assert_equal "1.2.3" "$(macos_get_bundle_version "1.2.3-beta.1+build.5")" \
     "Prerelease bundle version"
 assert_fails "Invalid semantic version" macos_get_bundle_version "1.2"
-assert_equal "Ramag-1.2.3-macos-arm64.dmg" \
+assert_equal "Operlith-1.2.3-macos-arm64.dmg" \
     "$(macos_get_release_asset_name "1.2.3" "arm64")" \
     "Apple Silicon release asset name"
 assert_fails "Intel release asset" \
@@ -44,19 +44,19 @@ assert_fails "Universal release asset" \
     macos_get_release_asset_name "1.2.3" "universal"
 
 (
-    export RAMAG_PACKAGE_PUBLISHER="octocat"
-    assert_equal "octocat" "$(ramag_package_get_author "$REPO_DIR")" \
+    export OPERLITH_PACKAGE_PUBLISHER="octocat"
+    assert_equal "octocat" "$(operlith_package_get_author "$REPO_DIR")" \
         "GitHub repository owner override"
 )
 (
-    unset RAMAG_PACKAGE_PUBLISHER
+    unset OPERLITH_PACKAGE_PUBLISHER
     cargo_author="$(cargo metadata --locked --no-deps --format-version 1 \
-        | jq -er '.packages[] | select(.name == "ramag-bin") | .authors[0]')"
-    assert_equal "$cargo_author" "$(ramag_package_get_author "$REPO_DIR")" \
+        | jq -er '.packages[] | select(.name == "operlith-bin") | .authors[0]')"
+    assert_equal "$cargo_author" "$(operlith_package_get_author "$REPO_DIR")" \
         "Cargo author fallback"
 )
-assert_fails "Invalid GitHub package author" env RAMAG_PACKAGE_PUBLISHER="bad owner" \
-    bash -c 'source "$1"; ramag_package_get_author "$2"' _ \
+assert_fails "Invalid GitHub package author" env OPERLITH_PACKAGE_PUBLISHER="bad owner" \
+    bash -c 'source "$1"; operlith_package_get_author "$2"' _ \
     "$SCRIPT_DIR/../package-metadata.sh" "$REPO_DIR"
 
 (
@@ -103,6 +103,8 @@ if ! macos_is_supported_semver "$cargo_version"; then
     exit 1
 fi
 grep -Fq '<key>CFBundleGetInfoString</key>' "$SCRIPT_DIR/../build-dmg.sh"
-grep -Fq '<string>Ramag by ${PACKAGE_AUTHOR}</string>' "$SCRIPT_DIR/../build-dmg.sh"
+grep -Fq '<string>Operlith by ${PACKAGE_AUTHOR}</string>' "$SCRIPT_DIR/../build-dmg.sh"
+grep -Fq '<string>app.likanug.operlith</string>' "$SCRIPT_DIR/../build-dmg.sh"
+grep -Fq '"CFBundleIdentifier")" == "app.likanug.operlith"' "$SCRIPT_DIR/../package-macos.sh"
 
 echo "macOS packaging tests passed."

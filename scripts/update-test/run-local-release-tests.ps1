@@ -6,12 +6,12 @@ $ErrorActionPreference = "Stop"
 
 $RepositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot "../..")).Path
 $TempBase = [System.IO.Path]::GetFullPath($env:TEMP).TrimEnd('\')
-$TestRoot = Join-Path $TempBase ("ramag-local-release-" + [guid]::NewGuid().ToString("N"))
-$ContainerName = "ramag-local-release-" + [guid]::NewGuid().ToString("N")
+$TestRoot = Join-Path $TempBase ("operlith-local-release-" + [guid]::NewGuid().ToString("N"))
+$ContainerName = "operlith-local-release-" + [guid]::NewGuid().ToString("N")
 $Image = "nginx:1.31.9-alpine"
 $ContainerStarted = $false
-$PreviousRoot = [Environment]::GetEnvironmentVariable("RAMAG_UPDATE_TEST_ROOT", "Process")
-$PreviousPort = [Environment]::GetEnvironmentVariable("RAMAG_UPDATE_TEST_PORT", "Process")
+$PreviousRoot = [Environment]::GetEnvironmentVariable("OPERLITH_UPDATE_TEST_ROOT", "Process")
+$PreviousPort = [Environment]::GetEnvironmentVariable("OPERLITH_UPDATE_TEST_PORT", "Process")
 
 function Invoke-WslDocker {
     param([Parameter(Mandatory)][string[]]$Arguments)
@@ -94,11 +94,11 @@ server {
         return 200 "ok\n";
     }
 
-    location = /bruceblink/ramag-platform/releases/latest {
-        return 302 https://github.com/bruceblink/ramag-platform/releases/tag/v1.1.0;
+    location = /bruceblink/operlith/releases/latest {
+        return 302 https://github.com/bruceblink/operlith/releases/tag/v1.1.0;
     }
 
-    location = /bruceblink/ramag-platform/releases/tag/v1.1.0 {
+    location = /bruceblink/operlith/releases/tag/v1.1.0 {
         default_type text/plain;
         return 200 "v1.1.0\n";
     }
@@ -117,8 +117,8 @@ server {
     )
 
     $port = Get-FreeLoopbackPort
-    $env:RAMAG_UPDATE_TEST_ROOT = $TestRoot
-    $env:RAMAG_UPDATE_TEST_PORT = "$port"
+    $env:OPERLITH_UPDATE_TEST_ROOT = $TestRoot
+    $env:OPERLITH_UPDATE_TEST_PORT = "$port"
     Write-Host "Fixture root: $TestRoot"
     Write-Host "HTTPS loopback port: 127.0.0.1:$port"
     Write-Host "Nginx image: $Image"
@@ -180,7 +180,7 @@ server {
 
     Push-Location $RepositoryRoot
     try {
-        cargo test --locked -p ramag-infra-update --lib local_release_tests -- --ignored --test-threads=1
+        cargo test --locked -p operlith-infra-update --lib local_release_tests -- --ignored --test-threads=1
         if ($LASTEXITCODE -ne 0) {
             throw "The local Release integration test failed (cargo exit $LASTEXITCODE)."
         }
@@ -190,8 +190,8 @@ server {
     }
 }
 finally {
-    [Environment]::SetEnvironmentVariable("RAMAG_UPDATE_TEST_ROOT", $PreviousRoot, "Process")
-    [Environment]::SetEnvironmentVariable("RAMAG_UPDATE_TEST_PORT", $PreviousPort, "Process")
+    [Environment]::SetEnvironmentVariable("OPERLITH_UPDATE_TEST_ROOT", $PreviousRoot, "Process")
+    [Environment]::SetEnvironmentVariable("OPERLITH_UPDATE_TEST_PORT", $PreviousPort, "Process")
 
     if ($ContainerStarted) {
         & wsl.exe -d Ubuntu-24.04 -- docker rm --force $ContainerName

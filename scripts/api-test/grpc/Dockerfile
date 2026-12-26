@@ -13,8 +13,8 @@ RUN cargo build --release --locked
 FROM debian:bookworm-slim@sha256:3783cc01769c7b2b1b83a5c5ad96c815348e28ed7da68e2e3687004faa906251
 
 RUN useradd --system --uid 10001 --create-home api-test
-COPY --from=builder /src/target/release/ramag-api-grpc-test /usr/local/bin/ramag-api-grpc-test
+COPY --from=builder /src/target/release/operlith-api-grpc-test /usr/local/bin/operlith-api-grpc-test
 USER api-test
 EXPOSE 50051
 HEALTHCHECK --interval=2s --timeout=3s --retries=20 CMD ["/bin/bash", "-c", "</dev/tcp/127.0.0.1/50051"]
-ENTRYPOINT ["/usr/local/bin/ramag-api-grpc-test"]
+ENTRYPOINT ["/usr/local/bin/operlith-api-grpc-test"]

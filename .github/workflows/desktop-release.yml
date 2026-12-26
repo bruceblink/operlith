@@ -59,7 +59,7 @@ jobs:
       - name: Download verified Windows package
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          name: ramag-windows-${{ steps.ci.outputs.commit }}
+          name: operlith-windows-${{ steps.ci.outputs.commit }}
           run-id: ${{ steps.ci.outputs.run_id }}
           github-token: ${{ github.token }}
           path: release-input/windows
@@ -67,7 +67,7 @@ jobs:
       - name: Download verified macOS package
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          name: ramag-macos-${{ steps.ci.outputs.commit }}
+          name: operlith-macos-${{ steps.ci.outputs.commit }}
           run-id: ${{ steps.ci.outputs.run_id }}
           github-token: ${{ github.token }}
           path: release-input/macos
@@ -75,7 +75,7 @@ jobs:
       - name: Download verified Linux packages
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          name: ramag-linux-${{ steps.ci.outputs.commit }}
+          name: operlith-linux-${{ steps.ci.outputs.commit }}
           run-id: ${{ steps.ci.outputs.run_id }}
           github-token: ${{ github.token }}
           path: release-input/linux
@@ -87,10 +87,10 @@ jobs:
         run: |
           set -euo pipefail
           version="${RELEASE_TAG#v}"
-          windows="Ramag-$version-windows-x64-setup.exe"
-          macos="Ramag-$version-macos-arm64.dmg"
-          deb="Ramag-$version-linux-amd64.deb"
-          appimage="Ramag-$version-linux-x86_64.AppImage"
+          windows="Operlith-$version-windows-x64-setup.exe"
+          macos="Operlith-$version-macos-arm64.dmg"
+          deb="Operlith-$version-linux-amd64.deb"
+          appimage="Operlith-$version-linux-x86_64.AppImage"
 
           collect_assets() {
             local platform="$1"
@@ -131,18 +131,18 @@ jobs:
             exit 1
           fi
 
-          installers=(Ramag-*-windows-x64-setup.exe)
+          installers=(Operlith-*-windows-x64-setup.exe)
           [[ ${#installers[@]} -eq 1 ]]
-          version="${installers[0]#Ramag-}"
+          version="${installers[0]#Operlith-}"
           version="${version%-windows-x64-setup.exe}"
           if [[ "$tag" != "v$version" ]]; then
             echo "Release tag $tag does not match packaged version $version." >&2
             exit 1
           fi
           for expected_asset in \
-            "Ramag-$version-macos-arm64.dmg" \
-            "Ramag-$version-linux-amd64.deb" \
-            "Ramag-$version-linux-x86_64.AppImage"; do
+            "Operlith-$version-macos-arm64.dmg" \
+            "Operlith-$version-linux-amd64.deb" \
+            "Operlith-$version-linux-x86_64.AppImage"; do
             if [[ ! -f "$expected_asset" ]]; then
               echo "Release asset version mismatch: $expected_asset is missing." >&2
               exit 1
@@ -164,10 +164,10 @@ jobs:
 
           manifest_assets='[]'
           for asset in \
-            Ramag-*-windows-x64-setup.exe \
-            Ramag-*-macos-arm64.dmg \
-            Ramag-*-linux-amd64.deb \
-            Ramag-*-linux-x86_64.AppImage; do
+            Operlith-*-windows-x64-setup.exe \
+            Operlith-*-macos-arm64.dmg \
+            Operlith-*-linux-amd64.deb \
+            Operlith-*-linux-x86_64.AppImage; do
             hash=$(awk -v asset="$asset" '$2 == asset { print $1 }' SHA256SUMS.txt)
             [[ "$hash" =~ ^[0-9a-f]{64}$ ]]
             size=$(stat --format='%s' "$asset")
@@ -192,10 +192,10 @@ jobs:
               manifest_assets=$(<"$assets_file")
             else
               echo '::warning::Delta generation failed; publishing complete installers only.'
-              rm -f -- Ramag-*.bsdiff
-              sha256sum Ramag-*-windows-x64-setup.exe Ramag-*-macos-arm64.dmg \
-                Ramag-*-linux-amd64.deb \
-                Ramag-*-linux-x86_64.AppImage >SHA256SUMS.txt
+              rm -f -- Operlith-*.bsdiff
+              sha256sum Operlith-*-windows-x64-setup.exe Operlith-*-macos-arm64.dmg \
+                Operlith-*-linux-amd64.deb \
+                Operlith-*-linux-x86_64.AppImage >SHA256SUMS.txt
             fi
             sha256sum --check SHA256SUMS.txt
           fi
@@ -218,13 +218,13 @@ jobs:
             update-manifest.json >/dev/null
           assets=(
             "${installers[0]}"
-            "Ramag-$version-macos-arm64.dmg"
-            "Ramag-$version-linux-amd64.deb"
-            "Ramag-$version-linux-x86_64.AppImage"
+            "Operlith-$version-macos-arm64.dmg"
+            "Operlith-$version-linux-amd64.deb"
+            "Operlith-$version-linux-x86_64.AppImage"
             SHA256SUMS.txt
             update-manifest.json
           )
-          delta_assets=(Ramag-*.bsdiff)
+          delta_assets=(Operlith-*.bsdiff)
           assets+=("${delta_assets[@]}")
 
           run_release_command() {
@@ -242,7 +242,7 @@ jobs:
             printf '%s\n' "$output"
           }
 
-          title="Ramag ${tag#v}"
+          title="Operlith ${tag#v}"
 
           if is_draft=$(gh release view "$tag" --repo "$GH_REPO" --json isDraft --jq .isDraft 2>/dev/null); then
             if [[ "$is_draft" != "true" ]]; then

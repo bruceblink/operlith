@@ -15,10 +15,10 @@ previous_version=$(jq -er '.version | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))
 [[ "$(jq -r '.schema_version' "$previous_manifest")" == 1 ]]
 
 while IFS= read -r name; do
-    [[ "$name" =~ ^Ramag-([0-9]+\.[0-9]+\.[0-9]+)-[a-zA-Z0-9._-]+$ ]] || continue
+    [[ "$name" =~ ^Operlith-([0-9]+\.[0-9]+\.[0-9]+)-[a-zA-Z0-9._-]+$ ]] || continue
     version="${BASH_REMATCH[1]}"
     [[ "$version" != "$previous_version" ]] || continue
-    base_name="Ramag-$previous_version-${name#Ramag-"$version"-}"
+    base_name="Operlith-$previous_version-${name#Operlith-"$version"-}"
     base_info=$(jq -ce --arg name "$base_name" '[.assets[] | select(.name == $name)] | if length == 1 then .[0] else empty end' "$previous_manifest") || continue
     base_size=$(jq -er '.size | select(type == "number" and . > 0 and floor == .)' <<<"$base_info") || continue
     base_hash=$(jq -er '.sha256 | select(test("^[0-9a-f]{64}$"))' <<<"$base_info") || continue
@@ -36,7 +36,7 @@ while IFS= read -r name; do
     [[ "$(sha256sum "$base" | cut -d ' ' -f 1)" == "$base_hash" ]] || continue
     patch_name="$name.from-$previous_version.bsdiff"
     patch="$release_dir/$patch_name"
-    rebuilt=$(mktemp "${TMPDIR:-/tmp}/ramag-update-delta.XXXXXX")
+    rebuilt=$(mktemp "${TMPDIR:-/tmp}/operlith-update-delta.XXXXXX")
     if ! timeout 120 bsdiff "$base" "$target" "$patch" ||
        ! timeout 120 bspatch "$base" "$rebuilt" "$patch" ||
        ! cmp -s "$target" "$rebuilt"; then

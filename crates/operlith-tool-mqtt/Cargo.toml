@@ -1,0 +1,25 @@
+[package]
+name = "operlith-tool-mqtt"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Operlith MQTT 与 Mosquitto 管理工具 UI"
+
+[lints]
+workspace = true
+
+[dependencies]
+async-channel = { workspace = true }
+base64 = { workspace = true }
+chrono = { workspace = true }
+hex = { workspace = true }
+gpui-kit = { workspace = true }
+operlith-app = { workspace = true }
+operlith-domain = { workspace = true }
+operlith-ui = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+async-trait = { workspace = true }
+gpui-kit = { workspace = true, features = ["test-support"] }

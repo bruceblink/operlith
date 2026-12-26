@@ -14,7 +14,7 @@ if (-not (Test-Path -LiteralPath $ToolchainScript -PathType Leaf)) {
 $Target = Get-WindowsMsvcTarget
 $TargetDirectory = Get-WindowsCargoTargetDirectory
 $BuildScript = Join-Path $PSScriptRoot "build-windows.ps1"
-$IssScript = Join-Path $PSScriptRoot "windows\ramag.iss"
+$IssScript = Join-Path $PSScriptRoot "windows\operlith.iss"
 $SmokeTestScript = Join-Path $PSScriptRoot "windows\test-installer.ps1"
 $Exe = $null
 $DistDir = Join-Path $TargetDirectory "windows-dist"
@@ -40,7 +40,7 @@ function ConvertTo-AppMetadata {
         [Parameter(Mandatory = $true)]
         [string]$MetadataJson,
         [AllowEmptyString()]
-        [string]$RepositoryOwner = $env:RAMAG_PACKAGE_PUBLISHER
+        [string]$RepositoryOwner = $env:OPERLITH_PACKAGE_PUBLISHER
     )
 
     try {
@@ -50,9 +50,9 @@ function ConvertTo-AppMetadata {
         throw "Failed to parse Cargo metadata: $($_.Exception.Message)"
     }
 
-    $Packages = @($Metadata.packages | Where-Object { $_.name -eq "ramag-bin" })
+    $Packages = @($Metadata.packages | Where-Object { $_.name -eq "operlith-bin" })
     if ($Packages.Count -ne 1) {
-        throw "Cargo metadata must contain exactly one ramag-bin package."
+        throw "Cargo metadata must contain exactly one operlith-bin package."
     }
     $Version = [string]$Packages[0].version
     if ($Version -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$') {
@@ -149,7 +149,7 @@ function Resolve-ReleaseExecutable {
         [DateTime]$BuiltAfter
     )
 
-    $CandidatePaths = @(Join-Path $TargetDirectory "$Target\release\ramag.exe")
+    $CandidatePaths = @(Join-Path $TargetDirectory "$Target\release\operlith.exe")
     $Existing = @(
         $CandidatePaths |
             Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } |
@@ -191,13 +191,13 @@ function Invoke-WindowsPackage {
     Assert-TagMatchesVersion -Version $Version
 
     $BuildStarted = [DateTime]::UtcNow
-    $PreviousBuildPublisher = $env:RAMAG_PACKAGE_PUBLISHER
+    $PreviousBuildPublisher = $env:OPERLITH_PACKAGE_PUBLISHER
     try {
-        $env:RAMAG_PACKAGE_PUBLISHER = $AppAuthor
+        $env:OPERLITH_PACKAGE_PUBLISHER = $AppAuthor
         & $BuildScript -Release
     }
     finally {
-        $env:RAMAG_PACKAGE_PUBLISHER = $PreviousBuildPublisher
+        $env:OPERLITH_PACKAGE_PUBLISHER = $PreviousBuildPublisher
     }
     $Exe = Resolve-ReleaseExecutable -BuiltAfter $BuildStarted
     Assert-File -Path $Exe -Description "Release executable"
@@ -222,30 +222,30 @@ function Invoke-WindowsPackage {
     New-Item -ItemType Directory -Path $DistDir -Force | Out-Null
     New-Item -ItemType Directory -Path $WorkDir -Force | Out-Null
 
-    $SetupBaseName = "Ramag-$Version-windows-x64-setup"
+    $SetupBaseName = "Operlith-$Version-windows-x64-setup"
     $SetupPath = Join-Path $DistDir "$SetupBaseName.exe"
-    $PreviousPackageExe = $env:RAMAG_PACKAGE_EXE
-    $PreviousPackageVersion = $env:RAMAG_PACKAGE_VERSION
-    $PreviousPackageVersionInfo = $env:RAMAG_PACKAGE_VERSION_INFO
-    $PreviousPackageUrl = $env:RAMAG_PACKAGE_URL
-    $PreviousPackagePublisher = $env:RAMAG_PACKAGE_PUBLISHER
+    $PreviousPackageExe = $env:OPERLITH_PACKAGE_EXE
+    $PreviousPackageVersion = $env:OPERLITH_PACKAGE_VERSION
+    $PreviousPackageVersionInfo = $env:OPERLITH_PACKAGE_VERSION_INFO
+    $PreviousPackageUrl = $env:OPERLITH_PACKAGE_URL
+    $PreviousPackagePublisher = $env:OPERLITH_PACKAGE_PUBLISHER
     try {
-        $env:RAMAG_PACKAGE_EXE = $Exe
-        $env:RAMAG_PACKAGE_VERSION = $Version
-        $env:RAMAG_PACKAGE_VERSION_INFO = $VersionInfoNumber
-        $env:RAMAG_PACKAGE_URL = $AppUrl
-        $env:RAMAG_PACKAGE_PUBLISHER = $AppAuthor
+        $env:OPERLITH_PACKAGE_EXE = $Exe
+        $env:OPERLITH_PACKAGE_VERSION = $Version
+        $env:OPERLITH_PACKAGE_VERSION_INFO = $VersionInfoNumber
+        $env:OPERLITH_PACKAGE_URL = $AppUrl
+        $env:OPERLITH_PACKAGE_PUBLISHER = $AppAuthor
         & $Iscc "/Qp" "/O$DistDir" "/F$SetupBaseName" $IssScript
         if ($LASTEXITCODE -ne 0) {
             throw "Inno Setup compilation failed with exit code $LASTEXITCODE."
         }
     }
     finally {
-        $env:RAMAG_PACKAGE_EXE = $PreviousPackageExe
-        $env:RAMAG_PACKAGE_VERSION = $PreviousPackageVersion
-        $env:RAMAG_PACKAGE_VERSION_INFO = $PreviousPackageVersionInfo
-        $env:RAMAG_PACKAGE_URL = $PreviousPackageUrl
-        $env:RAMAG_PACKAGE_PUBLISHER = $PreviousPackagePublisher
+        $env:OPERLITH_PACKAGE_EXE = $PreviousPackageExe
+        $env:OPERLITH_PACKAGE_VERSION = $PreviousPackageVersion
+        $env:OPERLITH_PACKAGE_VERSION_INFO = $PreviousPackageVersionInfo
+        $env:OPERLITH_PACKAGE_URL = $PreviousPackageUrl
+        $env:OPERLITH_PACKAGE_PUBLISHER = $PreviousPackagePublisher
     }
     Assert-File -Path $SetupPath -Description "Windows installer"
 
@@ -254,7 +254,7 @@ function Invoke-WindowsPackage {
             -SetupPath $SetupPath `
             -ExpectedVersion $Version `
             -WorkDir $WorkDir `
-            -AppId "com.axemc.ramag"
+            -AppId "app.likanug.operlith"
     }
 
     $HashPath = Join-Path $DistDir "SHA256SUMS.txt"

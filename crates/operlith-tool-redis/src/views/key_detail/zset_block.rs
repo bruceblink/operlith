@@ -1,0 +1,214 @@
+//! ZSet 块：uniform_list 行级虚拟化（等高行），双击行改 score + 删除按钮 + score 短格式
+
+use std::ops::Range;
+
+use gpui_kit::component::{Disableable as _, Sizable as _, button::ButtonVariants as _, h_flex};
+use gpui_kit::{
+    ClickEvent, Context, IntoElement, ParentElement, SharedString, Styled, UniformListScrollHandle,
+    div, prelude::*, px, uniform_list,
+};
+use operlith_domain::entities::{MAX_REDIS_COMMAND_ARG_BYTES, RedisValue};
+
+use super::{KeyDetailEvent, KeyDetailPanel};
+
+/// 行高固定 32px：uniform_list 行级虚拟化要求等高
+const ROW_H: f32 = 32.0;
+
+pub(super) fn render_zset_block(
+    panel: &mut Context<KeyDetailPanel>,
+    key: String,
+    count: usize,
+    scroll: &UniformListScrollHandle,
+    fg: gpui_kit::Hsla,
+    muted_fg: gpui_kit::Hsla,
+    border: gpui_kit::Hsla,
+) -> impl IntoElement + use<> {
+    div()
+        .debug_selector(|| "redis-zset-block".into())
+        .flex_col()
+        .size_full()
+        .min_h_0()
+        .border_1()
+        .border_color(border)
+        .rounded(px(4.0))
+        .child(
+            uniform_list(
+                "zset-rows",
+                count,
+                panel.processor(move |this, range: Range<usize>, _w, cx| {
+                    let Some(RedisValue::ZSet(pairs)) = &this.value else {
+                        return Vec::new();
+                    };
+                    let read_only = this.is_read_only();
+                    range
+                        .filter_map(|i| {
+                            let (m, score) = pairs.get(i)?;
+                            Some(
+                                zset_row(&key, i, m, *score, read_only, fg, muted_fg, border, cx)
+                                    .into_any_element(),
+                            )
+                        })
+                        .collect()
+                }),
+            )
+            .track_scroll(scroll)
+            .size_full(),
+        )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn zset_row(
+    key: &str,
+    i: usize,
+    member: &RedisValue,
+    score: f64,
+    read_only: bool,
+    fg: gpui_kit::Hsla,
+    muted_fg: gpui_kit::Hsla,
+    border: gpui_kit::Hsla,
+    cx: &mut Context<KeyDetailPanel>,
+) -> impl IntoElement + use<> {
+    let preview = member.display_preview(256);
+    let member_for_copy = member.to_clipboard_string();
+    // 仅文本成员可改 score：二进制成员显示 `[N bytes]` 摘要，用它做 ZADD 会新增一个
+    // 名为摘要串的垃圾成员而非更新原成员（原成员 score 不变），故二进制成员只读
+    let member_is_text = matches!(member, RedisValue::Text(_));
+    let raw_member = match member {
+        RedisValue::Text(text) if text.len() <= MAX_REDIS_COMMAND_ARG_BYTES => Some(text.clone()),
+        _ => None,
+    };
+    let editable = raw_member.is_some()
+        && !read_only
+        && !matches!(member, RedisValue::Text(text) if text.chars().any(char::is_control));
+    // 整数 score 显 "234"；小数显 "1.5"（去尾随零）
+    let score_str = pretty_score(score);
+    let score_for_edit = score_str.clone();
+    let key_for_edit = key.to_string();
+    let key_for_del = key.to_string();
+    let raw_for_edit = raw_member.clone().unwrap_or_default();
+    let raw_for_del = raw_member.clone();
+    let delete_disabled = read_only || raw_member.is_none();
+    let row_id = SharedString::from(format!("zset-row-{i}"));
+    let del_id = SharedString::from(format!("zset-del-{i}"));
+    h_flex()
+        .id(row_id)
+        .debug_selector(move || format!("redis-zset-row-{i}"))
+        .h(px(ROW_H))
+        .flex_none()
+        .w_full()
+        .px(px(8.0))
+        .border_b_1()
+        .border_color(border)
+        .gap(px(8.0))
+        .items_center()
+        .when(editable, |row| row.cursor_pointer())
+        // 双击该行打开「改 score」窗口（仅文本成员可编辑，二进制只读）
+        .on_click(cx.listener(move |_, e: &ClickEvent, window, cx| {
+            if operlith_ui::is_primary_modifier_double_click(e) {
+                operlith_ui::copy_text_with_notification(member_for_copy.clone(), window, cx);
+                return;
+            }
+            if editable && e.click_count() >= 2 {
+                cx.emit(KeyDetailEvent::RequestEditZSetScore(
+                    key_for_edit.clone(),
+                    raw_for_edit.clone(),
+                    score_for_edit.clone(),
+                ));
+            }
+        }))
+        .child(
+            div()
+                .w(px(320.0))
+                .text_xs()
+                .text_color(muted_fg)
+                .font_family("monospace")
+                .flex_none()
+                .overflow_hidden()
+                .text_ellipsis()
+                .child(score_str),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .text_sm()
+                .text_color(fg)
+                .font_family("monospace")
+                .overflow_hidden()
+                .text_ellipsis()
+                .child(preview),
+        )
+        .child(
+            operlith_ui::clickable_button(del_id)
+                .ghost()
+                .small()
+                .icon(operlith_ui::icons::trash())
+                .disabled(delete_disabled)
+                .when(delete_disabled, |button| {
+                    button.tooltip(if read_only {
+                        "只读"
+                    } else if raw_member.is_none() {
+                        if member_is_text {
+                            "成员过大"
+                        } else {
+                            "二进制成员"
+                        }
+                    } else {
+                        "不可删除"
+                    })
+                })
+                .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
+                    if let Some(member) = raw_for_del.clone() {
+                        cx.emit(KeyDetailEvent::RequestDeleteZSetMember(
+                            key_for_del.clone(),
+                            member,
+                        ));
+                    }
+                })),
+        )
+}
+
+/// score 短格式：整数（i64 范围内）不带小数；其他走 Display（已去尾随零）
+fn pretty_score(s: f64) -> String {
+    if s.is_finite() && s == s.trunc() && s.abs() < 1e15 {
+        format!("{}", s as i64)
+    } else {
+        format!("{s}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::pretty_score;
+
+    #[test]
+    fn integer_no_fraction() {
+        assert_eq!(pretty_score(234.0), "234");
+        assert_eq!(pretty_score(0.0), "0");
+        assert_eq!(pretty_score(-7.0), "-7");
+    }
+
+    #[test]
+    fn float_keeps_decimal() {
+        assert_eq!(pretty_score(1.5), "1.5");
+        assert_eq!(pretty_score(-0.25), "-0.25");
+    }
+
+    #[test]
+    fn very_large_uses_default_display() {
+        // 超过 i64 安全范围的整数浮点：用默认 Display（科学计数法）
+        let s = pretty_score(1e16);
+        assert!(s.contains('e') || s.starts_with("10000000"), "got: {s}");
+    }
+
+    #[test]
+    fn nan_uses_default_display() {
+        assert_eq!(pretty_score(f64::NAN), "NaN");
+    }
+
+    #[test]
+    fn infinity_uses_default_display() {
+        assert_eq!(pretty_score(f64::INFINITY), "inf");
+        assert_eq!(pretty_score(f64::NEG_INFINITY), "-inf");
+    }
+}

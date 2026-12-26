@@ -4,21 +4,21 @@ lowercaseOutputName: true
 httpServer:
   authentication:
     basic:
-      username: ramag-metrics
-      password: ramag-metrics-test-password
+      username: operlith-metrics
+      password: operlith-metrics-test-password
 
 rules:
   - pattern: "java.lang<type=OperatingSystem><>ProcessCpuLoad"
-    name: ramag_kafka_broker_cpu_usage_percent
+    name: operlith_kafka_broker_cpu_usage_percent
     valueFactor: 100
     labels:
       broker_id: "1"
   - pattern: "java.lang<type=Memory><HeapMemoryUsage>used"
-    name: ramag_kafka_broker_memory_used_bytes
+    name: operlith_kafka_broker_memory_used_bytes
     labels:
       broker_id: "1"
   - pattern: "kafka.log<type=Log, name=Size, topic=(.+), partition=(.+)><>Value"
-    name: ramag_kafka_broker_disk_used_bytes
+    name: operlith_kafka_broker_disk_used_bytes
     labels:
       broker_id: "1"
       topic: "$1"
@@ -26,7 +26,7 @@ rules:
   # The maximum of per-request TotalTimeMs means is in milliseconds.
   # Other RequestMetrics means include bytes and individual timing stages.
   - pattern: "kafka.network<type=RequestMetrics, name=TotalTimeMs, request=(.+)><>Mean"
-    name: ramag_kafka_broker_request_latency_ms
+    name: operlith_kafka_broker_request_latency_ms
     labels:
       broker_id: "1"
       request_metric: "TotalTimeMs"

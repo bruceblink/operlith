@@ -1,7 +1,7 @@
 services:
   mosquitto:
     image: eclipse-mosquitto:2.0.20
-    container_name: ramag-mqtt-test
+    container_name: operlith-mqtt-test
     ports:
       - "127.0.0.1:18883:1883"
     volumes:
@@ -15,9 +15,9 @@ services:
       retries: 20
       start_period: 5s
     labels:
-      ramag.test-suite: "true"
+      operlith.test-suite: "true"
 networks:
   default:
-    name: ramag-mqtt-test
+    name: operlith-mqtt-test
     labels:
-      ramag.test-suite: "true"
+      operlith.test-suite: "true"

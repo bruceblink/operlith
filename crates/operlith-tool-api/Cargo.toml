@@ -1,0 +1,28 @@
+[package]
+name = "operlith-tool-api"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Operlith HTTP 与 gRPC API 测试工作台"
+
+[lints]
+workspace = true
+
+[dependencies]
+gpui-kit = { workspace = true }
+operlith-app = { workspace = true }
+operlith-domain = { workspace = true }
+operlith-ui = { workspace = true }
+protox = { workspace = true }
+rfd = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+async-channel = { workspace = true }
+async-trait = { workspace = true }
+futures = { workspace = true }
+gpui-kit = { workspace = true, features = ["test-support"] }
+operlith-infra-api = { workspace = true }
+operlith-infra-storage = { workspace = true }
+tempfile = "3"

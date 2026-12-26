@@ -10,16 +10,16 @@ $ErrorActionPreference = "Stop"
 $ScriptDirectory = Split-Path -Parent $MyInvocation.MyCommand.Path
 $RepositoryRoot = Split-Path -Parent (Split-Path -Parent $ScriptDirectory)
 $ComposeFile = Join-Path $ScriptDirectory "compose.yaml"
-$ProjectName = "ramag-ssh-test"
-$ContainerName = "ramag-ssh-test"
+$ProjectName = "operlith-ssh-test"
+$ContainerName = "operlith-ssh-test"
 $TestHost = "127.0.0.1"
 $TestPort = 12222
-$TestUser = "ramag"
-$TestRoot = "/home/ramag/ramag-fixture"
+$TestUser = "operlith"
+$TestRoot = "/home/operlith/operlith-fixture"
 $FixtureDirectory = Join-Path $ScriptDirectory "fixtures"
 $AuthorizedKeysPath = Join-Path $FixtureDirectory "authorized_keys"
 $CargoWrapper = Join-Path $RepositoryRoot "scripts\windows\invoke-cargo-msvc.ps1"
-$KeyDirectory = Join-Path ([IO.Path]::GetTempPath()) ("ramag-ssh-test-{0}" -f [Guid]::NewGuid().ToString("N"))
+$KeyDirectory = Join-Path ([IO.Path]::GetTempPath()) ("operlith-ssh-test-{0}" -f [Guid]::NewGuid().ToString("N"))
 $PrivateKeyPath = Join-Path $KeyDirectory "id_ed25519"
 $PublicKeyPath = "$PrivateKeyPath.pub"
 $KnownHostsPath = Join-Path $KeyDirectory ".ssh\known_hosts"
@@ -75,7 +75,7 @@ function New-TestKey {
         "-N",
         "",
         "-C",
-        "ramag-local-ssh-test",
+        "operlith-local-ssh-test",
         "-f",
         $PrivateKeyPath
     )
@@ -93,7 +93,7 @@ function New-TestKey {
 }
 
 function Ensure-SshHealthy {
-    Repair-RamagDockerTestContainers `
+    Repair-OperlithDockerTestContainers `
         -ContainerNames $DockerTestContainers `
         -LogPrefix "ssh-test" | Out-Null
     for ($attemptNumber = 1; $attemptNumber -le 2; $attemptNumber++) {
@@ -119,7 +119,7 @@ function Ensure-SshHealthy {
                 throw
             }
             Write-Warning "[ssh-test] OpenSSH fixture is unavailable; recreating its container before retrying."
-            Recreate-RamagDockerTestContainers `
+            Recreate-OperlithDockerTestContainers `
                 -ContainerNames $DockerTestContainers `
                 -LogPrefix "ssh-test"
         }
@@ -140,7 +140,7 @@ function Save-IsolatedKnownHosts {
             # Some Windows keyscan versions cannot negotiate the server KEX.
             # Read only this local test container's public host keys, then let
             # the integration client strictly verify the forwarded endpoint.
-            $hostKey = @(& docker exec ramag-ssh-test ssh-keyscan -T 5 -p 22 127.0.0.1 2>$null)
+            $hostKey = @(& docker exec operlith-ssh-test ssh-keyscan -T 5 -p 22 127.0.0.1 2>$null)
             $hostKeyExitCode = $LASTEXITCODE
             $hostKey = @($hostKey | ForEach-Object {
                 if ($_ -match '^\S+\s+(ssh-[\w-]+|ecdsa-[\w-]+)\s+([A-Za-z0-9+/=]+)$') {
@@ -159,7 +159,7 @@ function Save-IsolatedKnownHosts {
 }
 
 function Set-IntegrationEnvironment {
-    foreach ($name in @("RAMAG_TEST_SSH_HOST", "RAMAG_TEST_SSH_PORT", "RAMAG_TEST_SSH_USER", "RAMAG_TEST_SSH_KEY_PATH", "RAMAG_TEST_SSH_ROOT", "RAMAG_TEST_SSH_PATH")) {
+    foreach ($name in @("OPERLITH_TEST_SSH_HOST", "OPERLITH_TEST_SSH_PORT", "OPERLITH_TEST_SSH_USER", "OPERLITH_TEST_SSH_KEY_PATH", "OPERLITH_TEST_SSH_ROOT", "OPERLITH_TEST_SSH_PATH")) {
         $IntegrationEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, "Process")
     }
     $normalizedHome = $KeyDirectory.Replace('\', '/')
@@ -177,12 +177,12 @@ function Set-IntegrationEnvironment {
     if ($configExitCode -ne 0 -or -not ($config -contains "userknownhostsfile $env:HOME/.ssh/known_hosts $env:HOME/.ssh/known_hosts2")) {
         throw "Selected OpenSSH does not use the isolated test known_hosts path"
     }
-    $env:RAMAG_TEST_SSH_HOST = $TestHost
-    $env:RAMAG_TEST_SSH_PORT = [string]$TestPort
-    $env:RAMAG_TEST_SSH_USER = $TestUser
-    $env:RAMAG_TEST_SSH_KEY_PATH = $PrivateKeyPath
-    $env:RAMAG_TEST_SSH_ROOT = $TestRoot
-    $env:RAMAG_TEST_SSH_PATH = $IsolatedSshPath
+    $env:OPERLITH_TEST_SSH_HOST = $TestHost
+    $env:OPERLITH_TEST_SSH_PORT = [string]$TestPort
+    $env:OPERLITH_TEST_SSH_USER = $TestUser
+    $env:OPERLITH_TEST_SSH_KEY_PATH = $PrivateKeyPath
+    $env:OPERLITH_TEST_SSH_ROOT = $TestRoot
+    $env:OPERLITH_TEST_SSH_PATH = $IsolatedSshPath
 }
 
 function Restore-IntegrationEnvironment {
@@ -203,7 +203,7 @@ function Remove-TestArtifacts {
         $temporaryRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\') + '\'
         $cleanupPath = [IO.Path]::GetFullPath($KeyDirectory)
         if (-not $cleanupPath.StartsWith($temporaryRoot, [StringComparison]::OrdinalIgnoreCase) -or
-            (Split-Path -Leaf $cleanupPath) -notmatch '^ramag-ssh-test-[0-9a-f]{32}$') {
+            (Split-Path -Leaf $cleanupPath) -notmatch '^operlith-ssh-test-[0-9a-f]{32}$') {
             throw "Refusing SSH test cleanup outside its dedicated temporary directory"
         }
         Remove-Item -LiteralPath $KeyDirectory -Recurse -Force
@@ -217,7 +217,7 @@ function Run-IntegrationTest {
     Set-IntegrationEnvironment
     # The wrapper is an advanced PowerShell script: -p binds PipelineVariable.
     # Use Cargo's full --package spelling to keep this command scoped to SSH.
-    & powershell -NoProfile -ExecutionPolicy Bypass -File $CargoWrapper test --locked --package ramag-infra-ssh --test integration
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $CargoWrapper test --locked --package operlith-infra-ssh --test integration
     if ($LASTEXITCODE -ne 0) {
         throw "OpenSSH/SFTP integration test failed with exit code $LASTEXITCODE"
     }

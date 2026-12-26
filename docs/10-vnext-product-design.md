@@ -1,6 +1,6 @@
 # Operlith VNext：独立的人机共用本地开发者工作站
 
-日期：2026-12-26。Operlith 产品名与 Facet 图标已获用户确认；设计候选，不代表实现或验收完成。Ramag 基线：`86fb093a42e90f0007427d5018bbe91155a30cd3`。现行工作队列只在 [01-development-plan.md](01-development-plan.md) 维护。
+日期：2026-12-26。Operlith 产品名与 Facet 图标已获用户确认；设计候选，不代表实现或验收完成。Operlith 基线：`86fb093a42e90f0007427d5018bbe91155a30cd3`。现行工作队列只在 [01-development-plan.md](01-development-plan.md) 维护。
 
 ## 产品定位与设计取舍
 
@@ -10,15 +10,15 @@ VNext 允许重新设计全部 UI、信息架构、功能入口和工具工作�
 
 ## 固定源码研究：机制而非模仿
 
-以下证据来自实际检出的完整提交与本地源码读取。本次未运行三个外部项目的程序、基准或原生窗口，因此没有跨产品速度结论。借鉴行为、架构机制与测量方法；不直接复制 AGPL 源码、图标或视觉资产；MIT 内容若未来再使用，单独核查具体文件许可证和保留通知。Ramag 当前 GPL-3.0-only，不更改许可证。
+以下证据来自实际检出的完整提交与本地源码读取。本次未运行三个外部项目的程序、基准或原生窗口，因此没有跨产品速度结论。借鉴行为、架构机制与测量方法；不直接复制 AGPL 源码、图标或视觉资产；MIT 内容若未来再使用，单独核查具体文件许可证和保留通知。Operlith 当前 GPL-3.0-only，不更改许可证。
 
 ### Arke：大型目录与快速反馈
 
 - `Koimsurai/Arke@87fbe97142b66ca3a69a6c699007eae14edc454b`，Cargo 声明 AGPL-3.0-only。
 - [列表实际源码](https://github.com/Koimsurai/Arke/blob/87fbe97142b66ca3a69a6c699007eae14edc454b/crates/app/src/explorer/view/list.rs#L1178-L1222)：文件和网格使用 GPUI uniform_list，按可见行范围构造；保持滚动句柄。并非全量绘制。
 - [排序实际源码](https://github.com/Koimsurai/Arke/blob/87fbe97142b66ca3a69a6c699007eae14edc454b/crates/app/src/explorer/sort_filter.rs#L220-L280)：后台排序带 generation/version 与当前排序条件校验；旧结果不覆盖新列表；文件夹大小递增时避免每条结果重排。
-- [测量入口](https://github.com/Koimsurai/Arke/blob/87fbe97142b66ca3a69a6c699007eae14edc454b/crates/app/src/bench.rs) 和 [列表测量](https://github.com/Koimsurai/Arke/blob/87fbe97142b66ca3a69a6c699007eae14edc454b/crates/app/src/bench_list.rs)：提供测量代码；README 数字不作为 Ramag 实测。
-- **设计建议：** Git/SFTP/对象存储对象导航共用清晰的面包屑、筛选、键盘、分栏与选择稳定性；后台工作有界，行级渐进更新，目录节点取消与代次隔离。不是为 Ramag 增造完整 Windows 文件管理器。
+- [测量入口](https://github.com/Koimsurai/Arke/blob/87fbe97142b66ca3a69a6c699007eae14edc454b/crates/app/src/bench.rs) 和 [列表测量](https://github.com/Koimsurai/Arke/blob/87fbe97142b66ca3a69a6c699007eae14edc454b/crates/app/src/bench_list.rs)：提供测量代码；README 数字不作为 Operlith 实测。
+- **设计建议：** Git/SFTP/对象存储对象导航共用清晰的面包屑、筛选、键盘、分栏与选择稳定性；后台工作有界，行级渐进更新，目录节点取消与代次隔离。不是为 Operlith 增造完整 Windows 文件管理器。
 
 ### Argus：实时诊断与 AI 读取
 
@@ -50,7 +50,7 @@ VNext 允许重新设计全部 UI、信息架构、功能入口和工具工作�
 
 ## 性能设计原则及比较办法
 
-复用 Ramag 已有 [结果分页](https://github.com/bruceblink/operlith/blob/86fb093a42e90f0007427d5018bbe91155a30cd3/crates/ramag-ui/src/result_paging.rs)、[结果内存预算](https://github.com/bruceblink/operlith/blob/86fb093a42e90f0007427d5018bbe91155a30cd3/crates/ramag-ui/src/result_memory.rs) 与 [性能采集](https://github.com/bruceblink/operlith/blob/86fb093a42e90f0007427d5018bbe91155a30cd3/crates/ramag-ui/src/profiling.rs) 的可靠机制，不能以旧性能记录推断新客户端已经达到目标。复核实现是否独立可抽取。
+复用 Operlith 已有 [结果分页](../crates/operlith-ui/src/result_paging.rs)、[结果内存预算](../crates/operlith-ui/src/result_memory.rs) 与 [性能采集](../crates/operlith-ui/src/profiling.rs) 的可靠机制，不能以旧性能记录推断新客户端已经达到目标。复核实现是否独立可抽取。原始源码见[固定提交](https://github.com/bruceblink/operlith/tree/86fb093a42e90f0007427d5018bbe91155a30cd3)。
 
 - 固定相同合成数据、操作脚本、Release 构建、机器、OS、显示刷新率、DPI 及采样窗口，至少 5 次；分别报告冷启动和热启动、P50/P95/P99、峰值 RSS、CPU/GPU、帧呈现与资源回收，不把提交帧当实际呈现。
 - 代表负载 A：1k/10k/100k Git 或文件对象，目录进入、刷新与筛选切换；同帧渲染对象数受可见区限制，旧代次零覆盖、选中对象保持；测输入到可见反馈、首屏、内存、取消时间。

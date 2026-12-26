@@ -4,18 +4,19 @@
 
 ## 1. 实际进度与证据基线
 
-- 产品名称 Operlith、Facet 图标已由用户确认。当前源码和旧版内部 Ramag 标识保持兼容；GitHub 已正式更名为 `bruceblink/operlith`（ID 1358779651），原 main 和历史 Release 资产未变。旧更新器兼容候选见 [PR #122](https://github.com/bruceblink/operlith/pull/122)，新源码待 CI；不补发历史 Release。
-- 当前审计提交：`6468e6fc1b34e0cf7d1462fb40c7da7b7cff992c`。GitHub 主分支和本地检出一致，审计时无开放 PR。#119 独立产品定位、#120 VNext 设计已合并，尚未实现新的高保真原型、候选客户端或新功能。
+- 产品名称 Operlith 和 Facet 图标已由用户确认。仓库为 `bruceblink/operlith`，ID 为 `1358779651`。当前源码使用独立的安装标识、数据目录和凭据名称。程序不迁移旧版本数据，历史 Release 保持原状。
+- #119 独立产品定位、#120 VNext 设计和 [PR #127](https://github.com/bruceblink/operlith/pull/127) 原型已合并。视觉参考为[单文件交互原型](prototypes/operlith-v0.5/Operlith-V0.5-Interactive.html)，其合并提交为 `a4926430eedf30275c794cbb647743a28cdf158a`。原型仅使用合成数据。
+- 用户选择沿用 GPUI Kit 和 GPUI，下一步先开发原生工作台首页。视觉和交互以 PR #127 的单文件原型为准。完成 Mac 原生窗口验收后记录结果。
 - Cargo workspace 为 0.11.0、Rust 1.100.1、GPL-3.0-only。正式 [v0.11.0](https://github.com/bruceblink/operlith/releases/tag/v0.11.0) 发布于 2026-12-13，附注标签解析为 `9894d57924a95b735b07feb703089df00e9d3c74`，GitHub 发布页记录九项资产。此次未重新下载、运行或验签旧包。
 - 最近实际代码主线 [Desktop CI 51563172631](https://github.com/bruceblink/operlith/actions/runs/51563172631)，提交 `3a61502a0062e8b10b8488ecba952992d5202db0` 四项作业成功；随后两个纯设计 PR 不触发产品 CI，不等于新客户端已验收。
 - 静态第一方工具、SQL/Redis/MongoDB 数据驱动、Git、SSH/SFTP/PTY、API、消息、对象存储、容器、剪贴板、系统监控、本地加密存储、更新和现有 GPUI Shell 已存在。已发布功能与真实旧版测试证据见 [旧计划固定提交](https://github.com/bruceblink/operlith/blob/6468e6fc1b34e0cf7d1462fb40c7da7b7cff992c/docs/01-development-plan.md#3-已有基线)、[性能历史报告](08-performance.md) 和 [CHANGELOG](../CHANGELOG.md)。已有代码/历史局部验收不表示每个工具和平台均已通过端到端验收。
-- RAMAG-J1-A 已有 Linux、Windows、macOS 的只读 CPU/内存摘要源与固定 Linux 密封执行夹具、预算和回收负例。[macOS 采样 CI 51508238443](https://github.com/bruceblink/operlith/actions/runs/51508238443)、[作用域 CI 50607414490](https://github.com/bruceblink/operlith/actions/runs/50607414490) 及最新 CI 可核验。固定 Worker 的字节身份、原句柄和部分实际子进程回收不是生产启动/持续保管/完整进程树验收。J1-A 未关闭，J1-B、CLI/API/MCP 生产门面和 AI 真实调用均不宣称交付。[本地能力安全合同及原始证据](09-local-capability-security.md)。
-- 插件签名目录核心与设置页门控已进入代码（`crates/ramag-app/src/plugin_package_catalog_signature.rs`、`crates/ramag-ui/src/plugin_diagnostics_tests_catalog.rs`），不代表正式第三方插件执行安全、隔离 HTTPS 全流程或原生 Windows 设置页已验收。
+- OPERLITH-J1-A 已有 Linux、Windows、macOS 的只读 CPU/内存摘要源与固定 Linux 密封执行测试程序、预算和回收负例。[macOS 采样 CI 51508238443](https://github.com/bruceblink/operlith/actions/runs/51508238443)、[作用域 CI 50607414490](https://github.com/bruceblink/operlith/actions/runs/50607414490) 及最新 CI 可核验。固定 Worker 的字节身份、原句柄和部分实际子进程回收不是生产启动/持续保管/完整进程树验收。J1-A 未关闭，J1-B、CLI/API/MCP 生产门面和 AI 真实调用均不宣称交付。[本地能力安全规范及原始证据](09-local-capability-security.md)。
+- 插件签名目录核心与设置页门控已进入代码（`crates/operlith-app/src/plugin_package_catalog_signature.rs`、`crates/operlith-ui/src/plugin_diagnostics_tests_catalog.rs`），不代表正式第三方插件执行安全、隔离 HTTPS 全流程或原生 Windows 设置页已验收。
 - 旧版仍有明确业务/环境缺口：Kafka 消费者组真实分页回读、Registry/Connect 端点移除后的真实窗口回归、跨平台原生/辅助技术、独立账户与密钥缺失/退出重启回读、真实渲染呈现性能、第三方插件签名与完整进程树收口。详细未验收项映射见第 4 节。既有 v0.11.0 的 CI 或历史截图不能关闭 VNext 工作。
 
 ## 2. 产品范围与固定边界
 
-Ramag 为独立、本地优先、人类与 AI 共用的开发者工作站。不是个人 Agent 编排平台、通用 IDE 或远程控制器。PAP 只是可选外部消费者，没有必需的产品、代码、运行时、数据、凭据、发布、安装或验收依赖。
+Operlith 为独立、本地优先、人类与 AI 共用的开发者工作站。不是个人 Agent 编排平台、通用 IDE 或远程控制器。PAP 只是可选外部消费者，没有必需的产品、代码、运行时、数据、凭据、发布、安装或验收依赖。
 
 - 新产品的功能分区、交互和 UI 均允许重新设计、合并、替换及裁剪。先做用例和可靠性评估，再决定现有能力去留；保持可用旧版与可回退的数据路径。
 - 可靠领域驱动、安全合同、连接及资源身份、最小授权、真实取消与回收、用户数据与凭据隔离不得因 UI 重写而弱化。不会擅自删除用户历史或迁移真实数据。不恢复已移除的本机协作和独立 JSON Path 提取器；API 内部 JSON Path 仍是领域能力。
@@ -32,7 +33,7 @@ Ramag 为独立、本地优先、人类与 AI 共用的开发者工作站。不�
 已完成：固定 Arke、Argus、Tabletist 的完整 SHA 与许可、独立定位、六个核心工作区、候选性能原则。待完成：
 
 1. 对现有工具完成实际用例和功能盘点，按保留、合并、重构、裁剪或后置分类，标明数据与操作语义，不能用产品愿景代替真实功能证据。
-2. 绘制工作空间与文件/Git、数据与数据库、系统诊断三个关键流程的高保真原型；覆盖空、加载、错误、取消、过期、权限、任务反馈、键盘和窄屏。原型只使用合成数据。
+2. 以 [PR #127 原型](prototypes/operlith-v0.5/Operlith-V0.5-Interactive.html) 为视觉参考，继续核对工作空间与文件/Git、数据与数据库、系统诊断的流程；覆盖空、加载、错误、取消、过期、权限、任务反馈、键盘和窄屏。原型只使用合成数据。
 3. 用户检视视觉及功能取舍，形成唯一的设计合同与明确的 V1 比较任务。完成条件：真实可查看的原型、用例清单、设计选择和可检验条件。当前未完成，不声称 V0 已通过。
 
 ### V1 原生技术与公共外壳（待 V0）
@@ -67,26 +68,28 @@ Ramag 为独立、本地优先、人类与 AI 共用的开发者工作站。不�
 
 ### V5 独立产品迁移与发布（待前述适用门禁）
 
-验证独立安装、升级、迁移、旧版回退与用户数据回读；三平台原生、包体、签名与完整发布证据；未验收的平台不声称支持；不开启可选 AI 能力也能完整使用人类 GUI。依 [发布规范](06-desktop-release.md) 实际检查包、SHA-256 和更新清单。VNext 设计、功能、数据和性能符合验收后才切换默认入口；公共历史标签不改写。
+验证独立安装、当前产品的升级、回退与用户数据回读。旧产品数据留在原处，当前版本不执行迁移。分别记录三平台原生、包体、签名与发布证据。依 [发布规范](06-desktop-release.md) 检查包、SHA-256 和更新清单。VNext 设计、功能、数据和性能符合验收后才切换默认入口。公共历史标签保持原状。
 
 ## 4. 已有任务对齐与回归缺口
 
 以下为现行阶段的明确验收输入，而非旧 UI 排期。已完成切片的完整记录可在历史固定提交查阅；只保留尚未验证及仍影响新产品安全的事项。
 
-- RAMAG-UI-CONSISTENCY-001、旧 Pulse/深蓝视觉原型、旧布局批次及动画数值排期：已由 V0–V3 替代；旧截图只作已发布版本的回归记录，不用旧基线冻结新 UI。
-- RAMAG-UI-RUNE-001：并入 V1，同等候选比较；不单独再开迁移路线。
-- RAMAG-UI-001AC-2：并入 V1/V2 原生与性能验收。原 Windows input/draw/present 证据保留，点击到实际可见反馈仍缺合成器或同步高帧率证据。
-- RAMAG-UI-PLUGIN-CATALOG-TRUST-001：代码已入主线；隔离 HTTPS 与真实 Windows 窗口仍缺。V3 如保留插件界面则复核；第三方插件正式执行之前仍需签名门控、完整进程树、沙箱、配额与回滚。旧 Windows/Unix 本机相对路径摘要必须先定义版本化跨平台兼容，不静默变更。
-- RAMAG-STORE-001、RAMAG-PLATFORM-001：保留为 V4/J2 与 V5 前置；Linux/macOS 实际独立账户、凭据缺失、退出重启回读、原生窗口证据尚缺。不能用编译或 Windows 成功代替。
+下列历史任务编号已按当前产品名称统一书写。原始编号和当时的证据见[固定计划](https://github.com/bruceblink/operlith/blob/a4926430eedf30275c794cbb647743a28cdf158a/docs/01-development-plan.md)。
+
+- OPERLITH-UI-CONSISTENCY-001、旧 Pulse/深蓝视觉原型、旧布局批次及动画数值排期：已由 V0–V3 替代；旧截图只作已发布版本的回归记录，不用旧基线冻结新 UI。
+- OPERLITH-UI-RUNE-001：并入 V1，同等候选比较；不单独再开迁移路线。
+- OPERLITH-UI-001AC-2：并入 V1/V2 原生与性能验收。原 Windows input/draw/present 证据保留，点击到实际可见反馈仍缺合成器或同步高帧率证据。
+- OPERLITH-UI-PLUGIN-CATALOG-TRUST-001：代码已入主线；隔离 HTTPS 与真实 Windows 窗口仍缺。V3 如保留插件界面则复核；第三方插件正式执行之前仍需签名门控、完整进程树、沙箱、配额与回滚。旧 Windows/Unix 本机相对路径摘要必须先定义版本化跨平台兼容，不静默变更。
+- OPERLITH-STORE-001、OPERLITH-PLATFORM-001：保留为 V4/J2 与 V5 前置；Linux/macOS 实际独立账户、凭据缺失、退出重启回读、原生窗口证据尚缺。不能用编译或 Windows 成功代替。
 - Kafka KRC-3/KRC-4/KRC-5：V3 的真实消费者组分页回读、移除可选端点后窗口/状态回归及全工具适用原生/辅助技术。已入代码的 ACL、ksqlDB、Registry 和 Connect 行为保留至产品取舍与回归验收。真实 TLS/SASL/ACL 及多 Broker 生产 exporter 未验证。
-- J1–J6 旧联合编号：只保留为本地能力和验收证据索引，并入 V4；外部 PAP 阶段不再影响本地排期。J7 与 RAMAG-RELEASE-001 并入 V5 及现有发布维护。
+- J1–J6 旧联合编号：只保留为本地能力和验收证据索引，并入 V4；外部 PAP 阶段不再影响本地排期。J7 与 OPERLITH-RELEASE-001 并入 V5 及现有发布维护。
 - 硬件和外部环境：GPU/PawnIO、macOS 网络、托盘、跨 DPI/多显示器、真实 Kubernetes、COS/OSS 和生产服务兼容需各自实际环境；不重启旧功能扩张设想。历史 WSL 登录/重启 Docker 启动未验证。
 - 历史 2026-10-06 `known_hosts` 恢复缺口仍开放，见[原始测试报告](testing/2026-10-06-ui-integration-test-report.md#ssh-清理事故与恢复状态)。不得因新测试通过关闭其数据恢复状态。未经授权不恢复、迁移或删除用户文件；不将测试目录视为用户资源。
 
 ## 5. 验证与回滚
 
 - 文档：UTF-8、相对链接、固定来源、标题、代码事实、无断链接及 `git diff --check`；仅文档不触发产品编译。不声称未运行测试通过。
-- Rust：仓库锁定工具链；`cargo fmt --all -- --check`、`cargo check --locked --workspace --all-targets`、严格 Clippy、目标与适用工作区测试、`cargo build --locked -p ramag-bin`、源文件和安全规则；依 [开发指南](03-development-guide.md) 初始化 Windows MSVC、真实目标平台。GitHub Desktop CI exact head、普通审查、分支保护通过后 Rebase，核验 main。
+- Rust：仓库锁定工具链；`cargo fmt --all -- --check`、`cargo check --locked --workspace --all-targets`、严格 Clippy、目标与适用工作区测试、`cargo build --locked -p operlith-bin`、源文件和安全规则；依 [开发指南](03-development-guide.md) 初始化 Windows MSVC、真实目标平台。GitHub Desktop CI exact head、普通审查、分支保护通过后 Rebase，核验 main。
 - UI：合成 headless、真实原生窗口、真实输入/IME/辅助技术、实际服务与硬件、实际显示呈现和发布包分别记证。小窗口、缩放、明暗主题、长数据、取消、错误和恢复不能略过。DB 实验仅隔离合成数据与授权测试服务，不连接生产。
 - 每个状态附 commit SHA、环境、命令、样本、失败及未经验证范围；保存原始证据，不能以历史 CI 当候选结果。
 - 单一开发计划，不新建平行路线图。历史设计及执行日志可通过 [清理前固定主线](https://github.com/bruceblink/operlith/tree/6468e6fc1b34e0cf7d1462fb40c7da7b7cff992c) 或 Git 历史读取。回滚仅涉及对应切片，不删除用户数据、不覆盖历史标签、不擅自改变其他项目。

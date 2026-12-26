@@ -1,6 +1,6 @@
-# Ramag 性能报告
+# Operlith 性能报告
 
-本文保留 2026-07-22 的历史测量、方法和边界，用于复现和比较；结果不代表当前版本或其他环境的性能保证。后续任务以[主线开发计划](01-development-plan.md)为准。
+本文保留 2026-07-22 的历史测量、方法和边界，用于复现和比较。命令和包名已按当前源码调整，实际执行记录见[原始报告](https://github.com/bruceblink/operlith/blob/a4926430eedf30275c794cbb647743a28cdf158a/docs/08-performance.md)。结果不代表当前版本或其他环境的性能保证。后续任务以[主线开发计划](01-development-plan.md)为准。
 
 ## 结论先行
 
@@ -28,7 +28,7 @@
 | Docker | 29.4.0 |
 | Release 配置 | `opt-level=3`、fat LTO、`codegen-units=1`、`panic=abort` |
 
-数据库运行于本机 Docker，连接走 `127.0.0.1`。因此数据库结果主要反映 Ramag 的分页、类型转换、序列化和文件写入效率，不代表远程网络下的绝对耗时。
+数据库运行于本机 Docker，连接走 `127.0.0.1`。因此数据库结果主要反映 Operlith 的分页、类型转换、序列化和文件写入效率，不代表远程网络下的绝对耗时。
 
 ### 统计口径
 
@@ -62,7 +62,7 @@ Git 查询在固定 worker 中运行，UI 线程只处理有界结果。仓库�
 
 ### 当前仓库：真实 Git 操作
 
-测试仓库为 Ramag，预热后 50 轮。工作区包含本次性能改动，测试路径为 `Cargo.toml`。
+测试仓库为 Operlith，预热后 50 轮。工作区包含本次性能改动，测试路径为 `Cargo.toml`。
 
 | 操作 | 中位数 | P95 |
 |---|---:|---:|
@@ -138,7 +138,7 @@ Redis 仍需遍历整个 Keyspace，并为每个 Key 读取类型、剩余 TTL �
 
 ### 交互路径的资源边界
 
-Ramag 不会默认把整个远端数据库装进 UI 内存：
+Operlith 不会默认把整个远端数据库装进 UI 内存：
 
 - MySQL / PostgreSQL 的分页查询由服务端执行，查询结果另有 256 MiB 客户端硬上限。驱动保留可选的自动 `LIMIT` 能力，但当前界面不默认启用。
 - SQL 元数据最多保留 50,000 项且结果预算为 32 MiB；MongoDB 元数据最多保留 50,000 项。
@@ -154,7 +154,7 @@ Ramag 不会默认把整个远端数据库装进 UI 内存：
 
 当前真实 Redis 集成套件 15 项中 14 项通过；唯一失败是种子完整性断言仍要求至少 46,000 Key，而上述 1,000 个 TTL Key 已过期，并非驱动或导出结果错误。重新生成专用测试种子后即可恢复该环境断言。
 
-完整工作区数据库流程另发现两个与性能无关的环境问题：MySQL 固定测试用户只有 `ramag_test` 权限，而两个应用层导入测试会创建并删除 `ramag_e2e_sql`、`ramag_e2e_jsonl`，因此被 MySQL 拒绝。报告中的只读导出路径和四驱动门禁不受影响，但这两个权限失败不能记作完整工作区全绿。
+完整工作区数据库流程另发现两个与性能无关的环境问题：MySQL 固定测试用户只有 `operlith_test` 权限，而两个应用层导入测试会创建并删除 `operlith_e2e_sql`、`operlith_e2e_jsonl`，因此被 MySQL 拒绝。报告中的只读导出路径和四种驱动检查不受影响，但这两个权限失败不能记作完整工作区全绿。
 
 ## 剪贴板性能
 
@@ -214,36 +214,36 @@ Ramag 不会默认把整个远端数据库装进 UI 内存：
 VCS 基准已作为默认忽略测试保留：
 
 ```bash
-RAMAG_PERF_REPO=/path/to/repo \
-RAMAG_PERF_PATH=src/main.rs \
-RAMAG_PERF_ITERATIONS=50 \
-cargo test --release -p ramag-infra-git --test performance \
+OPERLITH_PERF_REPO=/path/to/repo \
+OPERLITH_PERF_PATH=src/main.rs \
+OPERLITH_PERF_ITERATIONS=50 \
+cargo test --release -p operlith-infra-git --test performance \
   reports_workspace_refresh_latency -- --ignored --nocapture
 
-cargo test --release -p ramag-infra-git \
+cargo test --release -p operlith-infra-git \
   reports_large_diff_parse_latency -- --ignored --nocapture
 
-cargo test --release -p ramag-tool-vcs \
+cargo test --release -p operlith-tool-vcs \
   reports_large_ -- --ignored --nocapture
 ```
 
 剪贴板基准也作为默认忽略测试保留，临时数据库在测试结束时自动删除：
 
 ```bash
-RAMAG_PERF_CLIP_ITEMS=1000000 \
-RAMAG_PERF_ITERATIONS=3 \
-cargo test --release -p ramag-infra-storage \
+OPERLITH_PERF_CLIP_ITEMS=1000000 \
+OPERLITH_PERF_ITERATIONS=3 \
+cargo test --release -p operlith-infra-storage \
   reports_large_encrypted_clip_search_latency -- --ignored --nocapture
 
-RAMAG_PERF_ITERATIONS=200 \
-cargo test --release -p ramag-infra-storage \
+OPERLITH_PERF_ITERATIONS=200 \
+cargo test --release -p operlith-infra-storage \
   reports_clip_save_latency -- --ignored --nocapture
 
-RAMAG_PERF_CLIP_ITEMS=1000000 \
-cargo test --release -p ramag-infra-storage \
+OPERLITH_PERF_CLIP_ITEMS=1000000 \
+cargo test --release -p operlith-infra-storage \
   reports_large_selection_latency -- --ignored --nocapture
 ```
 
-数据库种子和探针分别位于 [`scripts/db-test`](../scripts/db-test) 与 [`transfer_live.rs`](../crates/ramag-app/tests/transfer_live.rs)。Redis 性能复核使用专用本地 Docker 数据集，导入目标为测试 DB 14，结束后自动清空。
+数据库种子和探针分别位于 [`scripts/db-test`](../scripts/db-test) 与 [`transfer_live.rs`](../crates/operlith-app/tests/transfer_live.rs)。Redis 性能复核使用专用本地 Docker 数据集，导入目标为测试 DB 14，结束后自动清空。
 
 性能数字会受硬件、文件系统缓存、Git 版本、数据库版本、网络 RTT 和真实数据分布影响。后续对比应使用同一机器、同一 Release 配置和同一数据集，重点观察相对变化与 P95，而不是把本文数字当作所有环境的承诺值。

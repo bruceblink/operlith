@@ -15,13 +15,13 @@ linux_get_app_version() {
         return 1
     }
     package_count="$(printf '%s' "$metadata" | jq -r \
-        '[.packages[] | select(.name == "ramag-bin")] | length')" || return 1
+        '[.packages[] | select(.name == "operlith-bin")] | length')" || return 1
     if [[ "$package_count" != "1" ]]; then
-        echo "Cargo metadata must contain exactly one ramag-bin package." >&2
+        echo "Cargo metadata must contain exactly one operlith-bin package." >&2
         return 1
     fi
     version="$(printf '%s' "$metadata" | jq -er \
-        '.packages[] | select(.name == "ramag-bin") | .version')" || return 1
+        '.packages[] | select(.name == "operlith-bin") | .version')" || return 1
     if ! linux_is_supported_semver "$version"; then
         echo "Unsupported Cargo version for Linux packaging: $version" >&2
         return 1
@@ -32,13 +32,13 @@ linux_get_app_version() {
 linux_get_deb_asset_name() {
     local version="$1"
     linux_is_supported_semver "$version" || return 1
-    printf 'Ramag-%s-linux-amd64.deb\n' "$version"
+    printf 'Operlith-%s-linux-amd64.deb\n' "$version"
 }
 
 linux_get_appimage_asset_name() {
     local version="$1"
     linux_is_supported_semver "$version" || return 1
-    printf 'Ramag-%s-linux-x86_64.AppImage\n' "$version"
+    printf 'Operlith-%s-linux-x86_64.AppImage\n' "$version"
 }
 
 linux_assert_tag_matches_version() {

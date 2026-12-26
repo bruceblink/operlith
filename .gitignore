@@ -15,7 +15,9 @@ Cargo.lock.bak
 
 # 本地配置（含密码，禁止提交）
 /config.local.toml
-/.ramag/
+/.operlith/
+# 本地加密数据库可能含有敏感数据。
+*.redb
 **/local_settings.json
 
 # 日志/临时文件

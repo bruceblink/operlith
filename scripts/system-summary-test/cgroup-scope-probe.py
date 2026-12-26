@@ -185,7 +185,7 @@ def worker_entry(base, group, control_read, control_write,
 
 
 def run_case(base, abrupt_parent=False, crash_supervisor=False):
-    name = "ramag-j1-fixture-" + uuid.uuid4().hex
+    name = "operlith-j1-fixture-" + uuid.uuid4().hex
     os.mkdir(name, mode=0o700, dir_fd=base)
     group = None
     fds = []

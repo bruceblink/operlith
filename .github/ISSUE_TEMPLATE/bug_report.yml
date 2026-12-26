@@ -12,7 +12,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Ramag 版本
+      label: Operlith 版本
       description: 例如 0.0.4、commit SHA，或从源码运行。
     validations:
       required: true
@@ -22,7 +22,6 @@ body:
       label: 操作系统
       options:
         - macOS (Apple Silicon)
-        - macOS (Intel)
         - Windows x64
         - Linux x86_64
         - Other

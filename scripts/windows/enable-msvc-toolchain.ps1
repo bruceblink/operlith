@@ -34,5 +34,5 @@ if ($ShowStatus) {
     Write-Host "  cmake:  $($Toolchain.CMake)"
     Write-Host "  generator: $(Get-WindowsMsvcCMakeGenerator)"
     Write-Host "  platform:  $(Get-WindowsMsvcCMakePlatform)"
-    Write-Host "Use standard Cargo commands now, for example: cargo build or cargo run -p ramag-bin"
+    Write-Host "Use standard Cargo commands now, for example: cargo build or cargo run -p operlith-bin"
 }

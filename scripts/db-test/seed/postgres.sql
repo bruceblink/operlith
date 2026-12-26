@@ -49,7 +49,7 @@ INSERT INTO public.type_matrix VALUES
     (
         1, 32767, 2147483647, 9223372036854775807,
         9999999999999999999999999999.9999999999, 12345.125,
-        1.7976931348623157e100, TRUE, 'ascii', 'Ramag database client',
+        1.7976931348623157e100, TRUE, 'ascii', 'Operlith database client',
         E'line 1\nline 2', decode('000102ff', 'hex'), '2024-02-29',
         '23:59:59.999999', '23:59:59.999999+08', '2030-12-31 23:59:59.999999',
         '2030-12-31 23:59:59.999999+08', '1 year 2 mons 3 days 04:05:06.000007',
@@ -59,7 +59,7 @@ INSERT INTO public.type_matrix VALUES
         ARRAY[1, 2, NULL], ARRAY['alpha', '中文', NULL], '[1,10)',
         '2001:db8::1/64', '10.0.0.0/8', '08:00:2b:01:02:03',
         B'10101010', B'10101', '<root><item>数据</item></root>',
-        to_tsvector('simple', 'ramag database client'), 'active', NULL
+        to_tsvector('simple', 'operlith database client'), 'active', NULL
     ),
     (
         2, -32768, -2147483648, -9223372036854775807,
@@ -114,7 +114,7 @@ SELECT
         'nullable', CASE WHEN sequence_id % 11 = 0 THEN NULL ELSE to_jsonb('value-' || sequence_id) END
     ),
     ARRAY['group-' || (sequence_id % 10), 'bucket-' || (sequence_id % 100)],
-    decode(md5('ramag-' || sequence_id), 'hex'),
+    decode(md5('operlith-' || sequence_id), 'hex'),
     TIMESTAMPTZ '2020-01-01 00:00:00+00' + make_interval(secs => sequence_id % 2000000),
     TIMESTAMPTZ '2024-01-01 00:00:00+00' + make_interval(secs => sequence_id % 1000000)
 FROM generate_series(1, 100000) AS sequence_id;
@@ -133,7 +133,7 @@ CREATE TABLE public.large_values (
 
 INSERT INTO public.large_values VALUES (
     1,
-    repeat('Ramag数据库类型测试-', 80000),
+    repeat('Operlith数据库类型测试-', 80000),
     decode(repeat('ab', 1048576), 'hex'),
     jsonb_build_object(
         'description', repeat('large-json-多语言-', 40000),

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Shared release metadata resolution for Linux and macOS package builders.
 
-ramag_package_get_author() {
+operlith_package_get_author() {
     local repo_dir="$1"
-    local author="${RAMAG_PACKAGE_PUBLISHER:-}"
+    local author="${OPERLITH_PACKAGE_PUBLISHER:-}"
 
     if [[ -z "$author" ]]; then
         local metadata
@@ -12,13 +12,13 @@ ramag_package_get_author() {
             return 1
         }
         author="$(printf '%s' "$metadata" | jq -er '
-            [.packages[] | select(.name == "ramag-bin")]
+            [.packages[] | select(.name == "operlith-bin")]
             | if length == 1 and (.[0].authors | length) > 0
               then .[0].authors[0]
-              else error("expected one ramag-bin package with an author")
+              else error("expected one operlith-bin package with an author")
               end
         ')" || {
-            echo "Cargo metadata must contain one ramag-bin package author." >&2
+            echo "Cargo metadata must contain one operlith-bin package author." >&2
             return 1
         }
     fi

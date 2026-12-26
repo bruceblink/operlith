@@ -1,0 +1,74 @@
+//! 剪贴板图片缩略图生成，原图仅在查看详情或复制时加载。
+
+use std::io::Cursor;
+
+use image::{ImageFormat, ImageReader, Limits};
+use operlith_domain::error::{DomainError, Result};
+
+/// 缩略图最大宽度；高度等比缩放，小图不放大。
+pub const THUMB_MAX_W: u32 = 320;
+const MAX_IMAGE_DIMENSION: u32 = 16_384;
+const MAX_DECODE_ALLOC: u64 = 256 * 1024 * 1024;
+
+/// 生成 PNG 缩略图；解码失败时由调用方降级为无缩略图。
+pub fn make_thumbnail(png: &[u8], max_w: u32) -> Result<Vec<u8>> {
+    let mut limits = Limits::default();
+    limits.max_image_width = Some(MAX_IMAGE_DIMENSION);
+    limits.max_image_height = Some(MAX_IMAGE_DIMENSION);
+    limits.max_alloc = Some(MAX_DECODE_ALLOC);
+    let mut reader = ImageReader::with_format(Cursor::new(png), ImageFormat::Png);
+    reader.limits(limits);
+    let img = reader
+        .decode()
+        .map_err(|e| DomainError::Other(format!("缩略图解码失败：{e}")))?;
+    let (w, h) = (img.width(), img.height());
+    let scaled = if w > max_w {
+        let nh = (h.saturating_mul(max_w) / w.max(1)).max(1);
+        img.thumbnail(max_w, nh)
+    } else {
+        img
+    };
+    let mut out = Vec::new();
+    scaled
+        .write_to(&mut Cursor::new(&mut out), ImageFormat::Png)
+        .map_err(|e| DomainError::Other(format!("缩略图编码失败：{e}")))?;
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn solid_png(w: u32, h: u32) -> Vec<u8> {
+        let buf = image::RgbaImage::from_pixel(w, h, image::Rgba([10, 20, 30, 255]));
+        let mut out = Vec::new();
+        image::DynamicImage::ImageRgba8(buf)
+            .write_to(&mut Cursor::new(&mut out), ImageFormat::Png)
+            .unwrap();
+        out
+    }
+
+    #[test]
+    fn large_image_downscaled_keeping_ratio() {
+        let png = solid_png(800, 400);
+        let thumb = make_thumbnail(&png, 320).unwrap();
+        let decoded = image::load_from_memory(&thumb).unwrap();
+        assert_eq!(decoded.width(), 320);
+        assert_eq!(decoded.height(), 160);
+        assert!(thumb.len() < png.len());
+    }
+
+    #[test]
+    fn small_image_not_upscaled() {
+        let png = solid_png(100, 80);
+        let thumb = make_thumbnail(&png, 320).unwrap();
+        let decoded = image::load_from_memory(&thumb).unwrap();
+        assert_eq!(decoded.width(), 100);
+        assert_eq!(decoded.height(), 80);
+    }
+
+    #[test]
+    fn non_image_bytes_errs() {
+        assert!(make_thumbnail(b"not an image", 320).is_err());
+    }
+}

@@ -1,4 +1,4 @@
-# 安装器冒烟测试；运行前拒绝覆盖任何已有 Ramag 安装。
+# 安装器冒烟测试；运行前拒绝覆盖任何已有 Operlith 安装。
 param(
     [Parameter(Mandatory = $true)]
     [string]$SetupPath,
@@ -57,9 +57,9 @@ function Invoke-InstallerProcess {
 }
 
 function Assert-NoExistingInstallation {
-    $Processes = @(Get-Process -Name "ramag" -ErrorAction SilentlyContinue)
+    $Processes = @(Get-Process -Name "operlith" -ErrorAction SilentlyContinue)
     if ($Processes.Count -gt 0) {
-        throw "Ramag is running. Close it before running the installer smoke test."
+        throw "Operlith is running. Close it before running the installer smoke test."
     }
 
     $RegistryPaths = @(
@@ -70,7 +70,7 @@ function Assert-NoExistingInstallation {
     )
     $ExistingKeys = @($RegistryPaths | Where-Object { Test-Path -LiteralPath $_ })
     if ($ExistingKeys.Count -gt 0) {
-        throw "An existing Ramag installation was found; smoke testing would replace it: $($ExistingKeys -join ', ')"
+        throw "An existing Operlith installation was found; smoke testing would replace it: $($ExistingKeys -join ', ')"
     }
 }
 
@@ -82,14 +82,14 @@ function Write-StartupDiagnostics {
         return
     }
     $LogPaths = @(
-        (Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'ramag\ramag\data\logs\ramag.log'),
-        (Join-Path ([System.IO.Path]::GetTempPath()) 'ramag-logs\ramag.log')
+        (Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'operlith\operlith\data\logs\operlith.log'),
+        (Join-Path ([System.IO.Path]::GetTempPath()) 'operlith-logs\operlith.log')
     )
     foreach ($LogPath in $LogPaths) {
         $Log = Get-Item -LiteralPath $LogPath -ErrorAction SilentlyContinue
         if ($null -ne $Log -and $Log.LastWriteTime -ge $StartedAt) {
             Get-Content -LiteralPath $LogPath -Tail 30 -ErrorAction Continue |
-                ForEach-Object { Write-Host "Ramag startup: $_" }
+                ForEach-Object { Write-Host "Operlith startup: $_" }
         }
     }
 
@@ -104,7 +104,7 @@ function Write-StartupDiagnostics {
         $Fields = ([xml]$_.ToXml()).Event.EventData.Data
         foreach ($Field in $Fields) {
             if ($Field.Name -in 'ExceptionCode', 'ModuleName', 'FaultingOffset') {
-                Write-Host "Ramag startup event: $($Field.Name)=$($Field.InnerText)"
+                Write-Host "Operlith startup event: $($Field.Name)=$($Field.InnerText)"
             }
         }
     }
@@ -133,7 +133,7 @@ try {
             "/LOG=`"$InstallLog`""
         ) `
         -Description "Silent installation"
-    $InstalledExe = Join-Path $InstallDir "ramag.exe"
+    $InstalledExe = Join-Path $InstallDir "operlith.exe"
     Assert-File -Path $InstalledExe -Description "Installed executable"
     Assert-File -Path (Join-Path $InstallDir "LICENSE") -Description "Installed license"
     $InstalledVersion = (

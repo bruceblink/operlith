@@ -1,0 +1,170 @@
+//! 首次推送的远程选择。
+
+use gpui_kit::component::{
+    ActiveTheme, Sizable as _, WindowExt as _, button::ButtonVariants as _, h_flex,
+    scroll::ScrollableElement as _, v_flex,
+};
+use gpui_kit::{
+    ClickEvent, Context, InteractiveElement as _, ParentElement, ScrollHandle,
+    StatefulInteractiveElement as _, Styled, Window, div, px,
+};
+
+use super::super::helpers::{RemoteOp, stable_path_element_id};
+use super::super::vcs_view::VcsView;
+
+impl VcsView {
+    pub(super) fn open_first_push_remote_picker(
+        &mut self,
+        op: RemoteOp,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let remotes: Vec<String> = self
+            .remotes
+            .iter()
+            .map(|remote| remote.name.clone())
+            .collect();
+        let branch = self
+            .status
+            .as_ref()
+            .and_then(|status| status.head_branch.clone())
+            .unwrap_or_else(|| "当前分支".into());
+        let view = cx.entity();
+        let force = matches!(op, RemoteOp::PushForce);
+        let title = if force {
+            "选择强推目标"
+        } else {
+            "选择推送目标"
+        };
+        let scroll = ScrollHandle::new();
+        window.open_dialog(cx, move |dialog, window, _| {
+            let scroll = scroll.clone();
+            let cancel = operlith_ui::clickable_button("vcs-first-push-cancel")
+                .debug_selector(|| "vcs-first-push-cancel".into())
+                .ghost()
+                .small()
+                .label("取消")
+                .on_click(|_: &ClickEvent, window, app| window.close_dialog(app));
+            let description = if force {
+                "选择强推目标，之后还需确认风险。"
+            } else {
+                "当前分支未设置 upstream，请选择远程；推送成功后自动设置。"
+            };
+            dialog
+                .title(operlith_ui::closable_dialog_title(
+                    "vcs-first-push-close",
+                    title,
+                    |_, _| {},
+                ))
+                .close_button(false)
+                .width(operlith_ui::responsive_dialog_width(window, 520.0))
+                .margin_top(operlith_ui::responsive_dialog_top(window))
+                .content({
+                    let remotes = remotes.clone();
+                    let branch = branch.clone();
+                    let view = view.clone();
+                    move |content, window, cx| {
+                        let mut choices = v_flex()
+                            .id("vcs-first-push-choices")
+                            .debug_selector(|| "vcs-first-push-choices".into())
+                            .w_full()
+                            .min_w_0()
+                            .gap(px(6.0));
+                        for remote in &remotes {
+                            let remote_for_click = remote.clone();
+                            let branch_for_click = branch.clone();
+                            let view_for_click = view.clone();
+                            let remote_selector = format!("vcs-first-push-remote-{remote}");
+                            let button = operlith_ui::clickable_button(stable_path_element_id(
+                                "first-push-remote",
+                                remote,
+                            ))
+                            .debug_selector(move || remote_selector.clone())
+                            .small()
+                            .w_full()
+                            .label(format!("{remote}/{branch}"))
+                            .ghost();
+                            choices = choices.child(button.on_click(
+                                move |_: &ClickEvent, window, app| {
+                                    window.close_dialog(app);
+                                    view_for_click.update(app, |this, cx| {
+                                        if force {
+                                            this.confirm_first_force_push(
+                                                remote_for_click.clone(),
+                                                branch_for_click.clone(),
+                                                window,
+                                                cx,
+                                            );
+                                        } else {
+                                            this.run_remote_op_to(
+                                                op,
+                                                Some(remote_for_click.clone()),
+                                                cx,
+                                            );
+                                        }
+                                    });
+                                },
+                            ));
+                        }
+                        choices = choices
+                            .h(
+                                (operlith_ui::responsive_dialog_max_height(window) - px(150.0))
+                                    .max(px(48.0)),
+                            )
+                            .max_h(
+                                (operlith_ui::responsive_dialog_max_height(window) - px(150.0))
+                                    .max(px(48.0)),
+                            )
+                            .overflow_y_scroll()
+                            .track_scroll(&scroll)
+                            .vertical_scrollbar(&scroll);
+                        content.child(
+                            v_flex()
+                                .w_full()
+                                .gap(px(10.0))
+                                .child(
+                                    div()
+                                        .text_sm()
+                                        .text_color(cx.theme().muted_foreground)
+                                        .child(description),
+                                )
+                                .child(choices),
+                        )
+                    }
+                })
+                .footer(
+                    h_flex()
+                        .debug_selector(|| "vcs-first-push-footer".into())
+                        .w_full()
+                        .items_center()
+                        .justify_end()
+                        .child(cancel),
+                )
+        });
+    }
+
+    fn confirm_first_force_push(
+        &mut self,
+        remote: String,
+        branch: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let target = format!("{remote}/{branch}");
+        let view = cx.entity();
+        super::open_confirm_dialog(
+            view,
+            "确认首次强推？",
+            format!(
+                "将以 --force-with-lease 强推到 {target}。租约保护不能消除协作者提交丢失的风险。"
+            ),
+            "强推",
+            true,
+            move |this, cx| {
+                this.run_remote_op_to(RemoteOp::PushForce, Some(remote), cx);
+            },
+            window,
+            cx,
+        );
+    }
+}

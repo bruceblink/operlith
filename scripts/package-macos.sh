@@ -52,23 +52,23 @@ verify_app_bundle() {
     local bundle_version="$3"
     local expected_architecture="$4"
     local plist="$app/Contents/Info.plist"
-    local executable="$app/Contents/MacOS/Ramag"
+    local executable="$app/Contents/MacOS/Operlith"
     local actual_architectures
     local minimum_versions
 
     assert_file "$plist" "Application Info.plist"
     assert_file "$executable" "Application executable"
-    assert_file "$app/Contents/Resources/ramag.icns" "Application icon"
+    assert_file "$app/Contents/Resources/operlith.icns" "Application icon"
     assert_file "$app/Contents/Resources/LICENSE" "Application license"
     plutil -lint "$plist" >/dev/null
 
-    [[ "$(read_plist_value "$plist" "CFBundleIdentifier")" == "com.axemc.ramag" ]] ||
+    [[ "$(read_plist_value "$plist" "CFBundleIdentifier")" == "app.likanug.operlith" ]] ||
         fail "Unexpected macOS bundle identifier."
     [[ "$(read_plist_value "$plist" "CFBundleShortVersionString")" == "$bundle_version" ]] ||
         fail "macOS short version does not match Cargo version $version."
     [[ "$(read_plist_value "$plist" "CFBundleVersion")" == "$bundle_version" ]] ||
         fail "macOS bundle version does not match Cargo version $version."
-    [[ "$(read_plist_value "$plist" "RamagCargoVersion")" == "$version" ]] ||
+    [[ "$(read_plist_value "$plist" "OperlithCargoVersion")" == "$version" ]] ||
         fail "macOS Cargo version metadata does not match $version."
 
     actual_architectures="$(lipo -archs "$executable")"
@@ -88,8 +88,8 @@ package_architecture() {
     local architecture="$1"
     local version="$2"
     local bundle_version="$3"
-    local source_app="$REPO_DIR/target/Ramag-$architecture.app"
-    local source_dmg="$REPO_DIR/target/Ramag-$architecture.dmg"
+    local source_app="$REPO_DIR/target/Operlith-$architecture.app"
+    local source_dmg="$REPO_DIR/target/Operlith-$architecture.dmg"
     local output_name
     local output_dmg
 
@@ -113,7 +113,7 @@ package_architecture() {
         >/dev/null
     CURRENT_MOUNTED=true
     verify_app_bundle \
-        "$CURRENT_MOUNT_DIR/Ramag.app" \
+        "$CURRENT_MOUNT_DIR/Operlith.app" \
         "$version" \
         "$bundle_version" \
         "$architecture"

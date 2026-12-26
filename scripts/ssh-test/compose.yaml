@@ -3,12 +3,12 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: ramag-ssh-test:local
-    container_name: ramag-ssh-test
+    image: operlith-ssh-test:local
+    container_name: operlith-ssh-test
     ports:
       - "127.0.0.1:12222:22"
     volumes:
-      - ./fixtures/authorized_keys:/run/ramag-authorized_keys:ro
+      - ./fixtures/authorized_keys:/run/operlith-authorized_keys:ro
     healthcheck:
       test:
         - CMD-SHELL
@@ -18,5 +18,5 @@ services:
       retries: 20
       start_period: 3s
     labels:
-      ramag.test-suite: "ssh"
-      ramag.test-component: "openssh-sftp"
+      operlith.test-suite: "ssh"
+      operlith.test-component: "openssh-sftp"

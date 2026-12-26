@@ -142,7 +142,7 @@ try {
         Write-Host "Using HLSL compiler: $Fxc"
     }
 
-    $CargoArgs = @("build", "--locked", "--target", $Target, "-p", "ramag-bin")
+    $CargoArgs = @("build", "--locked", "--target", $Target, "-p", "operlith-bin")
     if ($Fast) {
         $CargoArgs += @("--profile", $BuildProfile)
     }
@@ -157,13 +157,13 @@ try {
         throw "Windows $BuildProfile build failed with Visual Studio 18 2026 MSVC. Verify the C++ workload, CMake, and Windows SDK, then retry."
     }
 
-    $Exe = Join-Path $TargetDirectory "$Target\$BuildProfile\ramag.exe"
+    $Exe = Join-Path $TargetDirectory "$Target\$BuildProfile\operlith.exe"
     if (-not (Test-Path -LiteralPath $Exe -PathType Leaf)) {
         throw "Build finished without the expected executable: $Exe"
     }
 
     $VersionInfo = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($Exe)
-    if ($VersionInfo.ProductName -ne "Ramag") {
+    if ($VersionInfo.ProductName -ne "Operlith") {
         throw "The executable is missing the expected Windows version resource: $Exe"
     }
     Assert-PeTarget -Path $Exe -Gui $Release.IsPresent

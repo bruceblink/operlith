@@ -1,0 +1,55 @@
+[package]
+name = "operlith-infra-clipboard"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Operlith 剪贴板驱动（实现 Domain 的 ClipboardDriver trait；macOS = NSPasteboard/NSWorkspace/CGEvent，Windows = Win32）"
+
+[lints]
+workspace = true
+
+[dependencies]
+operlith-domain = { workspace = true }
+async-channel = { workspace = true }
+
+# 媒体缓存目录定位（跨平台，media.rs 共用）
+directories = { workspace = true }
+
+# 日志
+tracing = { workspace = true }
+
+# 图标缓存锁：仅 macOS 和 Windows 的原生剪贴板驱动使用。
+[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
+parking_lot = { workspace = true }
+
+# macOS FFI：NSPasteboard / NSWorkspace / CGEvent / Carbon 全局热键，仅 macOS 编译
+[target.'cfg(target_os = "macos")'.dependencies]
+objc = { workspace = true }
+cocoa = { workspace = true }
+core-graphics = { workspace = true }
+core-foundation = { workspace = true }
+
+# Windows FFI：Win32 剪贴板 / 全局热键 / 模拟粘贴 / 前台应用。
+# 版本钉 0.57 与 gpui_windows 依赖树一致，避免两份 windows crate 类型不通
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.57", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_DataExchange",
+    "Win32_System_Com",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_System_Threading",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+] }
+
+# 图片：CF_DIB（截图）补 BMP 文件头 → 解码 → 转 PNG（采集）；PNG → BMP 去头 → CF_DIB（写回）
+image = { workspace = true, features = ["bmp"] }
+
+[dev-dependencies]
+# DIB 纯逻辑测试在 macOS 主机也编译，避免只能生成 Windows 测试程序却无法执行。
+image = { workspace = true, features = ["bmp"] }

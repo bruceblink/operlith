@@ -68,7 +68,7 @@ run_ids=$(gh api --method GET "repos/$repository/actions/workflows/desktop-ci.ym
             and .conclusion == "success"
             and (.event == "push" or .event == "workflow_dispatch")) | .id')
 expected=$(jq -nc --arg sha "$commit" '["linux", "macos", "windows"] |
-    map("ramag-" + . + "-" + $sha)')
+    map("operlith-" + . + "-" + $sha)')
 
 while IFS= read -r run_id; do
     [[ -n "$run_id" ]] || continue
