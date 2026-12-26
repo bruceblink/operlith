@@ -41,7 +41,7 @@ Linux 组合根不注册剪贴板入口。其他九个工具在组合根注册�
 
 ## Git 原生候选验收
 
-以 `c8be5151` 为代码基线，使用独立的 Git 工作台预览和临时仓库。仓库不配置远端。准备两个文件的改动和一个未跟踪文件，并在一个文件中准备两个分离片段。状态目录须为仓库外尚不存在的绝对路径。将下面的路径替换为本次创建的临时路径后启动。
+PR #132 已合入 `main`，合入后的提交为 `6385582f`。以下记录以 `c8be5151` 为候选起点，包含后续的末尾换行修复。使用独立的 Git 工作台预览和临时仓库，仓库不配置远端。准备两个文件的改动和一个未跟踪文件，并在一个文件中准备两个分离片段。状态目录须为仓库外尚不存在的绝对路径。将下面的路径替换为本次创建的临时路径后启动。
 
 ```sh
 cargo run --locked -p operlith-bin --example git-workbench-preview -- --repo /绝对/临时仓库 --state-dir /绝对/新状态目录
@@ -60,7 +60,7 @@ cargo test --locked -p operlith-tool-vcs --lib -- --test-threads=1
 
 测试覆盖旧索引冲突和末尾换行状态变化后的旧片段标识。窗口操作使用真实临时仓库，索引和工作树由本机 Git 命令回读核对。
 
-其他程序同时修改工作树、SFTP、辅助技术、输入到实际显示的延迟及其他平台的原生窗口仍需单独验收。
+文件监听会合并刷新事件，片段键会检查当前显示的差异。索引上下文冲突会使 Git 拒绝应用。仍需在显示差异后由其他程序修改工作树，检查操作结果、刷新和切换仓库后的状态，并回读索引与工作树。SFTP 的上传下载、取消、覆盖、断连与清理需用授权隔离服务验收。辅助技术、输入到实际显示的延迟及其他平台的原生窗口仍需单独验收。
 
 ## 本机验证记录
 
@@ -71,6 +71,24 @@ cargo test --locked -p operlith-tool-vcs --lib -- --test-threads=1
 - `cargo test --locked -p operlith-tool-system observation_tests -- --test-threads=1` 通过 3 项。使用合成数据验证状态模型区分过期与权限状态。
 
 这些结果覆盖驱动和状态模型。其他界面示例测试此次未单独重跑。原生窗口中的完整流程、真实权限和显示延迟仍需按用例验收。
+
+### 后续本机原生检查
+
+首轮 SQLite 和系统窗口检查基于 `6385582f`，使用 macOS ARM64、1280 × 800 原生窗口。SQLite 使用隔离临时数据库，验证连接、`main/users` 对象树、种子行、手写查询、语法错误和重试后恢复数据。修复后的 SQLite 原生复验基于 `62f7325a`，该提交只包含 SQLite 驱动和预览测试。`SELECT id FROM users WHERE 0` 显示 `id integer` 列和零行。零行 `UPDATE` 显示 0 行受影响。手动事务将 `quota` 更新为 13 后显示 1 行受影响，回滚后原生查询和独立 SQLite 回读均为 12。系统概览与内存页可往返切换，读取真实本机汇总采样和历史曲线。进程表交互、真实权限与恢复、暂停和显示延迟仍未验收。
+
+可使用以下命令启动候选窗口，也可从数据库窗口切换到系统页。
+
+```sh
+cargo run --locked -p operlith-bin --example ui-preview -- sqlite-designer light 1280 800
+cargo run --locked -p operlith-bin --example ui-preview -- system light 1280 800
+```
+
+SQLite 驱动测试通过 8 项，SQLite 预览目标测试通过 1 项。系统进程状态、身份和详情的合成回归测试通过，不代表实际权限已验证。
+
+```sh
+cargo test --locked -p operlith-infra-sqlite -- --test-threads=1
+cargo test --locked -p operlith-bin --example ui-preview sqlite_designer_preview_seeds_local_table_and_only_registers_sqlite -- --test-threads=1
+```
 
 1. 先由用户检视上述取舍。以隔离资源为每项保留用例记录输入身份、预期结果、失败和取消行为。
 2. 工作空间与 Git/SFTP 优先检查筛选后身份、切换资源后的迟到结果、传输取消和工作树变更。数据工作区分别检查 SQL、Redis、MongoDB 的实际语义和写入回读。系统诊断检查采样时刻、缺失、过期与进程身份变化。

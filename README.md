@@ -59,14 +59,14 @@ Operlith is under active independent development. Contributions, reproducible fe
 
 ## 原生工作台首页预览
 
-以 PR #127 的交互原型为参考，独立预览首页资源搜索、选择、详情、打开与返回，以及主题和密度设置。预览使用进程内合成数据，不连接数据库、远程主机或凭据库。当前默认桌面入口保持原有功能。
+以 PR #127 的交互原型为参考，独立预览首页资源搜索、选择、详情、打开与返回，以及主题和密度设置。预览使用进程内合成数据，不连接数据库、远程主机或凭据库。当前默认桌面入口保持原有功能。当前桌面继续使用 GPUI Kit 和 GPUI。
 
 ```bash
 cargo run --locked -p operlith-ui --example operlith-home
 cargo run --locked -p operlith-ui --example operlith-home -- --size 360x640
 ```
 
-可使用 `1024x768` 和 `1440x900` 检查桌面布局。Mac 本地交互验收和当前限制见[主线开发计划](docs/01-development-plan.md)。
+可使用 `1024x768` 和 `1440x900` 检查桌面布局。PR #132 的 Git 工作台候选已完成 Mac 本机局部暂存和撤回验收。该候选的复验步骤与限制见[现有工具用例盘点](docs/11-v0-tool-inventory.md#git-原生候选验收)。Mac 本地交互验收和当前限制见[主线开发计划](docs/01-development-plan.md)。
 
 ## 项目关系 / Project relationship
 
