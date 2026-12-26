@@ -127,6 +127,7 @@ impl Storage for MockStorage {
 #[derive(Default)]
 struct MockSshDriver {
     working_terminal: bool,
+    download_error: Option<String>,
 }
 
 struct MockJumpServerDriver;
@@ -393,7 +394,9 @@ impl SshDriver for MockSshDriver {
         _progress: SshProgressFn,
     ) -> Result<()> {
         Err(DomainError::ConnectionFailed(
-            "读取远程文件失败；远程临时文件可能仍存在，请检查目标目录".into(),
+            self.download_error.clone().unwrap_or_else(|| {
+                "读取远程文件失败；远程临时文件可能仍存在，请检查目标目录".into()
+            }),
         ))
     }
 

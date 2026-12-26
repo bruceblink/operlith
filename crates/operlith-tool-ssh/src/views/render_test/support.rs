@@ -31,6 +31,7 @@ pub(super) fn service_with_working_terminal(
     Arc::new(SshService::new(
         Arc::new(MockSshDriver {
             working_terminal: true,
+            ..MockSshDriver::default()
         }),
         Arc::new(MockStorage {
             profiles: vec![profile],

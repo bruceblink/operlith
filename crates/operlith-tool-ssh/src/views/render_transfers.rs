@@ -162,9 +162,10 @@ fn transfer_row(task: TransferTask, cx: &mut Context<SshView>) -> impl IntoEleme
                         div()
                             .text_xs()
                             .text_color(cx.theme().danger)
+                            .whitespace_nowrap()
                             .overflow_hidden()
                             .text_ellipsis()
-                            .child(error),
+                            .child(error.lines().next().unwrap_or_default().to_owned()),
                     )
                 })
                 .when(!task.warnings.is_empty(), |row| {
@@ -267,6 +268,7 @@ fn open_transfer_error_dialog(error: String, window: &mut Window, cx: &mut App) 
                 content.child(
                     div()
                         .id("ssh-transfer-error-scroll")
+                        .debug_selector(|| "ssh-transfer-error-scroll".into())
                         .max_h(height)
                         .overflow_y_scroll()
                         .whitespace_normal()
