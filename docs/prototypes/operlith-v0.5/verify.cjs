@@ -1,0 +1,53 @@
+const {chromium:pw}=require('playwright');const assert=require('node:assert/strict');const {join}=require('node:path');const {pathToFileURL}=require('node:url');
+(async()=>{
+const ch={executablePath:async()=>process.env.OPERLITH_CHROMIUM_PATH || pw.executablePath(),args:[]};const browser=await pw.launch({executablePath:await ch.executablePath(),args:ch.args,headless:true});
+const p=await browser.newPage({viewport:{width:1440,height:1000}}),checks=[],errors=[],network=[];
+p.on('pageerror',e=>errors.push(String(e)));p.on('request',r=>{if(/^https?:/.test(r.url()))network.push(r.url())});
+await p.goto(pathToFileURL(join(__dirname,'Operlith-V0.5-Interactive.html')).href);
+const check=(ok,name)=>{assert.ok(ok,name);checks.push(name)};
+const nav=async r=>{await p.locator('#nav [data-route="'+r+'"]').click();await p.waitForFunction(r=>document.querySelector('#nav [aria-current=page]')?.dataset.route===r,r)};
+const routes=['Home','Develop','Data','Connect','Observe','Activity','Settings'];
+for(let size of [16,32])for(let width of [1440,1280,768,390]){
+await p.setViewportSize({width,height:1000});await p.evaluate(s=>document.documentElement.style.fontSize=s+'px',size);
+for(let r of routes){await nav(r);const w=await p.evaluate(()=>[document.documentElement.scrollWidth,innerWidth]);check(w[0]<=w[1],size+':'+width+':'+r+' root width '+w)}
+}
+await p.evaluate(()=>document.documentElement.style.removeProperty('font-size'));await p.setViewportSize({width:1440,height:1000});await nav('Home');
+check(await p.locator('.resource-item').count()===4,'4 synthetic resources');
+await p.locator('#resourceSearch').fill('nothing');check(await p.locator('.resource-item').count()===0,'resource search empty');
+await p.locator('#resourceSearch').fill('atlas');check(await p.locator('.resource-item').count()===3,'resource search match');
+await p.locator('#resourceSearch').fill('');if(await p.locator('[data-resource="repo"]').count())await p.locator('[data-resource="repo"]').click(); // current may already be selected
+await p.screenshot({path:'01-home.png',fullPage:true});
+await p.locator('#openSelected').click();check((await p.locator('#main h1').innerText())==='Changes','resource open -> Develop');
+await p.locator('[data-tree="tests"]').click();check(await p.locator('[data-file]').count()===1,'file folder scope filtered');check((await p.locator('#inspector').innerText()).includes('tests/service_tests.rs'),'file scope selected stable');
+await p.locator('[data-tree="migrations"]').click();check(await p.locator('[data-file]').count()===0,'empty file scope');check(await p.locator('#review').isDisabled(),'no review without selected file');
+await p.locator('[data-tree="atlas-service"]').click();await p.locator('[data-file="0"]').click();await p.locator('#wrap').click();check(await p.locator('.diff.wrap').count()===1,'diff wrap preserved');await p.locator('#review').click();
+await p.screenshot({path:'02-develop.png',fullPage:true});
+await nav('Home');await p.locator('[data-resource="db"]').click();check((await p.locator('#main .primary-resource').innerText()).includes('PostgreSQL'),'Home selection updates');await p.locator('#openSelected').click();
+check((await p.locator('#main h1').innerText())==='Database','resource open -> Data');
+await p.locator('#pageSize').selectOption('20');check(await p.locator('tbody tr').count()===20,'page size 20');await p.locator('#next').click();check((await p.locator('.pager').innerText()).includes('21–40 of 100'),'pagination correct');await p.locator('[data-row]').nth(1).click();check((await p.locator('#inspector').innerText()).includes(await p.locator('[data-row]').nth(1).innerText()),'selected row details');
+await p.locator('#editorToggle').click();check(!(await p.locator('#sql').isVisible()),'SQL collapse');await p.locator('#editorToggle').click();
+await p.locator('#sql').fill('DELETE FROM orders');await p.locator('#run').click();check((await p.locator('.results-card').innerText()).includes('rejected'),'non-SELECT rejected');
+await p.locator('#sql').fill('SELECT id FROM orders');await p.locator('#run').click();await p.locator('#cancel').click();await p.waitForTimeout(850);check((await p.locator('.results-card').innerText()).includes('cancelled'),'query cancel no late overwrite');
+await p.locator('#run').click();await p.waitForSelector('#next');check(await p.locator('tbody tr').count()===20,'SQL fixed synthetic output remains page-size 20');
+await p.screenshot({path:'03-data.png',fullPage:true});
+await nav('Observe');await p.locator('#pause').click();check((await p.locator('#pause').innerText()).includes('Resume'),'Observe pause consistent');await p.locator('#procFilter').fill('build');check(await p.locator('#procRows tr').count()===1,'process filter');await p.locator('[data-proc]').click();check((await p.locator('#inspector').innerText()).includes('build-worker'),'process detail');await p.locator('#procFilter').fill('');await p.locator('#procSort').selectOption('memory');check((await p.locator('#procRows tr').first().innerText()).includes('database-demo'),'memory sort');await p.screenshot({path:'04-observe.png',fullPage:true});
+await nav('Home');await p.locator('[data-resource="ssh"]').click();await p.locator('#openSelected').click();
+check(await p.locator('#openConnection').isDisabled(),'must inspect before synthetic open');await p.locator('#connectionAlias').fill('Local fixture test');await p.locator('#inspectConnection').click();check(!(await p.locator('#openConnection').isDisabled()),'inspection enables synthetic open');await p.locator('#openConnection').click();check((await p.locator('#connectionState').innerText()).includes('open · synthetic'),'mock open');
+await p.screenshot({path:'05-connect-open.png',fullPage:true});
+await nav('Activity');await p.locator('#activityFilter').selectOption('Connect');check(await p.locator('[data-event]').count()===2,'connection scoped activity');await p.locator('[data-event]').first().click();check((await p.locator('#inspector').innerText()).includes('Actual action'),'activity detail marks no actual action');
+await nav('Connect');check(await p.locator('#closeConnection').isVisible(),'session retained across navigation');await p.locator('#closeConnection').click();check((await p.locator('#connectionState').innerText()).includes('closed · synthetic'),'mock close');await p.locator('#connectionAlias').fill('Edited fixture');check(await p.locator('#openConnection').isDisabled(),'profile edit invalidates inspection');
+await nav('Activity');check(await p.locator('[data-event]').count()===3,'close logged in scoped activity');await p.screenshot({path:'06-activity.png',fullPage:true});
+await nav('Settings');check(await p.locator('.settings-nav button').count()===4,'settings groups');await p.screenshot({path:'07-settings-appearance.png',fullPage:true});
+await p.locator('[data-pref="dark"][data-value="true"]').click();check(await p.locator('html.dark').count()===1&&await p.locator('#theme').getAttribute('aria-pressed')==='true','settings dark reflects header');
+await p.locator('[data-pref="compact"][data-value="true"]').click();check(await p.locator('html.compact').count()===1&&await p.locator('#density').getAttribute('aria-pressed')==='true','settings compact reflects header');
+await p.locator('[data-pref="focus"][data-value="true"]').click();check(await p.locator('html.focus-mode').count()===1,'settings focus');
+await nav('Data');check(!(await p.locator('#resources').isVisible())&&!(await p.locator('#inspector').isVisible()),'focus affects work area');await p.locator('#focusMode').click();check(await p.locator('#resources').isVisible(),'focus restore');
+await nav('Settings');await p.locator('[data-setting="Workspace"]').click();await p.screenshot({path:'11-settings-workspace.png',fullPage:true});await p.locator('#settingLanding').selectOption('Connect');await p.locator('#simulateStartup').click();check((await p.locator('#main h1').innerText())==='Connections','startup preference mock applied');
+await nav('Settings');await p.locator('[data-setting="Permissions"]').click();check((await p.locator('#main').innerText()).includes('OFF · cannot enable'),'AI default off');check(await p.locator('#main').getByRole('button',{name:/enable/i}).count()===0,'no AI enable control');await p.screenshot({path:'08-settings-permissions-dark.png',fullPage:true});
+await p.locator('[data-setting="Workspace"]').click();await p.locator('[data-pref="showPlanned"][data-value="false"]').click();await nav('Connect');check(await p.locator('.details-card').count()===0,'planned visibility preference');await nav('Settings');await p.locator('[data-setting="Workspace"]').click();await p.locator('[data-pref="showPlanned"][data-value="true"]').click();await nav('Connect');check(await p.locator('.details-card').count()===1,'planned modules restored');await p.locator('.details-card summary').click();check((await p.locator('.details-card').innerText()).includes('No HTTP requests'),'planned no misleading availability');
+await nav('Settings');await p.locator('[data-setting="Local data"]').click();await p.screenshot({path:'12-settings-local-data.png',fullPage:true});await p.locator('#requestClear').click();await p.locator('#cancelClear').click();check(await p.locator('#requestClear').isVisible(),'history clear cancellation');await p.locator('#requestClear').click();await p.locator('#confirmClear').click();await nav('Activity');check(await p.locator('[data-event]').count()===0,'clear preview event list only');
+await nav('Data');await p.locator('#run').click();await nav('Observe');await p.waitForTimeout(850);await nav('Activity');await p.locator('#activityFilter').selectOption('Data');check((await p.locator('#main').innerText()).includes('Preview finished · 100 synthetic rows'),'async query result scoped to originating Data route');await nav('Home');await nav('Develop');await p.goBack();check((await p.locator('#main h1').innerText())==='Workspace','Browser back route');await p.goForward();check((await p.locator('#main h1').innerText())==='Changes','Browser forward route');
+await p.locator('#theme').click();await p.locator('#density').click();await p.setViewportSize({width:390,height:844});await nav('Settings');await p.locator('[data-setting="Appearance"]').click();await p.screenshot({path:'09-mobile-settings.png',fullPage:true});await nav('Connect');await p.screenshot({path:'10-mobile-connect.png',fullPage:true});
+check(errors.length===0,'no JS errors');check(network.length===0,'no network');
+console.log(JSON.stringify({browser:browser.version(),passed:checks.length,checks,errors,network},null,2));await browser.close()
+})().catch(e=>{console.error(e);process.exit(1)});
