@@ -2,6 +2,8 @@
 
 use super::*;
 
+const UPLOAD_RECOVERY_TIMEOUT: Duration = Duration::from_secs(5);
+
 pub(super) async fn list_directory(
     driver: &OpenSshDriver,
     profile: &SshProfile,
@@ -188,20 +190,40 @@ pub(super) async fn upload(
     let transfers = driver.transfers.clone();
     run_in_tokio(async move {
         let connection = connect(&locator, &sessions, &profile).await?;
-        let result = connection.contextualize(
-            "ssh_sftp_upload",
-            transfers
-                .upload(
-                    connection.session.clone(),
-                    local_path,
-                    remote_path,
-                    overwrite,
-                    cancellation,
-                    progress,
-                )
-                .await,
-        );
+        let (result, temporary) = match transfers
+            .upload(
+                connection.session.clone(),
+                local_path,
+                remote_path,
+                overwrite,
+                cancellation,
+                progress,
+            )
+            .await
+        {
+            Ok(outcome) => (Ok(outcome), None),
+            Err(failure) => (Err(failure.error), failure.temporary),
+        };
+        let result = connection.contextualize("ssh_sftp_upload", result);
         invalidate_broken(&sessions, &profile.id, &result).await;
+        if let (Err(DomainError::ConnectionFailed(message)), Some(temporary)) = (&result, temporary) {
+            let cleanup = timeout(UPLOAD_RECOVERY_TIMEOUT, async {
+                let reconnected = connect(&locator, &sessions, &profile).await?;
+                let result = match session::remove(&reconnected.session, &temporary, RemoteEntryKind::File).await {
+                    Ok(()) | Err(DomainError::NotFound(_)) => Ok(()),
+                    Err(error) => Err(error),
+                };
+                invalidate_broken(&sessions, &profile.id, &result).await;
+                result
+            })
+            .await;
+            if !matches!(cleanup, Ok(Ok(()))) {
+                tracing::warn!(operation = "ssh_upload_recovery", profile_id = %profile.id, "remote temporary file cleanup could not be confirmed");
+                return Err(DomainError::ConnectionFailed(format!(
+                    "{message}；远程临时文件可能仍存在，请检查目标目录"
+                )));
+            }
+        }
         result
     })
     .await

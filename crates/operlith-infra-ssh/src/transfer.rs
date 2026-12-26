@@ -38,6 +38,21 @@ pub struct TransferEngine {
     production_downloads: Arc<Semaphore>,
 }
 
+/// 上传失败时仅携带本次已创建、尚未提交的临时文件路径。
+pub(super) struct UploadFailure {
+    pub(super) error: DomainError,
+    pub(super) temporary: Option<String>,
+}
+
+impl From<DomainError> for UploadFailure {
+    fn from(error: DomainError) -> Self {
+        Self {
+            error,
+            temporary: None,
+        }
+    }
+}
+
 impl Default for TransferEngine {
     fn default() -> Self {
         Self {
@@ -183,7 +198,7 @@ impl TransferEngine {
         overwrite: OverwritePolicy,
         cancellation: TransferCancellation,
         progress: SshProgressFn,
-    ) -> Result<SshTransferOutcome> {
+    ) -> std::result::Result<SshTransferOutcome, UploadFailure> {
         let _permit = acquire_permit(self.semaphore.clone(), &cancellation).await?;
         ensure_not_cancelled(&cancellation)?;
         let metadata = tokio::fs::symlink_metadata(&local_path)
@@ -192,7 +207,8 @@ impl TransferEngine {
         if !metadata.is_file() {
             return Err(DomainError::InvalidConfig(
                 "上传源必须是普通文件；首个版本不上传目录或符号链接".into(),
-            ));
+            )
+            .into());
         }
         let mut source = File::open(&local_path)
             .await
@@ -202,7 +218,7 @@ impl TransferEngine {
             .await
             .map_err(|error| DomainError::Other(format!("读取已打开上传文件信息失败：{error}")))?;
         if !opened_metadata.is_file() {
-            return Err(DomainError::InvalidConfig("上传源不再是普通文件".into()));
+            return Err(DomainError::InvalidConfig("上传源不再是普通文件".into()).into());
         }
         let total = opened_metadata.len();
         progress(0, total);
@@ -210,14 +226,15 @@ impl TransferEngine {
         let existing = remote_lstat(&session, &remote_path, "检查远程目标", &cancellation).await?;
         let existed = existing.is_some();
         if existed && overwrite == OverwritePolicy::Refuse {
-            return Err(DomainError::Forbidden(
-                "远程目标已存在；请明确确认覆盖后重试".into(),
-            ));
+            return Err(
+                DomainError::Forbidden("远程目标已存在；请明确确认覆盖后重试".into()).into(),
+            );
         }
         if existing.is_some_and(|attributes| !attributes.is_regular()) {
             return Err(DomainError::Forbidden(
                 "只允许覆盖远程普通文件，不能覆盖目录、符号链接或特殊文件".into(),
-            ));
+            )
+            .into());
         }
         let temporary = remote_sibling(&remote_path, "operlith-upload")?;
         let handle = await_cancellable_sftp(
@@ -251,40 +268,34 @@ impl TransferEngine {
                     })
                     .map(|_| transferred);
         }
-        let close_result = session
-            .raw
-            .close(handle)
-            .await
-            .map(|_| ())
-            .map_err(|error| map_sftp_error("关闭远程上传临时文件", error));
-        if let Err(error) = close_result {
-            if transfer_result.is_ok() || matches!(error, DomainError::ConnectionFailed(_)) {
-                transfer_result = Err(error);
-            } else {
-                tracing::warn!(operation = "ssh_upload_cleanup", error = %error, "close SSH upload handle failed");
-            }
-        }
+        transfer_result = close_upload_handle(&session, handle, transfer_result).await;
         let transferred = match transfer_result {
             Ok(transferred) => transferred,
+            Err(error @ DomainError::ConnectionFailed(_)) => {
+                return Err(UploadFailure {
+                    error,
+                    temporary: Some(temporary),
+                });
+            }
             Err(error) => {
                 cleanup_remote(&session, &temporary).await;
-                return Err(error);
+                return Err(error.into());
             }
         };
         if transferred != total {
             cleanup_remote(&session, &temporary).await;
-            return Err(changed_upload_size(total, transferred));
+            return Err(changed_upload_size(total, transferred).into());
         }
         if let Err(error) = ensure_not_cancelled(&cancellation) {
             cleanup_remote(&session, &temporary).await;
-            return Err(error);
+            return Err(error.into());
         }
 
         let outcome = match commit_remote(&session, &temporary, &remote_path, existed).await {
             Ok(outcome) => outcome,
             Err(error) => {
                 cleanup_remote(&session, &temporary).await;
-                return Err(error);
+                return Err(error.into());
             }
         };
         progress(total, total);
@@ -474,6 +485,38 @@ impl TransferEngine {
                     "生产下载并发已达 {MAX_CONCURRENT_PRODUCTION_DOWNLOADS} 个上限"
                 ))
             })
+    }
+}
+
+/// 连接已失效时由调用方重连清理，避免等待旧会话关闭请求。
+async fn close_upload_handle(
+    session: &StructuredSftpSession,
+    handle: String,
+    transfer_result: Result<u64>,
+) -> Result<u64> {
+    if matches!(transfer_result, Err(DomainError::ConnectionFailed(_))) {
+        return transfer_result;
+    }
+    let close_result = session
+        .raw
+        .close(handle)
+        .await
+        .map(|_| ())
+        .map_err(|error| map_sftp_error("关闭远程上传临时文件", error));
+    match close_result {
+        Err(error)
+            if transfer_result.is_ok() || matches!(error, DomainError::ConnectionFailed(_)) =>
+        {
+            Err(error)
+        }
+        Err(_) => {
+            tracing::warn!(
+                operation = "ssh_upload_cleanup",
+                "close SSH upload handle failed"
+            );
+            transfer_result
+        }
+        Ok(()) => transfer_result,
     }
 }
 

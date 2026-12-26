@@ -3,6 +3,9 @@
 //! 未配置 `OPERLITH_TEST_SSH_HOST` 时跳过；测试目录必须由
 //! `OPERLITH_TEST_SSH_ROOT` 指向名称含 `operlith` 的专用绝对目录。
 
+#[path = "sftp_disconnect/mod.rs"]
+mod sftp_disconnect;
+
 use std::net::TcpListener;
 use std::process::Stdio;
 use std::sync::Arc;
