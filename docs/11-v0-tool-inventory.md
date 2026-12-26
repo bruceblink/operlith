@@ -1,0 +1,53 @@
+# V0 现有工具用例盘点
+
+## 范围与依据
+
+盘点基线为 `abce9bdb3995d48eb7361a9f94480365709810a6`。以[桌面组合根](../crates/operlith-bin/src/composition.rs)的注册顺序和条件编译确定入口，以各工具的视图与服务调用识别操作。[插件描述](../crates/operlith-bin/src/plugin_descriptors.rs)说明部分入口的注册边界。
+
+本页记录现有用例和建议取舍。用户仍需检视取舍。源码和测试文件表明实现与测试覆盖范围，不能单独证明真实服务、权限配置、原生窗口或数据回读已经通过验收。各项真实服务验收使用隔离数据和明确授权的环境。
+
+## 工作空间与公共入口
+
+- **Home** 通过工具目录打开现有工具，可管理首页和侧栏的工具显示位置。布局偏好改变本地设置。建议重构为按项目、环境和连接组织资源，区分最近使用与收藏。无资源时提供创建入口，不填充示例数据。依据[首页](../crates/operlith-ui/src/home_view.rs)和[活动栏](../crates/operlith-ui/src/activity_bar.rs)。
+- **活动栏**负责现有工具和设置的导航与排序。建议合并导航和任务反馈的展示层，保留工具身份及用户布局偏好。任务与访问工作区按实际任务来源、取消和授权记录组织，需单独实现。依据[活动栏](../crates/operlith-ui/src/activity_bar.rs)与[合成首页预览状态](../crates/operlith-ui/examples/operlith-home/state.rs)。预览活动仅保存在当前窗口。
+- **Settings** 保存外观、快捷键、工具布局及各工具偏好，包含插件和更新入口。建议保留本地设置，按工作空间服务组织。更新检查会访问发行服务，下载和安装需用户选择；安装包校验与实际安装分别验收。依据[设置页](../crates/operlith-ui/src/settings_view.rs)和[更新页](../crates/operlith-ui/src/settings_view/update.rs)。
+
+## 工具用例与取舍建议
+
+表中 ID 是现有注册标识。读写描述包含本地持久化与远端副作用，具体权限仍由连接和服务决定。链接指向本地实现，测试链接只说明仓库存在相应测试。
+
+| 入口 | 用例、资源与影响 | 建议及依据 |
+|---|---|---|
+| 数据库客户端 `dbclient` | 保存或复制连接，按驱动和连接身份浏览对象、执行查询、查看结果和历史。SQL 写入影响选定数据库，事务提交与回滚须核对实际结果。连接配置、凭据和历史分别保存。Redis 的库号、键和命令，MongoDB 的数据库、集合和文档使用各自面板。SQLite 以文件为资源。 | 保留连接和查询语义，重构连接导航与结果反馈。Redis/MongoDB 从该入口进入，保留各自编辑模型。同步按驱动约束处理，Redis 不提供此同步入口。依据[连接与面板](../crates/operlith-tool-dbclient/src/views/dbclient_view/mod.rs)、[查询执行](../crates/operlith-tool-dbclient/src/views/query_tab/actions/execution.rs)、[同步约束](../crates/operlith-tool-dbclient/src/views/data_sync_dialog.rs)。 |
+| API 测试 `api` | 选择集合、请求和环境，发送 HTTP 或 gRPC 请求并查看响应。请求可能修改远端数据；保存请求和历史会改变本地记录。授权信息和响应可能含敏感数据。 | 保留请求编辑和响应上下文，合并资源导航。请求发送、历史清理分别处理。依据[发送操作](../crates/operlith-tool-api/src/operations.rs)、[工作区保存](../crates/operlith-tool-api/src/workspace_save.rs)、[历史操作](../crates/operlith-tool-api/src/history_operations.rs)。 |
+| Kafka `kafka` | 选择集群和 Topic，查询消息、消费组及分区状态，按权限发布消息或管理 Topic、ACL、Connect。发布和管理操作会改变远端集群。连接配置在本机保存。 | 保留集群与 Topic 身份，重构消息和管理任务反馈。消费者组分页回读与可选端点缺失需独立验收。依据[消息生产](../crates/operlith-tool-kafka/src/message_producer.rs)、[管理操作](../crates/operlith-tool-kafka/src/admin.rs)、[现有说明](07-kafka-workbench.md)。 |
+| MQTT `mqtt` | 选择 Broker 配置，连接、订阅主题和发布消息。管理本地 Mosquitto 或动态安全配置会改变服务和客户端权限。配置与消息记录的保存范围需按操作核对。 | 保留订阅和发布，重构长时间连接与断开反馈。将本地服务和权限管理作为独立操作。依据[消息操作](../crates/operlith-tool-mqtt/src/mqtt_view/mqtt_operations.rs)、[订阅](../crates/operlith-tool-mqtt/src/mqtt_view/subscription_operations.rs)、[权限管理](../crates/operlith-tool-mqtt/src/mqtt_view/dynamic_security_operations.rs)。 |
+| 版本管理 `vcs` | 打开本地 Git 仓库，查看文件、差异和历史，暂存、提交、切换分支、拉取或推送。操作可能修改工作树、索引、本地提交或远端引用。 | 保留仓库身份和变更预览，重构文件导航与操作结果。写操作明确仓库、分支和影响范围。依据[仓库打开](../crates/operlith-tool-vcs/src/views/vcs_view_ops_repo/repo_open.rs)、[提交面板](../crates/operlith-tool-vcs/src/views/workspace_commit.rs)、[远端操作](../crates/operlith-tool-vcs/src/views/vcs_view_ops_remote.rs)。 |
+| SSH 管理 `ssh` | 选择主机配置建立终端或 SFTP 会话，浏览、上传、下载和删除文件，管理转发。命令作用于远端，传输改变本地或远端文件。JumpServer 连接与资产有独立身份。 | 保留连接及会话身份，合并资源导航。重构传输进度、取消和失败反馈，删除需明确目标。依据[连接操作](../crates/operlith-tool-ssh/src/views/ops_connection.rs)、[文件操作](../crates/operlith-tool-ssh/src/views/ops_files.rs)、[传输](../crates/operlith-tool-ssh/src/views/ops_transfer.rs)。 |
+| 云存储 `object_storage` | 选择账号、存储桶和对象路径，列举、预览、上传、下载或删除对象。上传和删除改变远端对象，下载写入本地文件。挂载与账号配置有本地状态。基础设施提供 COS、OSS 和 S3 兼容驱动，具体操作依服务能力。 | 保留对象与账号身份，合并连接导航，重构传输冲突处理。按各驱动分别核对行为。依据[工作区操作](../crates/operlith-tool-object-storage/src/views/workspace_ops.rs)、[传输](../crates/operlith-tool-object-storage/src/views/transfer_ops.rs)、[删除](../crates/operlith-tool-object-storage/src/views/ops/destructive.rs)和[驱动选择](../crates/operlith-infra-object-storage/src/operator_cache.rs)。 |
+| 容器管理 `container` | Docker 工作台可按连接查看容器、镜像、网络和存储卷的资源信息与日志等数据。具体操作依服务支持和只读设置。Kubernetes 有选择入口，当前只读查询尚未接入，相关操作不可用。 | 保留 Docker 资源与连接上下文，重构操作反馈。Kubernetes 接入与真实集群验收后置。依据[工具视图](../crates/operlith-tool-container/src/view.rs)和[服务限制](../crates/operlith-app/src/usecases/container_service.rs)。 |
+| 系统监控 `system` | 读取本机 CPU、内存、磁盘、网络和进程采样，筛选进程并查看趋势。结束进程会改变系统状态，需核对进程身份与权限。采样可用性依平台和设备而异。 | 保留诊断和进程上下文，重构采样与显示调度。缺失或过期数据显示原因。依据[工作区](../crates/operlith-tool-system/src/workspace.rs)、[进程操作](../crates/operlith-tool-system/src/process_panel.rs)、[采样展示](../crates/operlith-tool-system/src/screens.rs)。 |
+| 剪贴板 `clipboard` | 在 macOS 和 Windows 注册。启用后按设置采集剪贴内容，在本机保存、搜索、删除或粘贴。粘贴会影响目标应用，删除改变历史。采集范围受开关和排除设置影响。 | 保留可选的本地服务，合并设置入口，避免占据一级工作区。裁剪重复入口需先核对快捷键和抽屉使用。依据[历史操作](../crates/operlith-tool-clipboard/src/views/clipboard_view/ops.rs)、[快速粘贴](../crates/operlith-tool-clipboard/src/views/drawer/mod.rs)、[注册条件](../crates/operlith-bin/src/composition.rs)。 |
+
+Linux 组合根不注册剪贴板入口。其他九个工具在组合根注册。注册成功与实际连接、权限和操作成功分别核验。
+
+## 后续验收依据
+
+首条验证用例为 Git 文件差异与暂存。使用隔离的本地测试仓库，准备一个含两个文件改动和一个未跟踪文件的工作树。先在[原型 Develop](prototypes/operlith-v0.5/Operlith-V0.5-Interactive.html)核对资源树、文件筛选、差异和选中状态，再在现有[差异视图](../crates/operlith-tool-vcs/src/views/workspace_diff.rs)查看同一文件。原型仅展示合成差异。
+
+在现有[暂存操作](../crates/operlith-tool-vcs/src/views/vcs_view_ops_patch.rs)中核对暂存片段前后的仓库、文件和片段身份。暂存后用 `git diff --cached` 和 `git diff` 检查索引与工作树，未选改动应保留。切换文件或刷新后再次核对选择，过期片段应提示重新选择。失败时记录错误和实际索引状态。已有[状态转换测试](../crates/operlith-tool-vcs/src/views/vcs_view_ops_sync/tests.rs)覆盖暂存与取消暂存后的分组变化。Git 驱动已在真实临时仓库验证读回和局部暂存撤回。新原生窗口的完整操作流程仍待验收。
+
+## 本机验证记录
+
+基线 `abce9bdb`，macOS ARM64，Rust 1.100.1。
+
+- `cargo test --locked -p operlith-infra-git --test integration repository_tests:: -- --test-threads=1` 通过 13 项。使用真实临时仓库验证读回、局部暂存撤回和路径筛选。
+- `cargo test --locked -p operlith-infra-sqlite -- --test-threads=1` 通过 6 项。使用临时数据库验证查询和事务回读。
+- `cargo test --locked -p operlith-tool-system observation_tests -- --test-threads=1` 通过 3 项。使用合成数据验证状态模型区分过期与权限状态。
+
+这些结果覆盖驱动和状态模型。其他界面示例测试此次未单独重跑。原生窗口中的完整流程、真实权限和显示延迟仍需按用例验收。
+
+1. 先由用户检视上述取舍。以隔离资源为每项保留用例记录输入身份、预期结果、失败和取消行为。
+2. 工作空间与 Git/SFTP 优先检查筛选后身份、切换资源后的迟到结果、传输取消和工作树变更。数据工作区分别检查 SQL、Redis、MongoDB 的实际语义和写入回读。系统诊断检查采样时刻、缺失、过期与进程身份变化。
+3. [首页预览测试](../crates/operlith-ui/examples/operlith-home/tests.rs)、[数据库结果错误测试](../crates/operlith-tool-dbclient/src/views/query_tab/error_feedback_tests.rs)、[API 请求测试](../crates/operlith-tool-api/src/request_roundtrip_tests.rs)和[系统屏幕测试](../crates/operlith-tool-system/src/screen_tests/rendered_screens.rs)提供现有测试入口。此次盘点未重新运行这些测试，真实服务和原生验收结果按[主线计划](01-development-plan.md)及[验收标准](04-ui-acceptance-standard.md)分别记录。
+4. 按[单文件原型](prototypes/operlith-v0.5/Operlith-V0.5-Interactive.html)检查空、等待、错误、取消、过期、权限和任务反馈。用户确认设计与可检验条件后，才关闭 V0。
