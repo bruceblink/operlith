@@ -46,3 +46,5 @@ tracing = { workspace = true }
 gpui-kit = { workspace = true, features = ["test-support"] }
 # mock GitDriver / Storage（trait 用 #[async_trait]）
 async-trait = { workspace = true }
+operlith-infra-git = { workspace = true }
+tempfile = "3"

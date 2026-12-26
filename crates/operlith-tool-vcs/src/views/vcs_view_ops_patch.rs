@@ -1,7 +1,10 @@
 //! hunk 级 patch：discard_hunk（按 source 分流回滚）+ diff clipboard/export helpers
 
 use gpui_kit::Context;
-use operlith_domain::entities::{DiffLineKind, FileChangeKind, FileDiff, MAX_GIT_PATCH_BYTES};
+use operlith_domain::entities::{
+    DiffKind, DiffLineKind, FileChangeKind, FileDiff, MAX_GIT_PATCH_BYTES, RepoId,
+};
+use operlith_domain::traits::GitDriver;
 use tracing::{error, info};
 
 use super::helpers::{FileTabSource, GroupKind, find_hunk_index_by_key};
@@ -145,20 +148,14 @@ impl VcsView {
             cx.notify();
             return;
         }
-        let patch = match build_patch_for_hunk(&diff, hunk_idx) {
-            Ok(patch) => patch,
-            Err(error) => {
-                self.error = Some(error);
-                cx.notify();
-                return;
-            }
-        };
         let driver = self.driver.clone();
+        let context_lines = self.diff_view_mode.context_lines();
         if !self.begin_op("暂存 hunk 中…", cx) {
             return;
         }
         cx.spawn(async move |this, cx| {
-            let result = driver.stage_patch(&repo, &patch).await;
+            let result =
+                stage_displayed_hunk(&*driver, &repo, &diff, &hunk_key, context_lines).await;
             let new_status = crate::views::vcs_view_ops_sync::best_effort_refresh(
                 driver.status(&repo).await,
                 &repo,
@@ -171,6 +168,9 @@ impl VcsView {
                     cx.notify();
                     return;
                 }
+                if let Some(status) = new_status {
+                    this.status = Some(status);
+                }
                 match result {
                     Ok(()) => {
                         info!(
@@ -181,9 +181,6 @@ impl VcsView {
                             status = "completed",
                             "hunk stage completed"
                         );
-                        if let Some(s) = new_status {
-                            this.status = Some(s);
-                        }
                         this.sync_changes_tabs_with_status(cx);
                     }
                     Err(e) => {
@@ -196,6 +193,7 @@ impl VcsView {
                             "hunk stage failed"
                         );
                         this.error = Some(format!("暂存 hunk 失败：{e}"));
+                        this.sync_changes_tabs_with_status(cx);
                     }
                 }
                 cx.notify();
@@ -204,6 +202,43 @@ impl VcsView {
         .detach();
     }
 }
+
+/// 重读同一视图范围的差异，确认用户选择的片段仍然存在后才写入索引。
+async fn stage_displayed_hunk(
+    driver: &dyn GitDriver,
+    repo: &RepoId,
+    diff: &FileDiff,
+    hunk_key: &str,
+    context_lines: u32,
+) -> Result<(), String> {
+    let hunk_idx = find_hunk_index_by_key(diff, hunk_key)
+        .ok_or_else(|| "Diff 已更新，请重新选择改动片段".to_string())?;
+    let patch = build_patch_for_hunk(diff, hunk_idx)?;
+    let fresh = driver
+        .diff_file_full_opts(
+            repo,
+            &diff.path,
+            DiffKind::WorkingTreeVsIndex,
+            false,
+            context_lines,
+        )
+        .await
+        .map_err(|error| error.to_string())?;
+    let fresh_idx = find_hunk_index_by_key(&fresh, hunk_key)
+        .ok_or_else(|| "工作树差异已变化，请重新选择改动片段".to_string())?;
+    if build_patch_for_hunk(&fresh, fresh_idx)? != patch {
+        return Err("工作树差异已变化，请重新选择改动片段".into());
+    }
+    // Git 在写入索引时继续检查补丁上下文。检查结束后工作树仍可能被外部程序修改。
+    driver
+        .stage_patch(repo, &patch)
+        .await
+        .map_err(|error| error.to_string())
+}
+
+#[cfg(test)]
+#[path = "vcs_view_ops_patch_git_test.rs"]
+mod git_tests;
 
 /// 整个 hunk（含 context + `+/-` 全部行）→ unified diff patch，给 hunk 回滚用
 pub(super) fn build_patch_for_hunk(diff: &FileDiff, hunk_idx: usize) -> Result<String, String> {
