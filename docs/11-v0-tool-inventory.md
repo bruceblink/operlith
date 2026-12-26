@@ -70,10 +70,18 @@ cargo test --locked -p operlith-tool-vcs --lib -- --test-threads=1
 
 ### SFTP 本机集成
 
-使用 `6385582f` 的 SSH 驱动，在本机 Debian 12/OpenSSH 独立 Compose 服务中运行 `openssh_sftp_round_trip_is_streamed_and_cleaned`，通过 1 项。服务使用回环动态端口，测试校验主机密钥并连接，完成上传、下载、远端字节回读和清理。测试服务已回收。覆盖策略、取消、断连和原生窗口仍需验收。
+使用 `6385582f` 的 SSH 驱动，在本机 Debian 12/OpenSSH 独立 Compose 服务中运行 `openssh_sftp_round_trip_is_streamed_and_cleaned`，通过 1 项。服务使用回环动态端口，测试校验主机密钥并连接，完成上传、下载、远端字节回读和清理。测试服务已回收。
+
+基于 `56a2e004` 的候选在 macOS ARM64、1280 × 800 GPUI 独立预览中，使用合成配置连接本机 Debian 12.15/OpenSSH 9.2 的标准 SFTP 服务。取消同名确认后，远端原内容保持。确认覆盖上传和本机同名下载后，本地与远端逐字节一致。512 MiB 上传在 96% 取消后，远端无目标或临时文件。原窗口误报“传输失败”。在 `3e361c15` 的候选中，约 7% 取消后，提示和任务行均显示已取消，任务行保留重试。独立回读确认无目标和残留。随后在窗口重试至 100%，远端与源文件的 SHA-256 一致，目录无额外临时文件。
+
+真实服务的双向覆盖和取消测试通过 2 项，覆盖上传、下载和目录归档取消。取消处理提交为 `3e361c15`。应用按实际传输结果显示状态，迟到的取消请求不会改变已成功或独立失败的结果。断连修复提交为 `bcff3cf1`。断连后，驱动只重连一次，最多额外用 5 秒尝试清除本次已打开且未提交的临时普通文件。驱动不重放上传或扫描目录，保留原错误。真实服务的重连清理和持续离线提示测试通过 2 项。原目标和同目录哨兵文件保持原样，恢复后主动重试通过逐字节检查。持续离线时提示临时文件可能仍存在。断连时的原生操作和跨平台仍需验收。
+
+最终候选的真实 SFTP 测试通过 5 项。格式、源码大小、全目标检查、严格 Clippy 和桌面构建通过。工作区测试通过 3,023 项，忽略 33 项。本轮测试容器、网络、镜像标签和合成密钥已清理。
 
 ```sh
 cargo test --locked -p operlith-infra-ssh --test integration openssh_sftp_round_trip_is_streamed_and_cleaned -- --test-threads=1
+cargo test --locked -p operlith-infra-ssh --test integration sftp_transfer_regression:: -- --test-threads=1
+cargo test --locked -p operlith-infra-ssh --test integration sftp_disconnect:: -- --test-threads=1
 ```
 
 运行前须配置隔离服务和测试连接。未配置 `OPERLITH_TEST_SSH_HOST` 时该测试会跳过实际连接。
