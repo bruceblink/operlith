@@ -31,6 +31,10 @@ mod row_filter_reset_tests;
 #[path = "error_feedback_tests.rs"]
 mod error_feedback_tests;
 
+#[cfg(unix)]
+#[path = "sqlite_permission_feedback_tests.rs"]
+mod sqlite_permission_feedback_tests;
+
 #[test]
 fn metadata_refresh_prefers_active_schema_and_ignores_empty_names() {
     assert_eq!(
