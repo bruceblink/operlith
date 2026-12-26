@@ -226,24 +226,11 @@ where
             .map_err(|error| map_err(b, error))?;
     }
 
-    let last_idx = statements.len() - 1;
-    let mut total_affected = 0;
-    let mut accumulated_warnings = Vec::new();
-    let mut last_result = empty_query_result(start);
-    execute_statements(
-        b,
-        &mut **transaction,
-        query,
-        &statements,
-        last_idx,
-        sql_has_no_limit_marker(&query.sql),
-        &mut total_affected,
-        &mut accumulated_warnings,
-        &mut last_result,
-    )
-    .await?;
-    if last_result.rows.is_empty() && last_result.columns.is_empty() {
-        last_result.affected_rows = total_affected;
+    // 手动事务必须继续持有原连接，不能在查询失败后自动关闭或重放。
+    let mut batch = BatchResults::new();
+    execute_statements(b, &mut **transaction, query, &statements, &mut batch).await?;
+    if batch.last_result.rows.is_empty() && batch.last_result.columns.is_empty() {
+        batch.last_result.affected_rows = batch.affected_rows;
     }
     let elapsed_ms = start.elapsed().as_millis() as u64;
     info!(
@@ -251,14 +238,14 @@ where
         connection_id = %config.id,
         transaction_id = %transaction_id,
         elapsed_ms,
-        affected = last_result.affected_rows,
+        affected = batch.last_result.affected_rows,
         statements = statements.len(),
         "transaction query completed"
     );
     Ok(QueryResult {
         elapsed_ms,
-        warnings: accumulated_warnings,
-        ..last_result
+        warnings: batch.warnings,
+        ..batch.last_result
     })
 }
 

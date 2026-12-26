@@ -122,6 +122,15 @@ impl SqlBackend for SqliteDriver {
         result.rows_affected()
     }
 
+    fn discard_connection_after_error(&self, error: &sqlx::Error) -> bool {
+        // SQLite 打开文件时可能退回只读。权限恢复后须重新打开连接。
+        error
+            .as_database_error()
+            .and_then(|error| error.code())
+            .and_then(|code| code.parse::<u32>().ok())
+            .is_some_and(|code| code & 0xff == 8)
+    }
+
     async fn server_version_impl(&self, pool: &SqlitePool) -> Result<String> {
         metadata::server_version(pool).await
     }

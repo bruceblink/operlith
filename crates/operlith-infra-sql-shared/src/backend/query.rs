@@ -12,6 +12,7 @@ pub(super) async fn run_select<B>(
     conn: &mut <B::Db as Database>::Connection,
     sql: &str,
     max_result_bytes: u64,
+    discard_connection: &mut bool,
 ) -> Result<QueryResult>
 where
     B: SqlBackend,
@@ -28,7 +29,11 @@ where
 
     {
         let mut rows = sqlx::query(sql).fetch(&mut *conn);
-        while let Some(row) = rows.try_next().await.map_err(|e| map_err(b, e))? {
+        while let Some(row) = rows
+            .try_next()
+            .await
+            .map_err(|error| map_query_err(b, error, discard_connection))?
+        {
             if !saw_row {
                 (columns, column_types) = b.extract_columns(&row);
                 retained_bytes = validate_query_columns(&columns, &column_types)?;
@@ -171,6 +176,7 @@ pub(super) async fn run_dml<B>(
     b: &B,
     conn: &mut <B::Db as Database>::Connection,
     sql: &str,
+    discard_connection: &mut bool,
 ) -> Result<QueryResult>
 where
     B: SqlBackend,
@@ -181,7 +187,7 @@ where
     let result = b
         .execute_dml_statement(conn, sql)
         .await
-        .map_err(|e| map_err(b, e))?;
+        .map_err(|error| map_query_err(b, error, discard_connection))?;
     Ok(QueryResult {
         columns: Vec::new(),
         column_types: Vec::new(),

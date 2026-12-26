@@ -1,6 +1,9 @@
 //! SQL driver 的共享抽象与执行模板。
+mod execution;
 mod query;
 mod warnings;
+pub use execution::execute_impl;
+use execution::{BatchResults, execute_statements};
 use warnings::append_warnings_bounded;
 mod transaction;
 use async_trait::async_trait;
@@ -13,7 +16,7 @@ use operlith_domain::error::{DomainError, READ_ONLY_MESSAGE, Result};
 use operlith_domain::traits::CancelHandle;
 use query::*;
 use sqlx::pool::PoolConnection;
-use sqlx::{Acquire as _, Database, Executor, IntoArguments, Pool};
+use sqlx::{Database, Executor, IntoArguments, Pool};
 use std::time::Instant;
 pub use transaction::{
     MAX_SAVEPOINT_NAME_BYTES, begin_transaction_impl, commit_transaction_impl,
@@ -21,13 +24,12 @@ pub use transaction::{
     rollback_to_savepoint_impl, rollback_transaction_impl,
 };
 type MetadataList<T> = Vec<T>;
-use tracing::{debug, info, warn};
+use tracing::{info, warn};
 
 use crate::errors::map_sqlx_common;
 use crate::pool::PoolCache;
 use crate::sql::{
-    MAX_SQL_STATEMENTS, SplitOptions, first_keyword, inject_limit_if_needed,
-    is_query_returning_rows, is_write_statement, split_statements_bounded, sql_has_no_limit_marker,
+    MAX_SQL_STATEMENTS, SplitOptions, first_keyword, is_write_statement, split_statements_bounded,
 };
 use crate::transaction::TransactionStore;
 /// 单次查询保留的警告上限，包含可能的截断提示。
@@ -141,6 +143,11 @@ where
         None
     }
 
+    /// 标记自动提交查询中不应再次放回池的连接。手动事务仍由调用方结束。
+    fn discard_connection_after_error(&self, _error: &sqlx::Error) -> bool {
+        false
+    }
+
     async fn server_version_impl(&self, pool: &Pool<Self::Db>) -> Result<String>;
     async fn list_schemas_impl(&self, pool: &Pool<Self::Db>) -> Result<Vec<Schema>>;
     async fn list_server_objects_impl(
@@ -240,6 +247,17 @@ where
 {
     b.map_database_error(&err)
         .unwrap_or_else(|| map_sqlx_common(&err))
+}
+
+fn map_query_err<B>(b: &B, err: sqlx::Error, discard_connection: &mut bool) -> DomainError
+where
+    B: SqlBackend,
+    for<'q> <B::Db as Database>::Arguments<'q>: IntoArguments<'q, B::Db>,
+    for<'c> &'c Pool<B::Db>: Executor<'c, Database = B::Db>,
+    for<'c> &'c mut <B::Db as Database>::Connection: Executor<'c, Database = B::Db>,
+{
+    *discard_connection |= b.discard_connection_after_error(&err);
+    map_err(b, err)
 }
 
 pub async fn test_connection_impl<B>(b: &B, config: &ConnectionConfig) -> Result<()>
@@ -402,199 +420,5 @@ where
 }
 
 /// 执行多语句查询并管理 LIMIT、取消和警告。
-pub async fn execute_impl<B>(
-    b: &B,
-    config: &ConnectionConfig,
-    query: &Query,
-    handle: Option<CancelHandle>,
-) -> Result<QueryResult>
-where
-    B: SqlBackend,
-    for<'q> <B::Db as Database>::Arguments<'q>: IntoArguments<'q, B::Db>,
-    for<'c> &'c Pool<B::Db>: Executor<'c, Database = B::Db>,
-    for<'c> &'c mut <B::Db as Database>::Connection: Executor<'c, Database = B::Db>,
-{
-    query.validate()?;
-    let start = Instant::now();
-    let pool = get_pool(b, config).await?;
-    let mut conn: PoolConnection<B::Db> = pool.acquire().await.map_err(|e| map_err(b, e))?;
-
-    b.prepare_for_auto_commit(&mut conn)
-        .await
-        .map_err(|e| map_err(b, e))?;
-
-    if let Some(h) = &handle {
-        b.record_backend_id(&mut conn, h).await;
-    }
-
-    if let Some(schema) = query.default_schema.as_deref().filter(|s| !s.is_empty())
-        && let Some(use_sql) = b.use_database_sql(schema)
-    {
-        debug!(
-            operation = "sql_query_switch_schema",
-            schema, "switching default schema before query"
-        );
-        // MySQL 的 USE 不支持 prepared statement，需走简单查询。
-        conn.execute(use_sql.as_str())
-            .await
-            .map_err(|e| map_err(b, e))?;
-    }
-
-    let statements = split_statements_bounded(&query.sql, b.split_options(), MAX_SQL_STATEMENTS)?;
-    if statements.is_empty() {
-        return Ok(QueryResult {
-            columns: Vec::new(),
-            column_types: Vec::new(),
-            rows: Vec::new(),
-            affected_rows: 0,
-            elapsed_ms: start.elapsed().as_millis() as u64,
-            warnings: Vec::new(),
-            truncated: false,
-        });
-    }
-
-    // Auto-commit execution must not return a pooled connection with a user-opened
-    // transaction. Manual transaction commands go through the transaction controls,
-    // which keep the same connection leased until commit or rollback.
-    if statements
-        .iter()
-        .any(|statement| is_transaction_control_statement(statement))
-    {
-        return Err(DomainError::InvalidConfig(
-            "请使用事务控制按钮管理事务，不要直接执行 BEGIN、COMMIT、ROLLBACK、SAVEPOINT 或 RELEASE"
-                .into(),
-        ));
-    }
-
-    // 生产模式中任一写语句都会拒绝整批执行；细节仅记日志。
-    if config.production
-        && let Some(stmt) = statements.iter().find(|s| is_write_statement(s))
-    {
-        warn!(
-            operation = "sql_query_read_only_guard",
-            conn = %config.name,
-            keyword = first_keyword(stmt).as_deref().unwrap_or("?"),
-            "read-only write blocked"
-        );
-        return Err(DomainError::Forbidden(READ_ONLY_MESSAGE.into()));
-    }
-
-    let last_idx = statements.len() - 1;
-    let mut total_affected: u64 = 0;
-    let mut accumulated_warnings: Vec<Warning> = Vec::new();
-    let mut last_result = QueryResult {
-        columns: Vec::new(),
-        column_types: Vec::new(),
-        rows: Vec::new(),
-        affected_rows: 0,
-        elapsed_ms: 0,
-        warnings: Vec::new(),
-        truncated: false,
-    };
-
-    let user_disabled_limit = sql_has_no_limit_marker(&query.sql);
-    if query.transactional {
-        let mut transaction = conn.begin().await.map_err(|e| map_err(b, e))?;
-        execute_statements(
-            b,
-            &mut transaction,
-            query,
-            &statements,
-            last_idx,
-            user_disabled_limit,
-            &mut total_affected,
-            &mut accumulated_warnings,
-            &mut last_result,
-        )
-        .await?;
-        transaction.commit().await.map_err(|e| map_err(b, e))?;
-    } else {
-        execute_statements(
-            b,
-            &mut conn,
-            query,
-            &statements,
-            last_idx,
-            user_disabled_limit,
-            &mut total_affected,
-            &mut accumulated_warnings,
-            &mut last_result,
-        )
-        .await?;
-    }
-
-    if last_result.rows.is_empty() && last_result.columns.is_empty() {
-        last_result.affected_rows = total_affected;
-    }
-
-    let elapsed_ms = start.elapsed().as_millis() as u64;
-    info!(
-        operation = "sql_query",
-        elapsed_ms,
-        rows = last_result.rows.len(),
-        affected = last_result.affected_rows,
-        statements = statements.len(),
-        "query completed"
-    );
-
-    Ok(QueryResult {
-        elapsed_ms,
-        warnings: accumulated_warnings,
-        ..last_result
-    })
-}
-
-#[allow(clippy::too_many_arguments)]
-async fn execute_statements<B>(
-    b: &B,
-    conn: &mut <B::Db as Database>::Connection,
-    query: &Query,
-    statements: &[String],
-    last_idx: usize,
-    user_disabled_limit: bool,
-    total_affected: &mut u64,
-    accumulated_warnings: &mut Vec<Warning>,
-    last_result: &mut QueryResult,
-) -> Result<()>
-where
-    B: SqlBackend,
-    for<'q> <B::Db as Database>::Arguments<'q>: IntoArguments<'q, B::Db>,
-    for<'c> &'c Pool<B::Db>: Executor<'c, Database = B::Db>,
-    for<'c> &'c mut <B::Db as Database>::Connection: Executor<'c, Database = B::Db>,
-{
-    for (i, stmt) in statements.iter().enumerate() {
-        let trimmed = stmt.trim_start();
-        if trimmed.is_empty() {
-            continue;
-        }
-        let is_select = is_query_returning_rows(trimmed);
-        let injected = if is_select && !user_disabled_limit {
-            inject_limit_if_needed(trimmed, query.auto_limit)
-        } else {
-            None
-        };
-        let effective_sql: &str = injected.as_deref().unwrap_or(stmt.as_str());
-        let mut result = if is_select {
-            let max_result_bytes = query
-                .result_byte_limit
-                .map_or(MAX_QUERY_RESULT_BYTES, |limit| {
-                    u64::try_from(limit).unwrap_or(MAX_QUERY_RESULT_BYTES)
-                });
-            run_select::<B>(b, conn, effective_sql, max_result_bytes).await?
-        } else {
-            run_dml::<B>(b, conn, effective_sql).await?
-        };
-        if !is_select {
-            *total_affected = total_affected.saturating_add(result.affected_rows);
-        }
-        append_warnings_bounded(accumulated_warnings, std::mem::take(&mut result.warnings));
-        append_warnings_bounded(accumulated_warnings, b.fetch_warnings(conn).await);
-        if i == last_idx {
-            *last_result = result;
-        }
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests;
