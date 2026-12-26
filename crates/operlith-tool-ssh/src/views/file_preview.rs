@@ -3,6 +3,8 @@
 mod dialog;
 mod follow;
 mod render;
+#[cfg(test)]
+mod write_readiness_tests;
 
 use std::{sync::Arc, time::Duration};
 
