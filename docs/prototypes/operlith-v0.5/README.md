@@ -22,7 +22,7 @@
 
 ## 复验方法
 
-在独立临时目录使用 Node.js 和 Playwright 1.66.1；已有 Chromium 或 Chrome 可设置绝对路径环境变量 `OPERLITH_CHROMIUM_PATH`，否则使用 Playwright 安装的 Chromium。测试会在运行目录生成截图，请在项目外运行：
+在独立临时目录使用 Node.js 和 Playwright 1.66.1；已有 Chromium 或 Chrome 可设置绝对路径环境变量 `OPERLITH_CHROMIUM_PATH`，否则使用 Playwright 安装的 Chromium。测试会在运行目录生成截图，请在项目外运行。控件命中失败或指定颜色对比低于 4.5:1 时，对应脚本返回非零退出状态；对比断言基于未舍入数值：
 
 ```sh
 PROTOTYPE_DIR=/absolute/path/to/operlith/docs/prototypes/operlith-v0.5

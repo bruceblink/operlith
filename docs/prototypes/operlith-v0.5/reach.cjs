@@ -7,4 +7,10 @@ const {chromium:pw}=require('playwright');const assert=require('node:assert/stri
  await p.locator('#mobileResources').tap();await p.locator('#mobileDetails').tap();
  const detail=await p.locator('#mobileReturn').evaluate(e=>{const r=e.getBoundingClientRect();return {top:r.top,bottom:r.bottom,stickyBottom:document.querySelector('.mobile-context').getBoundingClientRect().bottom,hit:!!document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('#mobileReturn')}});
  results.push({w,zoom,resource,detail});await p.close()
-} console.log(JSON.stringify(results,null,2));await b.close()})()
+} console.log(JSON.stringify(results,null,2));await b.close();
+assert.equal(results.length,8,"expected all viewport and text-size combinations");
+for(const {w,zoom,resource,detail} of results){
+ assert.equal(resource.hit,true,`Resources control obscured: ${w}px, ${zoom}px text`);
+ assert.equal(detail.hit,true,`Details control obscured: ${w}px, ${zoom}px text`);
+}
+})()
