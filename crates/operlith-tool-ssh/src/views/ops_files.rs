@@ -293,6 +293,9 @@ impl SshView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if !self.require_remote_write(&workspace_id, cx) {
+            return;
+        }
         if !self.remote_entry_is_current(&workspace_id, &entry) {
             self.notice = Some(Notice::error("内容已变化，请刷新"));
             cx.notify();
@@ -359,6 +362,9 @@ impl SshView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if !self.require_remote_write(&workspace_id, cx) {
+            return;
+        }
         if !self.remote_entry_is_current(&workspace_id, &entry) {
             self.notice = Some(Notice::error("内容已变化，请刷新"));
             cx.notify();
