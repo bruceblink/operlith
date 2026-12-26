@@ -14,18 +14,21 @@ fn second_hunk() -> Hunk {
         heading: Some("second".into()),
         lines: vec![
             DiffLine {
+                no_newline: false,
                 kind: DiffLineKind::Context,
                 old_lineno: Some(20),
                 new_lineno: Some(20),
                 text: "before".into(),
             },
             DiffLine {
+                no_newline: false,
                 kind: DiffLineKind::Delete,
                 old_lineno: Some(21),
                 new_lineno: None,
                 text: "old".into(),
             },
             DiffLine {
+                no_newline: false,
                 kind: DiffLineKind::Add,
                 old_lineno: None,
                 new_lineno: Some(21),
@@ -56,6 +59,7 @@ fn unified_diff() -> FileDiff {
             new_lines: 1,
             heading: None,
             lines: vec![DiffLine {
+                no_newline: false,
                 kind: DiffLineKind::Add,
                 old_lineno: None,
                 new_lineno: Some(1),
@@ -68,6 +72,7 @@ fn unified_diff() -> FileDiff {
 fn spacer_hunk(start: u32, marker: &str) -> Hunk {
     let mut lines = (0..8)
         .map(|index| DiffLine {
+            no_newline: false,
             kind: DiffLineKind::Context,
             old_lineno: Some(start + index),
             new_lineno: Some(start + index),
@@ -75,6 +80,7 @@ fn spacer_hunk(start: u32, marker: &str) -> Hunk {
         })
         .collect::<Vec<_>>();
     lines.push(DiffLine {
+        no_newline: false,
         kind: DiffLineKind::Add,
         old_lineno: None,
         new_lineno: Some(start + 8),

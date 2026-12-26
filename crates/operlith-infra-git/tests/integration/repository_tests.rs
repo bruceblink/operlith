@@ -285,6 +285,180 @@ fn line_level_partial_stage() {
     assert!(!added.contains(&"Y"), "暂存区不应含 Y，实际 {added:?}");
 }
 
+/// 局部暂存只修改目标仓库的目标路径，保留其余改动和未跟踪文件。
+#[test]
+fn partial_stage_preserves_other_paths_and_repositories() {
+    let (driver, id, tmp) = setup();
+    let (other_driver, other_id, other_tmp) = setup();
+    commit_file(&driver, &id, tmp.path(), "a.txt", "one\ntwo\n", "base a");
+    commit_file(&driver, &id, tmp.path(), "b.txt", "base b\n", "base b");
+    commit_file(
+        &other_driver,
+        &other_id,
+        other_tmp.path(),
+        "a.txt",
+        "other\n",
+        "base",
+    );
+    write(tmp.path(), "a.txt", "one\nselected\ntwo\nunselected\n");
+    write(tmp.path(), "b.txt", "changed b\n");
+    write(tmp.path(), "new.txt", "untracked\n");
+
+    let patch = "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,2 +1,3 @@\n one\n+selected\n two\n";
+    block_on(driver.stage_patch(&id, patch)).expect("暂存所选行");
+    let status = block_on(driver.status(&id)).unwrap();
+    assert!(
+        status
+            .files
+            .iter()
+            .any(|file| file.path == "a.txt" && file.staged.is_some() && file.unstaged.is_some())
+    );
+    assert!(
+        status
+            .files
+            .iter()
+            .any(|file| file.path == "b.txt" && file.staged.is_none() && file.unstaged.is_some())
+    );
+    assert!(status.files.iter().any(|file| file.path == "new.txt"
+        && file.staged.is_none()
+        && file.unstaged == Some(FileChangeKind::Untracked)));
+    assert!(
+        block_on(other_driver.status(&other_id))
+            .unwrap()
+            .files
+            .is_empty()
+    );
+    let indexed = std::process::Command::new("git")
+        .arg("-C")
+        .arg(tmp.path())
+        .args(["show", ":a.txt"])
+        .output()
+        .unwrap();
+    assert!(indexed.status.success());
+    assert_eq!(indexed.stdout, b"one\nselected\ntwo\n");
+    assert_eq!(
+        std::fs::read_to_string(tmp.path().join("a.txt")).unwrap(),
+        "one\nselected\ntwo\nunselected\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(tmp.path().join("new.txt")).unwrap(),
+        "untracked\n"
+    );
+}
+
+/// 索引上下文变化后，旧 patch 应失败并保留已有暂存内容。
+#[test]
+fn stale_patch_rejects_changed_index_without_modifying_it() {
+    let (driver, id, tmp) = setup();
+    commit_file(&driver, &id, tmp.path(), "a.txt", "one\ntwo\n", "base");
+    write(tmp.path(), "a.txt", "one\nselected\ntwo\n");
+    let patch = "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,2 +1,3 @@\n one\n+selected\n two\n";
+    write(tmp.path(), "a.txt", "different\nindex\n");
+    block_on(driver.stage(&id, &["a.txt".into()])).unwrap();
+    assert!(block_on(driver.stage_patch(&id, patch)).is_err());
+    let indexed = std::process::Command::new("git")
+        .arg("-C")
+        .arg(tmp.path())
+        .args(["show", ":a.txt"])
+        .output()
+        .unwrap();
+    assert!(indexed.status.success());
+    assert_eq!(indexed.stdout, b"different\nindex\n");
+    assert_eq!(
+        std::fs::read_to_string(tmp.path().join("a.txt")).unwrap(),
+        "different\nindex\n"
+    );
+}
+
+/// Git 明确标记文件末尾没有换行时，暂存和撤回均保留原始字节。
+#[test]
+fn patch_preserves_missing_final_newline() {
+    let (driver, id, tmp) = setup();
+    commit_file(&driver, &id, tmp.path(), "a.txt", "one\ntwo", "base");
+    write(tmp.path(), "a.txt", "one\nchanged");
+    let diff = block_on(driver.diff_file(&id, "a.txt", DiffKind::WorkingTreeVsIndex)).unwrap();
+    let marked = diff
+        .hunks
+        .iter()
+        .flat_map(|hunk| &hunk.lines)
+        .filter(|line| line.no_newline)
+        .map(|line| line.kind)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        marked,
+        [
+            operlith_domain::entities::DiffLineKind::Delete,
+            operlith_domain::entities::DiffLineKind::Add,
+        ]
+    );
+    let output = std::process::Command::new("git")
+        .arg("-C")
+        .arg(tmp.path())
+        .args(["diff", "--", "a.txt"])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let patch = String::from_utf8(output.stdout).unwrap();
+    assert!(patch.contains("\\ No newline at end of file"));
+
+    block_on(driver.stage_patch(&id, &patch)).unwrap();
+    let indexed = std::process::Command::new("git")
+        .arg("-C")
+        .arg(tmp.path())
+        .args(["show", ":a.txt"])
+        .output()
+        .unwrap();
+    assert!(indexed.status.success());
+    assert_eq!(indexed.stdout, b"one\nchanged");
+    block_on(driver.unstage_patch(&id, &patch)).unwrap();
+    block_on(driver.discard_patch(&id, &patch)).unwrap();
+    assert_eq!(
+        std::fs::read(tmp.path().join("a.txt")).unwrap(),
+        b"one\ntwo"
+    );
+    assert!(block_on(driver.status(&id)).unwrap().files.is_empty());
+}
+
+/// 仅改变末尾换行也必须保留删除行和新增行的区别。
+#[test]
+fn patch_preserves_a_new_final_newline() {
+    let (driver, id, tmp) = setup();
+    commit_file(&driver, &id, tmp.path(), "a.txt", "one\ntwo", "base");
+    write(tmp.path(), "a.txt", "one\ntwo\n");
+    let diff = block_on(driver.diff_file(&id, "a.txt", DiffKind::WorkingTreeVsIndex)).unwrap();
+    let marked = diff
+        .hunks
+        .iter()
+        .flat_map(|hunk| &hunk.lines)
+        .filter(|line| line.no_newline)
+        .map(|line| line.kind)
+        .collect::<Vec<_>>();
+    assert_eq!(marked, [operlith_domain::entities::DiffLineKind::Delete]);
+    let output = std::process::Command::new("git")
+        .arg("-C")
+        .arg(tmp.path())
+        .args(["diff", "--", "a.txt"])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let patch = String::from_utf8(output.stdout).unwrap();
+    block_on(driver.stage_patch(&id, &patch)).unwrap();
+    let indexed = std::process::Command::new("git")
+        .arg("-C")
+        .arg(tmp.path())
+        .args(["show", ":a.txt"])
+        .output()
+        .unwrap();
+    assert!(indexed.status.success());
+    assert_eq!(indexed.stdout, b"one\ntwo\n");
+    block_on(driver.unstage_patch(&id, &patch)).unwrap();
+    block_on(driver.discard_patch(&id, &patch)).unwrap();
+    assert_eq!(
+        std::fs::read(tmp.path().join("a.txt")).unwrap(),
+        b"one\ntwo"
+    );
+}
+
 /// 行级 unstage：从暂存区撤回选中行
 #[test]
 fn line_level_partial_unstage() {

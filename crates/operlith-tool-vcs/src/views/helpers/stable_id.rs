@@ -48,6 +48,7 @@ pub(crate) fn stable_hunk_key(diff: &FileDiff, hunk_idx: usize) -> Option<String
         line.old_lineno.hash(&mut hasher);
         line.new_lineno.hash(&mut hasher);
         line.text.hash(&mut hasher);
+        line.no_newline.hash(&mut hasher);
     }
     Some(format!("{:016x}", hasher.finish()))
 }
@@ -193,6 +194,7 @@ mod tests {
             new_lines: 1,
             heading: None,
             lines: vec![operlith_domain::entities::DiffLine {
+                no_newline: false,
                 kind: operlith_domain::entities::DiffLineKind::Add,
                 old_lineno: None,
                 new_lineno: Some(old_start),
@@ -226,6 +228,38 @@ mod tests {
     }
 
     #[test]
+    fn hunk_key_rejects_previous_newline_state() {
+        let mut diff = operlith_domain::entities::FileDiff {
+            path: "src/lib.rs".into(),
+            old_path: None,
+            change_kind: operlith_domain::entities::FileChangeKind::Modified,
+            binary: false,
+            old_mode: None,
+            new_mode: None,
+            hunks: vec![operlith_domain::entities::Hunk {
+                old_start: 1,
+                old_lines: 0,
+                new_start: 1,
+                new_lines: 1,
+                heading: None,
+                lines: vec![operlith_domain::entities::DiffLine {
+                    kind: operlith_domain::entities::DiffLineKind::Add,
+                    old_lineno: None,
+                    new_lineno: Some(1),
+                    text: "line".into(),
+                    no_newline: false,
+                }],
+            }],
+        };
+        let old_key = stable_hunk_key(&diff, 0).unwrap_or_default();
+        assert_eq!(find_hunk_index_by_key(&diff, &old_key), Some(0));
+        diff.hunks[0].lines[0].no_newline = true;
+        assert_eq!(find_hunk_index_by_key(&diff, &old_key), None);
+        let new_key = stable_hunk_key(&diff, 0).unwrap_or_default();
+        assert_eq!(find_hunk_index_by_key(&diff, &new_key), Some(0));
+    }
+
+    #[test]
     fn file_element_id_separates_change_groups() {
         assert_ne!(
             stable_file_element_id("row", GroupKind::Staged, "src/lib.rs"),
@@ -246,6 +280,7 @@ mod tests {
             new_lines: 1,
             heading: None,
             lines: vec![operlith_domain::entities::DiffLine {
+                no_newline: false,
                 kind: operlith_domain::entities::DiffLineKind::Context,
                 old_lineno: Some(old_start),
                 new_lineno: Some(old_start),

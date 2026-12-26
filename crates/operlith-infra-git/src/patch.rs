@@ -11,14 +11,7 @@ pub fn stage(repo_path: &Path, patch: &str) -> Result<()> {
     validate_patch(patch)?;
     run_git_stdin(
         repo_path,
-        &[
-            "apply",
-            "--cached",
-            "--recount",
-            "--unidiff-zero",
-            "--inaccurate-eof",
-            "-",
-        ],
+        &["apply", "--cached", "--recount", "--unidiff-zero", "-"],
         patch,
     )
 }
@@ -34,7 +27,6 @@ pub fn unstage(repo_path: &Path, patch: &str) -> Result<()> {
             "--reverse",
             "--recount",
             "--unidiff-zero",
-            "--inaccurate-eof",
             "-",
         ],
         patch,
@@ -46,14 +38,7 @@ pub fn discard(repo_path: &Path, patch: &str) -> Result<()> {
     validate_patch(patch)?;
     run_git_stdin(
         repo_path,
-        &[
-            "apply",
-            "--reverse",
-            "--recount",
-            "--unidiff-zero",
-            "--inaccurate-eof",
-            "-",
-        ],
+        &["apply", "--reverse", "--recount", "--unidiff-zero", "-"],
         patch,
     )
 }
