@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="text-scale" content="scale"><title>Operlith · V0.5 portrait review</title>
+<style>
+:root{--bg:#f3f6f5;--surface:#fcfdfc;--raised:#fff;--line:#dbe3df;--ink:#172f32;--muted:#607577;--teal:#087964;--accent:#006b58;--soft:#e1f3ec;--selected:#d4eee4;--nav:#132c31;--navtext:#d3e1df;--navactive:#2c514c;--green:#08784a;--red:#a73b42;--blue:#3565a4;--add:#e3f4e9;--del:#fbe9e8;--row:38px;--pad:20px;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;line-height:1.5;color:var(--ink);background:var(--bg)}
+*{box-sizing:border-box}body{margin:0}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;background:transparent;border:1px solid transparent;border-radius:6px;padding:6px 10px;text-align:left}button:hover{background:var(--soft)}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #168d75;outline-offset:2px}button:disabled{opacity:.45;cursor:not-allowed}button.primary{background:var(--accent);color:#fff;font-weight:600;border-color:var(--accent)}button.primary:hover{filter:brightness(1.12)}button.outline,select,input{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:6px 9px}button.pill{border:1px solid var(--line);background:var(--surface)}button[aria-pressed=true]{background:var(--selected);border:1px solid var(--teal);color:var(--ink)}.icon{width:18px;height:18px;vertical-align:middle;flex-shrink:0;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.brand-icon{width:32px;height:32px}.shell{min-height:100dvh;display:grid;grid-template-rows:auto 1fr auto}.top{display:flex;align-items:center;gap:18px;padding:10px 18px;background:var(--nav);color:var(--navtext);border-bottom:1px solid #355359;flex-wrap:wrap}.brand{display:flex;align-items:center;gap:9px;font-size:1.25rem;font-weight:650;color:#f1f8f5;letter-spacing:-.5px}.work{font-weight:600;border-left:1px solid #476060;padding-left:18px}.work small{display:block;font-weight:400;color:#a9c4bf;font-size:0.6875rem}.sample{font-size:0.6875rem;font-weight:600;letter-spacing:.6px;color:#9ee6c6;border:1px solid #477b68;border-radius:20px;padding:4px 9px;text-transform:uppercase;white-space:normal}.tools{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.tools button{color:#e0eeea;border-color:#3e5b5e;font-size:0.75rem}.tools button:hover{background:#294b4f}.tools button[aria-pressed=true]{background:#346052;border-color:#72c6ac;color:#fff}.body{display:grid;grid-template-columns:152px minmax(160px,206px) minmax(0,1fr) minmax(210px,252px);min-width:0;min-height:0}.nav{background:var(--nav);color:var(--navtext);padding:18px 10px;display:flex;flex-direction:column;gap:4px}.nav-label{font-size:0.625rem;letter-spacing:1.4px;color:#9fb7b2;font-weight:600;padding:0 10px 10px}.nav button{display:flex;align-items:center;gap:10px;color:inherit;width:100%;font-size:0.8125rem;border-radius:7px;padding:9px 10px}.nav button:hover{background:#28474a}.nav button[aria-current=page]{background:#285049;color:#e8fff5;box-shadow:inset 3px 0 #70e1b8}.nav-foot{margin-top:auto;font-size:0.6875rem;line-height:1.6;color:#a9c4bf;padding:12px 10px;border-top:1px solid #304d50}.resource{background:var(--bg);border-right:1px solid var(--line);padding:16px 10px;min-width:0}.panel-title{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:0.6875rem;letter-spacing:.9px;text-transform:uppercase;font-weight:700;color:var(--muted);padding:4px 8px 14px}.resource button{display:flex;gap:8px;align-items:center;width:100%;min-width:0;overflow-wrap:anywhere;padding:7px 9px;font-weight:500}.resource button[aria-pressed=true]{background:var(--selected);border-color:transparent;border-left:2px solid var(--teal);border-radius:5px}.tree-child{padding-left:23px!important}.tree-sub{padding-left:37px!important}.tree small{display:block;color:var(--muted);font-size:0.6875rem}.hint{font-size:0.75rem;color:var(--muted);margin:16px 8px;line-height:1.6}.main{min-width:0;background:var(--surface);padding:var(--pad)}.heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:18px}.eyebrow{color:var(--muted);font-size:0.6875rem;text-transform:uppercase;letter-spacing:1.1px;font-weight:650;margin-bottom:5px}.heading h1{font-size:1.5625rem;letter-spacing:-.8px;font-weight:650;margin:0 0 6px;line-height:1.2}.crumb{font-size:0.75rem;color:var(--muted);display:flex;align-items:center;gap:8px;flex-wrap:wrap}.heading .actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-top:10px}.card{border:1px solid var(--line);border-radius:8px;background:var(--raised);overflow:hidden;min-width:0}.card-head{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-weight:650}.card-head small{font-weight:400;color:var(--muted)}.chip{display:inline-flex;align-items:center;border-radius:4px;padding:2px 7px;line-height:1.5;background:var(--bg);color:var(--muted);font-size:0.6875rem;font-weight:600;border:1px solid var(--line);white-space:normal}.chip.good{background:var(--soft);border-color:transparent;color:var(--green)}.chip.bad{background:var(--del);color:var(--red);border-color:transparent}.chip.info{background:var(--bg);color:var(--blue)}.stat{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:0.75rem;color:var(--muted)}.num{font-variant-numeric:tabular-nums}.positive{color:var(--green)}.negative{color:var(--red)}.gitgrid{display:grid;grid-template-columns:minmax(148px,205px) minmax(0,1fr);gap:12px}.filelist{padding:6px}.filelist button{display:flex;align-items:center;gap:6px;justify-content:space-between;width:100%;font-size:0.75rem;padding:7px;overflow-wrap:anywhere;min-height:var(--row)}.filelist .group{font-size:0.625rem;color:var(--muted);font-weight:700;letter-spacing:.9px;text-transform:uppercase;margin:12px 6px 5px}.filelist button[aria-pressed=true]{background:var(--selected);border-color:transparent;border-left:2px solid var(--teal)}.diff{overflow:auto;max-height:60vh;font:0.75rem/1.7 var(--mono);tab-size:2}.diff-line{display:grid;grid-template-columns:32px 26px minmax(0,1fr);min-height:23px;min-width:max-content}.diff-line span{padding:2px 6px;text-align:right;color:var(--muted);border-right:1px solid var(--line)}.diff-line code{padding:2px 9px;white-space:pre}.diff.wrap .diff-line{min-width:0}.diff.wrap code{white-space:pre-wrap;overflow-wrap:anywhere}.diff-line.add{background:var(--add)}.diff-line.del{background:var(--del)}.diff-line.hunk{background:var(--bg);color:var(--muted)}.kw{color:#7653b7}.inspector{min-width:0;background:var(--bg);border-left:1px solid var(--line);padding:16px 13px;overflow-wrap:anywhere}.inspector h2{font-size:0.9375rem;margin:0 0 10px;font-weight:650}.inspector section{padding:13px 1px;border-bottom:1px solid var(--line)}.inspector p{font-size:0.75rem;line-height:1.6;color:var(--muted);margin:8px 0}.kv{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-size:0.75rem;border-bottom:1px solid var(--line)}.kv span:first-child{color:var(--muted)}.kv strong{font-weight:600;text-align:right;overflow-wrap:anywhere;min-width:0}.sql{display:block;width:100%;border:0;background:var(--raised);min-height:130px;resize:vertical;padding:16px;font:0.8125rem/1.75 var(--mono);color:var(--ink)}.actionbar{padding:10px 12px;border-top:1px solid var(--line);display:flex;align-items:center;gap:8px;flex-wrap:wrap}.actionbar .stat{margin-left:auto;font-size:0.6875rem}.tabs{display:flex;gap:12px;margin:16px 0 8px;border-bottom:1px solid var(--line)}.tabs button{border-radius:0;padding:8px 10px;color:var(--muted)}.tabs button[aria-selected=true]{border-bottom:2px solid var(--teal);font-weight:650;color:var(--ink)}.table-scroll{overflow:auto;max-width:100%}table{border-collapse:collapse;width:100%;font-size:0.75rem;text-align:left;font-variant-numeric:tabular-nums}th{padding:9px 12px;background:var(--bg);color:var(--muted);font-weight:600;font-size:0.6875rem;white-space:nowrap;position:sticky;top:0}td{padding:5px 12px;border-top:1px solid var(--line);height:var(--row)}td button{line-height:1.3;padding:2px 0;color:inherit;font-weight:600;width:100%}tr.selected{background:var(--selected);box-shadow:inset 2px 0 var(--teal)}tr:hover{background:var(--soft)}.pager{padding:10px 12px;display:flex;gap:8px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);font-size:0.75rem;color:var(--muted);flex-wrap:wrap}.pager div{display:flex;align-items:center;gap:5px;flex-wrap:wrap}.metrics{display:grid;grid-template-columns:repeat(4,minmax(110px,1fr));gap:9px;margin-bottom:14px}.metric{background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:13px;min-width:0}.metric label{font-size:0.6875rem;display:block;color:var(--muted);font-weight:600}.metric strong{font-size:1.3125rem;letter-spacing:-.6px;display:block;margin:6px 0;line-height:1.2}.metric small{font-size:0.6875rem;color:var(--muted)}.chart{padding:14px 10px 6px}.chart svg{width:100%;height:auto;display:block}.filterbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:14px 0 8px;flex-wrap:wrap}.filterbar input{min-width:0;max-width:100%}.empty{padding:24px;text-align:center;color:var(--muted)}.footer{padding:7px 18px;border-top:1px solid var(--line);background:var(--bg);display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:0.6875rem;flex-wrap:wrap}.footer strong{color:var(--ink)}.resource button.mobile-control{display:none}.summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.summary-card{padding:18px;border:1px solid var(--line);border-radius:8px;background:var(--raised);min-width:0}.summary-card h2{font-size:1.0rem;margin:0 0 6px}.summary-card p{color:var(--muted);font-size:0.8125rem}.status-note{color:var(--muted);font-size:0.75rem;padding:12px;border-top:1px solid var(--line)}.compact{--row:28px;--pad:14px}.compact .filelist button{padding:4px 7px}.compact .heading{margin-bottom:12px}.compact td{padding:3px 10px}.compact .resource button{padding-top:4px;padding-bottom:4px}.compact .card-head{padding:7px 10px}.compact .metric{padding:9px}.dark{--bg:#15292c;--surface:#192f31;--raised:#20373a;--line:#355053;--ink:#ecf4f1;--muted:#a5bcb8;--teal:#64d7ad;--accent:#107d66;--soft:#2b4c46;--selected:#2a5148;--nav:#102327;--navtext:#d1e2df;--green:#9ce5b8;--red:#ffaaa9;--blue:#a3c8ff;--add:#244b3c;--del:#543637}.dark .kw{color:#c5a6ff}.dark .brand{color:#eafbf4}
+@media(max-width:1150px){.body{grid-template-columns:70px minmax(148px,185px) minmax(0,1fr) minmax(180px,215px)}.nav{padding:14px 6px}.nav button{flex-direction:column;gap:3px;text-align:center;font-size:0.625rem;padding:8px 4px}.nav-label,.nav-foot{display:none}.gitgrid{grid-template-columns:minmax(130px,170px) minmax(0,1fr)}.metrics{grid-template-columns:repeat(2,minmax(100px,1fr))}}
+@media(max-width:900px){.body{grid-template-columns:68px minmax(140px,180px) minmax(0,1fr)}.inspector{grid-column:3;grid-row:2;border-left:0;border-top:1px solid var(--line)}.nav,.resource{grid-row:1/3}.heading h1{font-size:1.375rem}}
+@media(max-width:650px){.top{padding:9px 12px;gap:9px}.brand{font-size:1.0625rem}.work{padding-left:8px}.tools{margin-left:0;width:100%}.body{display:block}.nav{flex-direction:row;overflow-x:auto;padding:6px;gap:2px}.nav button{flex:1;min-width:52px;font-size:0.625rem;padding:5px 2px}.resource{border-right:0;border-bottom:1px solid var(--line);padding:8px 12px}.resource .tree,.resource .hint{display:none}.resource.open .tree,.resource.open .hint{display:block}.panel-title{padding:2px 0}.resource button.mobile-control{display:inline-block;width:auto}.main{padding:14px}.gitgrid,.summary-grid{grid-template-columns:1fr}.filelist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.filelist .group{grid-column:1/-1;margin:4px 6px}.inspector{padding:14px;border-top:1px solid var(--line)}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.heading .actions{padding-top:0}.diff{max-height:340px}.footer{padding:7px 12px}.sample{font-size:0.625rem}.tool-label{display:none}.heading h1{font-size:1.3125rem}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* V0.3: readable, native-workstation-inspired surfaces; retain all existing state and routes. */
+:root{
+ --bg:#f1f4f2;--surface:#fbfcfb;--raised:#fff;--line:#d9e2dd;--ink:#172b2d;--muted:#506a68;
+ --nav:#142c2e;--navtext:#d0dfda;--teal:#08735e;--accent:#006b58;--soft:#e7f3ed;--selected:#d9eee4;
+ --row:36px;--pad:16px;--nav-width:132px;--resource-width:180px;--inspector-width:228px;
+ font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.45;
+}
+body{font-size:.875rem}
+.dark{--bg:#172a2b;--surface:#1b3031;--raised:#203738;--line:#3b5351;--ink:#e7f0ec;--muted:#afc5be;--nav:#112527;--navtext:#d3e5dd;--selected:#2d5348;--soft:#294842;--teal:#78d7b4}
+.top{gap:12px;padding:6px 12px;min-height:46px}
+.brand{font-size:1.125rem;letter-spacing:-.03em;gap:5px}.brand-icon{width:31px;height:31px}
+.work{padding-inline-start:12px;font-size:.8rem;line-height:1.25}.work small{font-size:.67rem;margin-top:2px}
+.sample{font-size:.65rem;letter-spacing:.07em;padding:3px 8px;white-space:normal}.tools{gap:5px}.tools button{font-size:.75rem;padding:5px 8px}
+.nav{padding:12px 6px;gap:3px}.nav-label{padding:6px 9px 10px;font-size:.625rem}.nav button{font-size:.8125rem;padding:8px 8px;gap:8px}.nav button[aria-current=page]{box-shadow:inset 2px 0 #72e3ba}
+.nav-foot{font-size:.67rem;line-height:1.6;padding:8px 6px}
+.resource{padding:12px 8px}.resource button{font-size:.8125rem;line-height:1.4;padding:6px 7px}.panel-title{font-size:.6875rem;padding:3px 7px 11px;letter-spacing:.07em}
+.hint{font-size:.6875rem;line-height:1.5;margin:14px 6px}.tree-sub{padding-inline-start:24px!important}
+.heading{margin-bottom:12px;gap:8px}.heading h1{font-size:1.5rem;line-height:1.25;letter-spacing:-.045em;margin-bottom:2px}
+.heading .eyebrow{font-size:.625rem;letter-spacing:.1em;margin-bottom:3px}.crumb{font-size:.75rem;gap:6px}.heading .actions{padding-top:6px}
+.card{border-radius:6px}.card-head{padding:8px 10px;font-size:.8125rem;min-height:35px}.card-head>span{min-inline-size:0;overflow-wrap:anywhere}
+.card-head .chip{margin-left:4px}.card-head button{font-size:.75rem}.chip{font-size:.6875rem;display:inline-flex;line-height:1.4;padding:2px 6px}
+button.primary{font-size:.8125rem;padding:6px 10px}.filelist{padding:5px}.filelist .group{font-size:.625rem;margin:10px 5px 3px}
+.filelist button{font-size:.75rem;padding:5px 7px;line-height:1.5;gap:4px}.filelist button>span{display:flex;align-items:flex-start;min-width:0;gap:5px;overflow-wrap:anywhere}.filelist button>span .icon{width:14px;height:14px;margin-top:2px}
+.diff{font-size:.8125rem;line-height:1.55}.diff-line{min-height:22px;grid-template-columns:34px 25px minmax(0,1fr)}.diff-line code{padding:2px 8px}.diff-line span{padding:2px 5px}
+.inspector{padding:12px 11px}.inspector section{padding:10px 0}.inspector h2{font-size:.875rem;margin:0 0 7px}.inspector p{font-size:.75rem;line-height:1.45;margin:5px 0}.inspector .kv{font-size:.75rem;padding:5px 0;gap:8px}.kv strong{font-weight:600;min-width:0}.kv span:first-child{min-width:0}
+.inspector .security-brief{padding:9px 0}.security-brief .kv{border:0;padding:4px 0}
+.actionbar{padding:7px 9px}.sql{min-height:6.5625rem;padding:9px 12px;font-size:.8125rem;line-height:1.55;resize:vertical}
+.tabs{margin:10px 0 6px;gap:5px}.tabs button{font-size:.8125rem;padding:6px 10px}
+.table-scroll{overscroll-behavior:contain;scrollbar-gutter:stable;min-inline-size:0;overflow:auto;outline-offset:-2px}
+.table-scroll:focus-visible{outline:2px solid var(--teal)}
+table{border-collapse:separate;border-spacing:0;font-size:.8125rem;font-variant-numeric:tabular-nums}
+thead{position:sticky;inset-block-start:0;z-index:2}thead th{position:static;white-space:normal;font-size:.6875rem;padding:7px 10px}
+td{padding:4px 10px;line-height:1.4;min-width:0;overflow-wrap:anywhere}
+tbody th{font-size:.8125rem;font-weight:650;padding:4px 10px;color:var(--ink);height:var(--row);border-top:1px solid var(--line);position:sticky;inset-inline-start:0;z-index:1;background:var(--raised);text-align:left;white-space:normal}
+tbody th button{font-size:inherit;padding:1px 0;line-height:1.4;display:block;width:100%;overflow-wrap:anywhere;font-weight:650}
+tr.selected th{background:var(--selected);box-shadow:inset 2px 0 var(--teal)}tr:hover th{background:var(--soft)}tbody tr.selected:hover th{background:var(--selected)}
+td.amount{text-align:right;font-variant-numeric:tabular-nums}.pager{padding:7px 9px;font-size:.75rem;gap:5px}
+.pager button{padding:4px 8px}.pager select{font-size:.75rem;padding:4px 7px}.metrics{gap:7px;margin-bottom:10px}.metric{padding:10px 11px;border-radius:6px}.metric label{font-size:.6875rem}.metric strong{font-size:1.2rem;margin:4px 0}.metric small{font-size:.6875rem}.chart{padding:8px 9px 4px}.filterbar{margin:10px 0 6px;gap:6px}.filterbar input,.filterbar select{font-size:.8125rem;padding:5px 8px}
+.footer{padding:5px 12px;font-size:.6875rem;border-top:1px solid var(--line);align-items:center}
+.status-note{padding:8px 10px;font-size:.6875rem}.summary-card{padding:12px;border-radius:6px}
+.compact{--row:29px;--pad:12px}.compact .heading{margin-bottom:9px}.compact .resource button{padding-top:4px;padding-bottom:4px}.compact td,.compact tbody th{padding:3px 8px}.compact .card-head{padding:6px 8px}.compact .metric{padding:7px 9px}.compact .inspector section{padding:7px 0}.compact .inspector p{margin:4px 0}
+@media (min-width:56.3125em) and (min-height:37.5em){
+ .shell{block-size:100dvh;min-block-size:0;grid-template-rows:auto minmax(0,1fr) auto}
+ .body{grid-template-columns:var(--nav-width) var(--resource-width) minmax(0,1fr) var(--inspector-width);min-block-size:0;grid-template-rows:minmax(0,1fr)}
+ .body>nav,.resource,.main,.inspector{grid-column:auto;grid-row:auto;min-block-size:0;overflow:auto;overscroll-behavior:contain}
+ .resource,.inspector,.main{scrollbar-gutter:stable}
+ .main{display:flex;flex-direction:column;gap:0}
+ .main .heading,.main .metrics,.main .filterbar,.main .tabs,.main .query-card,.main .trend-card{flex:0 0 auto}
+ .gitgrid{flex:1;min-block-size:180px;grid-template-columns:minmax(9.25rem,174px) minmax(0,1fr);gap:8px;margin-bottom:0}
+ .gitgrid .card{display:flex;flex-direction:column;min-block-size:0;overflow:auto}
+ .gitgrid .diff{max-height:none;flex:1;min-block-size:0;overflow:auto;overscroll-behavior:contain}
+ .results-card,.process-card{display:flex;flex-direction:column;flex:1;min-block-size:132px;overflow:visible}
+ .results-card .table-scroll,.process-card .table-scroll{flex:1;min-block-size:0;max-block-size:none}
+ .results-card .pager{flex:0 0 auto}
+ .chart svg{max-height:168px}
+}
+@media(min-width:56.3125em) and (max-width:72em){
+ :root{--nav-width:68px;--resource-width:156px;--inspector-width:202px}
+ .nav button{flex-direction:column;text-align:center;gap:4px;padding:6px 3px;font-size:.6875rem}
+ .nav-label,.nav-foot{display:none}
+ .gitgrid{grid-template-columns:minmax(8rem,142px) minmax(0,1fr)}
+ .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:56.25em){.table-scroll{max-block-size:65dvh}.main{padding:14px}.gitgrid{grid-template-columns:minmax(130px,166px) minmax(0,1fr)}}
+@media(max-width:40.625em){
+ .top{padding:8px;gap:6px}.tools{gap:5px}.tools button{padding:6px 8px}.sample{max-width:100%;font-size:.625rem}
+ .nav{display:flex;flex-direction:row;flex-wrap:wrap;padding:5px;gap:3px}.nav button{flex:1;min-width:3.3rem;font-size:.625rem;min-height:42px}
+ .resource{padding:8px 12px}.resource button.mobile-control{min-height:36px;font-size:.75rem}.main{padding:12px}.inspector{padding:12px}
+ .gitgrid,.summary-grid{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.heading h1{font-size:1.35rem}
+ .table-scroll{max-block-size:55dvh} .table-scroll table{min-inline-size:100%}
+ .filelist button{min-height:36px}.footer{padding:7px 10px}
+}
+@media (max-width:23em){.metrics{grid-template-columns:1fr}.tools{width:100%}}
+@media (forced-colors:active){button[aria-pressed=true],button[aria-current=page],tr.selected{outline:2px solid Highlight;outline-offset:-2px}}
+
+/* At enlarged text or very narrow space, abandon dense column comparison instead of breaking numeric identities. */
+.table-scroll{container-type:inline-size;container-name:result}
+tbody th button{word-break:normal}
+td.amount{white-space:nowrap}
+@container result (max-width:22rem){
+ table,table thead,table tbody,table tr,table th,table td{display:block;min-inline-size:0;width:auto;max-inline-size:100%}
+ table thead{display:none}
+ table tbody tr{padding:0 0 .35rem;border-bottom:1px solid var(--line)}
+ table tbody th{position:sticky;inset-block-start:0;inset-inline-start:auto;z-index:1;padding:.35rem .6rem;min-block-size:0;height:auto;background:var(--bg)}
+ table tbody th button{font-weight:700;display:block;text-align:start}
+ table tbody td{display:flex;justify-content:space-between;align-items:flex-start;gap:.5rem;padding:.25rem .6rem;border:0;white-space:normal;text-align:end;height:auto;overflow-wrap:anywhere}
+ table tbody td::before{font-size:.75rem;color:var(--muted);font-weight:600;text-align:start;flex:0 1 45%;min-inline-size:0;}
+ .data-grid td:nth-child(2)::before{content:"Customer"}
+ .data-grid td:nth-child(3)::before{content:"Total cents"}
+ .data-grid td:nth-child(4)::before{content:"Status"}
+ .proc-grid td:nth-child(2)::before{content:"PID"}
+ .proc-grid td:nth-child(3)::before{content:"CPU %"}
+ .proc-grid td:nth-child(4)::before{content:"RSS MiB"}
+ .data-grid td.amount{white-space:normal}
+ table tbody td.empty{display:block}
+}
+@media (min-width:56.3125em) and (min-height:37.5em){
+ .focus-mode .body{grid-template-columns:var(--nav-width) minmax(0,1fr)}
+ .focus-mode .resource,.focus-mode .inspector{display:none}
+}
+@media (max-width:56.25em),(max-height:37.4375em){#focusMode{display:none}}
+.sql[hidden]{display:none!important}/* V0.4: resource-first workflow + settings, preserve V0.3 design tokens and core slices. */
+.body.wide-route{grid-template-columns:var(--nav-width) minmax(0,1fr) var(--inspector-width)}
+.body.wide-route>.resource{display:none}
+.body.wide-route>.main{grid-column:2}
+.body.wide-route>.inspector{grid-column:3}
+.nav .nav-label.secondary{margin-top:12px;border-top:1px solid #355359;padding-top:12px}
+.nav .nav-foot{margin-top:auto}
+.page-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.flow-line{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:14px;font-size:.8rem;color:var(--muted)}
+.flow-line b{display:inline-grid;place-items:center;background:var(--soft);color:var(--teal);border-radius:999px;width:25px;height:25px;margin-right:5px}
+.resource-list{display:grid;gap:7px}
+.resource-item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:12px;gap:10px;border:1px solid var(--line);border-radius:7px;background:var(--raised)}
+.resource-item.selected-resource{border-left:3px solid var(--teal);background:var(--soft)}
+.resource-item h3{font-size:.9rem;margin:0}
+.resource-item p{font-size:.77rem;color:var(--muted);margin:4px 0}
+.resource-item .action-slot{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.primary-resource{border:1px solid var(--line);background:var(--raised);border-left:3px solid var(--teal);border-radius:8px;padding:15px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+.primary-resource h2{font-size:1.13rem;margin:3px 0}
+.primary-resource p{margin:4px 0;font-size:.8rem;color:var(--muted)}
+.workspace-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+.stack{display:grid;gap:11px}
+.form-card{padding:15px}
+.form-card h2,.section-head{font-size:1rem;margin:0 0 10px}
+.field{display:grid;grid-template-columns:minmax(0,.65fr) minmax(0,1fr);gap:10px;align-items:start;padding:8px 0;border-top:1px solid var(--line)}
+.field:first-of-type{border-top:0}
+.field label{font-weight:550;font-size:.8rem;line-height:1.45}
+.field small{display:block;color:var(--muted);font-size:.72rem}
+.field input,.field select{min-width:0;max-width:100%;width:100%}
+.field .option-group{display:flex;flex-wrap:wrap;gap:6px}
+.field .option-group button{font-size:.75rem}
+.field .option-group .active-option{background:var(--selected);border-color:var(--teal)}
+.note{padding:10px 12px;border-radius:6px;background:var(--bg);border:1px solid var(--line);font-size:.8rem;color:var(--muted);margin:10px 0}
+.note.warn{border-inline-start:3px solid var(--red)}
+.details-card{border:1px solid var(--line);border-radius:7px;background:var(--raised);padding:10px 12px;margin-top:12px}
+.details-card summary{cursor:pointer;font-weight:650;font-size:.82rem}
+.details-card p{font-size:.77rem;color:var(--muted)}
+.planned-list{display:grid;gap:5px;margin-top:10px}
+.planned-item{padding:7px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:.8rem}
+.planned-item small{color:var(--muted)}
+.settings-nav{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}
+.settings-nav button[aria-selected=true]{background:var(--selected);border-color:var(--teal)}
+.settings-panel .form-card{max-width:850px}
+.activity-item{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;border-bottom:1px solid var(--line);padding:10px 12px;text-align:left;border-radius:0}
+.activity-item:last-child{border-bottom:0}
+.activity-item small{display:block;color:var(--muted)}
+.activity-item strong{font-size:.82rem;overflow-wrap:anywhere}
+.activity-item .chip{align-self:center}
+.resource .tree button[data-tree]:disabled{opacity:.75;color:var(--muted)}
+.resource .tree button[data-tree]:disabled:after{content:"Planned";font-size:.6rem;margin-inline-start:auto}
+.security-badge{font-weight:650;margin-bottom:8px}
+@media(min-width:56.3125em) and (min-height:37.5em){.focus-mode .body.wide-route{grid-template-columns:var(--nav-width) minmax(0,1fr)}.focus-mode .body.wide-route>.main{grid-column:2}}
+@media(max-width:72em){.body.wide-route{grid-template-columns:var(--nav-width) minmax(0,1fr) var(--inspector-width)}}
+@media(max-width:56.25em){.body.wide-route{grid-template-columns:68px minmax(0,1fr)}.body.wide-route>.main{grid-column:2;grid-row:1}.body.wide-route>.nav{grid-row:1/3}.body.wide-route>.inspector{grid-column:2;grid-row:2}}
+@media(max-width:40.625em){.body.wide-route{display:block}.workspace-grid,.resource-item{grid-template-columns:minmax(0,1fr)}.resource-item .action-slot{justify-content:flex-start}.field{grid-template-columns:minmax(0,1fr);gap:5px}.nav{overflow-x:auto}.nav button{min-width:52px}.summary-grid{grid-template-columns:1fr}}
+
+.inspector .kv{gap:7px}.inspector .kv>span:first-child{flex:0 0 38%;overflow-wrap:normal;min-inline-size:0}.inspector .kv>strong{flex:1;overflow-wrap:anywhere}
+.field>.chip{justify-self:start;max-width:100%}
+@media(max-width:40.625em){.nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}.nav button{min-width:0;min-height:44px;width:100%;overflow-wrap:anywhere}.nav-label,.nav-foot{display:none}}
+@media(max-width:23em){.nav{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* V0.5 portrait adaptation. Desktop rules and domain logic are untouched. */
+.mobile-context,.mobile-detail-return{display:none}
+@media(max-width:650px){
+ :root{--pad:12px}
+ .shell{min-width:0}
+ .top{padding:8px 10px;gap:6px 10px}
+ .brand{font-size:1.05rem;min-width:0;overflow-wrap:break-word}
+ .work{min-width:0;max-width:100%;padding-inline-start:8px;overflow-wrap:break-word}
+ .sample{font-size:.69rem;white-space:normal;max-width:100%;overflow-wrap:break-word}
+ .tools{width:100%;gap:5px;flex-wrap:wrap}
+ .tools button{min-height:44px;min-width:44px;padding:.45rem .6rem;font-size:.78rem}
+ .body,.body.wide-route{display:block;min-width:0}
+ .nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(4.3rem,calc((100% - 12px)/4))),1fr));gap:4px;padding:6px;overflow:visible}
+ .nav button{min-width:0;width:100%;min-height:48px;flex-direction:column;align-items:center;justify-content:center;padding:5px 3px;gap:3px;font-size:.76rem;line-height:1.3;white-space:normal;overflow-wrap:normal;word-break:normal}
+ .nav button span{white-space:nowrap;word-break:normal;overflow-wrap:normal}
+ .nav button .icon{width:18px;height:18px}
+ .nav-label,.nav-foot{display:none}
+ .mobile-context{position:sticky;z-index:8;top:0;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 10px;border-bottom:1px solid var(--line);background:var(--bg);flex-wrap:wrap}
+ .mobile-context .context-title{flex:1 1 6rem;color:var(--muted);font-size:.75rem;min-width:0;overflow-wrap:normal;font-weight:650}
+ .mobile-context button{min-height:44px;min-width:44px;font-size:.78rem;padding:.4rem .6rem;flex:0 1 auto}
+ .body.wide-route #mobileResources{display:none}
+ .body>.resource,.body>.inspector{display:none}
+ .body.mobile-resource-open:not(.wide-route)>.resource{display:block;scroll-margin-top:70px}
+ .body.mobile-inspector-open>.inspector{display:block;scroll-margin-top:70px}
+ .resource{border-right:0;border-bottom:1px solid var(--line);padding:10px}
+ .resource .tree,.resource .hint{display:block!important}
+ .resource button.mobile-control{display:none}
+ .resource button[data-tree]{min-height:44px;white-space:normal;overflow-wrap:anywhere;line-height:1.4}
+ .resource .panel-title{padding:4px 2px 9px}
+ .main{min-width:0;max-width:100%;padding:12px;display:block;overflow:visible}
+ .heading{gap:8px;align-items:flex-start;margin-bottom:12px}
+ .heading h1{font-size:1.35rem;line-height:1.25;overflow-wrap:break-word}
+ .heading .actions,.page-actions{width:100%;gap:7px;align-items:stretch}
+ .heading .actions:empty,.page-actions:empty{display:none}
+ .heading .actions button,.page-actions button{flex:0 1 auto;max-width:100%;white-space:normal}
+ .crumb{min-width:0;overflow-wrap:anywhere;line-height:1.5}
+ .card,.summary-card,.resource-item,.form-card,.primary-resource,.workspace-grid,.field,.activity-item,.settings-panel{min-width:0;max-width:100%;overflow-wrap:anywhere}
+ .metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,8.4rem),1fr));gap:8px}
+ .metric{min-width:0;padding:.65rem}
+ .metric strong{font-size:1.16rem;word-break:normal}
+ .gitgrid,.workspace-grid,.summary-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+ .gitgrid .card,.results-card,.process-card{min-width:0;max-width:100%;overflow:visible}
+ .filelist{display:block;padding:5px}
+ .filelist .group{margin:7px 5px 3px}
+ .filelist button{min-height:44px;display:flex;align-items:center;gap:7px;white-space:normal;overflow-wrap:anywhere;text-align:start}
+ .filelist button>span{flex:1;min-width:0;overflow-wrap:anywhere}
+ .filelist button strong{flex:none}
+ .diff{max-height:none;min-block-size:0;overflow-x:auto;overflow-y:visible}
+ .diff-line{grid-template-columns:minmax(1.5rem,auto) minmax(1.25rem,auto) minmax(0,1fr);min-height:0;line-height:1.6}
+ .diff-line code{padding:.3rem .45rem}
+ .diff.wrap code{white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal}
+ .diff:not(.wrap) .diff-line{min-width:max-content}
+ .diff:not(.wrap) .diff-line code{white-space:pre}
+ .diff-line span{padding:.25rem .35rem}
+ .sql{min-width:0;max-width:100%;min-height:10rem;resize:vertical;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;padding:.75rem;font-size:.85rem;line-height:1.65}
+ .query-card .actionbar,.pager,.filterbar{gap:7px;align-items:center}
+ .query-card .actionbar .stat{margin-left:0;flex:1 1 100%}
+ .query-card .actionbar button{flex:1 1 auto}
+ .table-scroll{container-type:normal;max-height:none;max-block-size:none;overflow:visible;min-width:0}
+ .data-grid,.proc-grid,.data-grid tbody,.proc-grid tbody,.data-grid tr,.proc-grid tr,.data-grid th,.proc-grid th,.data-grid td,.proc-grid td{display:block;min-width:0;width:auto;max-width:100%;position:static}
+ .data-grid thead,.proc-grid thead{display:none}
+ .data-grid tbody tr,.proc-grid tbody tr{padding:0 0 .35rem;border-bottom:1px solid var(--line);margin:0}
+ .data-grid tbody th,.proc-grid tbody th{padding:.28rem .6rem;background:var(--bg);position:static;min-height:0;white-space:normal}
+ .data-grid tbody th button,.proc-grid tbody th button{display:block;min-height:44px;min-width:44px;width:100%;padding:.35rem .25rem;white-space:normal;overflow-wrap:anywhere;text-align:start}
+ .data-grid tbody td,.proc-grid tbody td{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.45rem;padding:.32rem .6rem;align-items:start;border:0;height:auto;text-align:end;white-space:normal;overflow-wrap:anywhere}
+ .data-grid tbody td::before,.proc-grid tbody td::before{text-align:start;color:var(--muted);font-size:.75rem;font-weight:600;white-space:normal;overflow-wrap:break-word}
+ .data-grid td:nth-child(2)::before{content:"Customer"}
+ .data-grid td:nth-child(3)::before{content:"Total cents"}
+ .data-grid td:nth-child(4)::before{content:"Status"}
+ .proc-grid td:nth-child(2)::before{content:"PID"}
+ .proc-grid td:nth-child(3)::before{content:"CPU %"}
+ .proc-grid td:nth-child(4)::before{content:"RSS MiB"}
+ .data-grid td.amount{white-space:normal}
+ .data-grid td .chip,.proc-grid td .chip{justify-self:end;max-width:100%}
+ .proc-grid tbody td.empty,.data-grid tbody td.empty{display:block}
+ .pager>span{flex:1 1 100%}
+ .pager div{display:flex;gap:6px;align-items:center;flex-wrap:wrap;max-width:100%}
+ .pager div span{font-size:.78rem}
+ .pager button{min-width:44px;min-height:44px;border-color:var(--line)}
+ .settings-nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.2rem),1fr));gap:6px}
+ .settings-nav button{width:100%;min-height:44px;text-align:center;white-space:normal;overflow-wrap:normal;word-break:normal}
+ .field{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;min-width:0}
+ .field .option-group button{min-height:44px;white-space:normal;overflow-wrap:normal;word-break:normal}
+ .card-head{min-width:0;flex-wrap:wrap;white-space:normal}
+ .card-head input{flex:1 1 100%;min-width:0}
+ .resource-item{grid-template-columns:minmax(0,1fr);gap:8px}
+ .resource-item .action-slot{justify-content:flex-start}
+ .activity-item{grid-template-columns:minmax(0,1fr);align-items:start;gap:5px;min-height:44px}
+ .activity-item>.chip{justify-self:start}
+ .primary-resource{padding:.75rem}
+ .primary-resource>button{width:100%}
+ .flow-line{gap:.5rem;line-height:1.45}
+ .flow-line span{min-width:0}
+ .workspace-grid .page-actions button,.form-card>.primary,.form-card>.outline{max-width:100%}
+ .inspector{padding:12px;border-top:1px solid var(--line);border-left:0;min-width:0}
+ .mobile-detail-return{display:block;width:100%;min-height:44px;border:1px solid var(--line);margin-bottom:12px;text-align:center}
+ .inspector .kv{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:.45rem}
+ .inspector .kv>span:first-child{overflow-wrap:break-word}
+ .inspector .kv>strong{white-space:normal;overflow-wrap:anywhere}
+ .main button,.main select,.main input,.main summary,.resource summary{min-height:44px;max-width:100%;overflow-wrap:break-word}
+ .main summary{display:block;cursor:pointer;line-height:1.5;padding:.35rem 0}
+ .main summary:before{content:"▸ ";font-weight:700}
+ .main details[open]>summary:before{content:"▾ "}
+ .main button:not([data-file]):not([data-row]):not([data-proc]){white-space:normal}
+ .main [role=tab]{min-height:44px}
+ .footer{padding:10px;font-size:.72rem;gap:6px;overflow-wrap:break-word}
+}
+
+</style></head><body><div class="shell"><header class="top"><div class="brand"><svg class="brand-icon" viewBox="0 0 1024 1024" aria-hidden="true"><path d="M552 230H406L230 406V620L333 723L409 647L338 576V450L450 338H552L606 284Z" fill="#F0F6F2"/><path d="M552 230H406L230 406V620L333 723L409 647L338 576V450L450 338H552L606 284Z" transform="rotate(180 512 512)" fill="#65E4BF"/></svg>Operlith</div><div class="work">Atlas <small>Demo workspace</small></div><span class="sample">● Synthetic · Local preview</span><div class="tools"><button id="focusMode" aria-pressed="false" aria-label="Focus mode: hide resource and detail panels">Focus</button><button id="density" aria-pressed="false">Compact</button><button id="theme" aria-pressed="false">Dark</button><button id="refresh">↻ Refresh</button></div></header><div class="body"><nav class="nav" id="nav" aria-label="Workspaces"></nav><div class="mobile-context" aria-label="Workspace panels"><span id="mobileCurrent" class="context-title">Workspace</span><button class="outline" id="mobileResources" aria-controls="resources" aria-expanded="false">Resources</button><button class="outline" id="mobileDetails" aria-controls="inspector" aria-expanded="false">Details</button></div><aside class="resource" id="resources" aria-label="Resources"></aside><main class="main" id="main"></main><aside class="inspector" id="inspector" aria-label="Details"></aside></div><footer class="footer"><span id="status" role="status"><strong>Ready</strong> · Synthetic preview only</span><span>Local only · AI access off · V0.5 portrait review</span></footer></div>
+<script>
+const paths={Home:'M3 10 12 3l9 7v11H3z M9 21v-8h6v8',Develop:'M8 6 2 12l6 6 M16 6l6 6-6 6 M14 3l-4 18',Data:'M4 6c0-5 16-5 16 0s-16 5-16 0v12c0 5 16 5 16 0V6 M4 12c0 5 16 5 16 0',Connect:'M9 3v5 M15 3v5 M6 8h12v4a6 6 0 0 1-12 0z M12 18v4',Observe:'M2 14h4l3-9 5 15 3-9h5',Activity:'M5 5h16 M5 12h16 M5 19h16 M2 5h.1 M2 12h.1 M2 19h.1',folder:'M3 6h7l2 3h9v11H3z',file:'M5 3h9l5 5v13H5z M14 3v5h5',box:'M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10',shield:'M12 2l9 4v6c0 6-9 10-9 10S3 18 3 12V6z M8 12l3 3 5-6',cpu:'M7 7h10v10H7z M9 2v5 M15 2v5 M9 17v5 M15 17v5 M2 9h5 M2 15h5 M17 9h5 M17 15h5',play:'M8 5l12 7-12 7z',pause:'M9 5v14 M15 5v14',stop:'M6 6h12v12H6z',Settings:'M12 8a4 4 0 1 0 .1 0 M12 2v3 M12 19v3 M2 12h3 M19 12h3 M5 5l2 2 M17 17l2 2 M5 19l2-2 M17 7l2-2'};
+const icon=n=>'<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="'+(paths[n]||paths.file)+'"/></svg>';
+const $=id=>document.getElementById(id);
+const files=[['src/service.rs','M',9,1],['src/config.rs','M',4,2],['tests/service_tests.rs','M',6,0],['src/preview.rs','?',12,0]];
+const names=['Acme Retail','Northpeak Labs','Lumen Goods','Rivermark Co.','Cedar Systems','Vale Trading','Orion Supplies','Pinecrest Media','Aster Works','Grove Design','Slate Studio','Nacre Systems'];
+const orders=Array.from({length:100},(_,i)=>({id:1049-i,customer:names[i%names.length],total_cents:[25950,49900,12900,8750,31900,64200,19900,45900][i%8]+Math.floor(i/8)*50,status:i%7===3?'cancelled':i%5===1?'processing':'paid'}));
+const procs=[['atlas-api',4180,12.6,742.3],['database-demo',4219,7.9,2904.7],['build-worker',4367,5.8,1118.2],['editor-demo',4398,3.1,486.5]];
+const sqlDefault='SELECT id, customer, total_cents, status\nFROM orders\nORDER BY id DESC\nLIMIT 100;';
+let route='Home',fileIdx=0,orderId=1049,procId=4367,sql=sqlDefault,page=0,pageSize=10,query='finished',tab='Results',paused=false,filter='',sort='cpu',wrap=false,resourceOpen=false,runToken=0,timer,events=[],editorCollapsed=false;
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const chip=(s,kind='')=>'<span class="chip '+kind+'">'+esc(s)+'</span>';
+const kv=(key,v)=>'<div class="kv"><span>'+esc(key)+'</span><strong>'+v+'</strong></div>';
+function setStatus(s,scope=route){$('status').textContent=s+' · Synthetic preview only';events.unshift({id:++eventSeq,scope,resource:resources.find(r=>r.route===scope)?.title||'Atlas workspace',message:s});if(route==='Activity')renderActivity()}
+function head(title,crumb,action='',eyebrow=route){return '<div class="heading"><div><div class="eyebrow">'+eyebrow+' / Atlas</div><h1>'+title+'</h1><div class="crumb">'+crumb+'</div></div><div class="actions">'+action+'</div></div>'}
+function treeButton(s,n,c='',selected=false){return '<button class="'+c+'" '+(selected?'aria-pressed="true"':'')+' data-tree="'+esc(s)+'">'+icon(n)+ '<span>'+esc(s)+'</span></button>'}
+function security(){return '<section class="security-brief"><h2>'+icon('shield')+' Access</h2>'+kv('Local preview',chip('Read-only','good'))+kv('AI access',chip('OFF'))+'<p>Synthetic data only. No real system operations or AI execution.</p></section>'}
+function diffRows(){let data=fileIdx===0?[[18,' ','impl Service {'],[19,' ','  pub async fn handle(&self, req: Request) -> Result<Response> {'],[20,' ','    let ctx = self.context();'],[21,'-','    let result = process(req, ctx).await;'],[21,'+','    let result = self.process_request(req, ctx).await?;'],[22,'+','    if result.needs_preview() {'],[23,'+','      return Ok(self.preview(result).await);'],[24,'+','    }'],[25,' ','    Ok(result)'],[26,' ','  }'],[39,'+','  async fn process_request(&self, req: Request, ctx: Context)'],[40,'+','    -> Result<Response> {'],[41,'+','    process(req, ctx).await'],[42,'+','  }'],[43,'+','  fn preview(&self, res: Response) -> Response {'],[44,' ','    Response::preview(res)'],[45,' ','  }']]:[[1,' ','// Synthetic demonstration'],[2,'+','fn preview_resource() {'],[3,'+','  // Inspect only. No mutation.'],[4,'+','}']];
+return '<div class="diff-line hunk"><span>·</span><span></span><code>@@ Preview of synthetic changes @@</code></div>'+data.map(([n,sign,line])=>'<div class="diff-line '+(sign==='+'?'add':sign==='-'?'del':'')+'"><span>'+n+'</span><span>'+sign+'</span><code>'+esc(line)+'</code></div>').join('')}
+function renderDevelop(){const f=files[fileIdx];$('main').innerHTML=head('Changes',icon('box')+' atlas-service <span>›</span> '+chip('main')+' <span>3 modified · 1 untracked</span>','<button class="primary" id="review" '+(fileVisible(f[0])?'':'disabled')+'>Review changes</button>')+'<div class="gitgrid"><div class="card"><div class="card-head">Files <span class="chip">'+files.filter(x=>fileVisible(x[0])).length+'</span></div><div class="filelist"><div class="group">'+esc(devScope==="atlas-service"?"Modified · 3":devScope+" scope")+'</div>'+files.map((x,i)=>!fileVisible(x[0])?'':(i===3?'<div class="group">Untracked · 1</div>':'')+'<button data-file="'+i+'" aria-pressed="'+(i===fileIdx)+'"><span>'+icon('file')+' <span>'+esc(x[0])+'</span></span><strong class="positive">'+x[1]+'</strong></button>').join('')+'</div></div><div class="card"><div class="card-head"><span>'+icon('file')+' '+(fileVisible(f[0])?esc(f[0]):'No selected file')+'</span><button class="pill" id="wrap" aria-pressed="'+wrap+'">Wrap lines</button></div><div class="diff '+(wrap?'wrap':'')+'">'+(fileVisible(f[0])?diffRows():'<div class="empty">No changed files in this scope.</div>')+'</div><div class="status-note">Read-only synthetic diff · changes are not applied</div></div></div>';
+$('inspector').innerHTML='<div class="panel-title">Inspector</div><section><h2>Selected file</h2><p>'+esc(f[0])+'</p>'+kv('Status',chip(f[1]==='M'?'Modified':'Untracked','good'))+kv('Changed lines','<span class="positive">+'+f[2]+'</span> <span class="negative">−'+f[3]+'</span>')+kv('Branch','main')+'</section>'+security()}
+function renderData(){const selected=orders.find(x=>x.id===orderId);let loaded=query==='finished'?100:0,first=page*pageSize;let rows=orders.slice(first,first+pageSize);
+$('main').innerHTML=head('Database',icon('Data')+' Atlas test / public <span>›</span> '+chip('Read-only','good'),chip('5 s / 100 rows'))+'<div class="card query-card"><div class="card-head"><span>'+icon('file')+' orders.sql</span><button class="pill" id="editorToggle" aria-expanded="'+(!editorCollapsed)+'" aria-controls="sql">'+(editorCollapsed?'Show editor':'Collapse editor')+'</button></div><textarea class="sql" id="sql" '+(editorCollapsed?'hidden':'')+' aria-label="Synthetic SQL query" spellcheck="false">'+esc(sql)+'</textarea><div class="actionbar"><button class="primary" id="run" '+(query==='running'?'disabled':'')+'>'+icon('play')+' Run preview</button><button class="outline" id="cancel" '+(query!=='running'?'disabled':'')+'>'+icon('stop')+' Cancel</button><span class="stat">'+chip('No database connected')+'</span></div></div><div class="tabs" role="tablist">'+['Results','Messages'].map(t=>'<button role="tab" aria-selected="'+(t===tab)+'" data-tab="'+t+'">'+t+'</button>').join('')+'</div><div class="card results-card">'+(tab==='Messages'?'<div class="empty">'+esc(query==='finished'?'Preview finished with 100 synthetic rows.':query==='running'?'Preview running…':query==='cancelled'?'Synthetic preview cancelled.':'Preview rejected: this demo accepts SELECT only.')+'</div>':loaded?'<div class="table-scroll" tabindex="0" role="region" aria-label="Synthetic query results"><table class="data-grid"><thead><tr><th scope="col">ID</th><th scope="col">Customer</th><th scope="col" style="text-align:right">Total cents</th><th scope="col">Status</th></tr></thead><tbody>'+rows.map(x=>'<tr class="'+(x.id===orderId?'selected':'')+'"><th scope="row"><button data-row="'+x.id+'" aria-pressed="'+(x.id===orderId)+'">'+x.id+'</button></th><td>'+esc(x.customer)+'</td><td class="num amount">'+x.total_cents.toLocaleString('en-US')+'</td><td>'+chip(x.status,x.status==='paid'?'good':x.status==='cancelled'?'bad':'info')+'</td></tr>').join('')+'</tbody></table></div><div class="pager"><span>'+ (first+1)+'–'+Math.min(first+pageSize,loaded)+' of '+loaded+' synthetic rows</span><div><button id="prev" aria-label="Previous page" '+(page===0?'disabled':'')+'>‹</button><span>Page '+(page+1)+' / '+Math.ceil(loaded/pageSize)+'</span><button id="next" aria-label="Next page" '+(first+pageSize>=loaded?'disabled':'')+'>›</button><select id="pageSize" aria-label="Rows per page">'+[10,20,50,100].map(n=>'<option '+(n===pageSize?'selected':'')+' value="'+n+'">'+n+' rows</option>').join('')+'</select></div></div>':'<div class="empty">'+esc(query==='running'?'Running local synthetic preview…':query==='cancelled'?'Preview cancelled.':'SELECT-only demo; query rejected.')+'</div>')+'</div>';
+$('inspector').innerHTML='<div class="panel-title">Inspector</div><section><h2>Selected row</h2>'+chip('Read-only')+(loaded&&selected?Object.entries(selected).map(([k,v])=>kv(k,esc(v))).join(''):'<p>No current row.</p>')+'</section><section><h2>Query context</h2>'+kv('Connection','Atlas test')+kv('Schema','public')+kv('Budget','5 s / 100 rows')+'<p>Fixed synthetic dataset. SELECT-prefix check is only a demonstration; SQL is not parsed or executed.</p></section>'+security()}
+function chart(){let vs=[18,19,17,16,20,17,16,15,18,19,17,18,21,18,21,23,20,22,24,23,25,28,24,28,27,30,29,33,28,31,35,50,59,44,34,31,28,31,27,29,28];let pts=vs.map((v,i)=>[50+i*(550/(vs.length-1)),130-v*1.1]);let d=pts.map(([x,y],i)=>(i?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)).join(' ');return '<svg viewBox="0 0 620 158" role="img" aria-label="Synthetic CPU trend, peak 59 percent, latest 28.4 percent"><defs><linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a9875" stop-opacity=".25"/><stop offset="1" stop-color="#0a9875" stop-opacity=".02"/></linearGradient></defs>'+[0,25,50,75,100].map(v=>'<line x1="50" x2="600" y1="'+(130-v*1.1)+'" y2="'+(130-v*1.1)+'" stroke="var(--line)"/><text x="42" y="'+(134-v*1.1)+'" text-anchor="end" font-size="9" fill="var(--muted)">'+v+'%</text>').join('')+'<path d="'+d+' L600 130 L50 130Z" fill="url(#fill)"/><path d="'+d+'" stroke="var(--teal)" stroke-width="2.2" fill="none" stroke-linejoin="round"/><circle cx="490" cy="65.1" r="3.5" fill="var(--raised)" stroke="var(--teal)" stroke-width="2"/><text x="490" y="51" font-size="10" font-weight="600" fill="var(--ink)" text-anchor="middle">59%</text><text x="50" y="148" font-size="10" fill="var(--muted)">60s ago</text><text x="600" y="148" font-size="10" text-anchor="end" fill="var(--muted)">Now</text></svg>'}
+function processRows(){let results=procs.filter(x=>x[0].toLowerCase().includes(filter.toLowerCase())).sort((a,b)=>sort==='memory'?b[3]-a[3]:sort==='name'?a[0].localeCompare(b[0]):b[2]-a[2]);$('procRows').innerHTML=results.length?results.map(x=>'<tr class="'+(x[1]===procId?'selected':'')+'"><th scope="row"><button data-proc="'+x[1]+'" aria-pressed="'+(x[1]===procId)+'">'+icon('box')+' '+esc(x[0])+'</button></th><td>'+x[1]+'</td><td>'+x[2]+'%</td><td>'+x[3].toLocaleString('en-US')+'</td></tr>').join(''):'<tr><td colspan="4" class="empty">No matching synthetic processes</td></tr>'}
+function renderObserve(){let p=procs.find(x=>x[1]===procId);
+$('main').innerHTML=head('System diagnostics',icon('Observe')+' Local demo host <span>›</span> '+chip(paused?'Paused sample':'Sample · 02:24:12',paused?'':'good'),'<button class="primary" id="pause">'+(paused?icon('play')+' Resume preview':icon('pause')+' Pause preview')+'</button>')+'<div class="metrics">'+[['CPU','28.4%','Peak 59%'],['Memory','49%','7.9 / 16.0 GiB'],['Disk','25%','126.4 / 512 GiB'],['Network','12.8','MiB/s down · 3.4 up']].map(([a,b,c])=>'<div class="metric"><label>'+a+'</label><strong>'+b+'</strong><small>'+c+'</small></div>').join('')+'</div><div class="card trend-card"><div class="card-head">CPU history <small>60 seconds · synthetic trend</small></div><div class="chart">'+chart()+'</div></div><div class="filterbar"><input id="procFilter" aria-label="Search processes" placeholder="Search processes…" value="'+esc(filter)+'"><select id="procSort" aria-label="Sort processes"><option value="cpu" '+(sort==='cpu'?'selected':'')+'>CPU % ↓</option><option value="memory" '+(sort==='memory'?'selected':'')+'>Memory ↓</option><option value="name" '+(sort==='name'?'selected':'')+'>Name A–Z</option></select></div><div class="card process-card"><div class="table-scroll" tabindex="0" role="region" aria-label="Synthetic process list"><table class="proc-grid"><thead><tr><th scope="col">Process</th><th scope="col">PID</th><th scope="col">CPU %</th><th scope="col">RSS MiB</th></tr></thead><tbody id="procRows"></tbody></table></div></div>';processRows();
+$('inspector').innerHTML='<div class="panel-title">Inspector</div><section><h2>'+esc(p[0])+'</h2>'+chip('Process')+kv('PID',p[1])+kv('Sample time','02:24:12')+kv('CPU',chip(p[2]+'%','good'))+kv('Memory (RSS)',p[3].toLocaleString('en-US')+' MiB')+'</section><section><h2>Diagnostics</h2>'+kv('Status',chip(paused?'Paused sample':'Sample only','good'))+'<p>Fixed synthetic sample; pause changes preview state only.</p></section>'+security()}
+
+
+
+document.addEventListener('click',e=>{let b=e.target.closest('button');if(!b||b.disabled)return;let d=b.dataset;if(handleNewButton(b,d))return;if(d.route){selectRoute(d.route);return}if(d.file!==undefined){fileIdx=Number(d.file);renderDevelop();document.querySelector(`[data-file="${fileIdx}"]`)?.focus();return}if(d.row){orderId=Number(d.row);renderData();document.querySelector(`[data-row="${orderId}"]`)?.focus();return}if(d.proc){procId=Number(d.proc);renderObserve();document.querySelector(`[data-proc="${procId}"]`)?.focus();return}if(d.tab){tab=d.tab;renderData();document.querySelector(`[data-tab="${tab}"]`)?.focus();return}if(d.tree){selectTree(d.tree);return}switch(b.id){case'focusMode':setPref('focus',!prefs.focus);break;case'density':setPref('compact',!prefs.compact);break;case'theme':setPref('dark',!prefs.dark);break;case'refresh':setStatus('Synthetic preview refreshed; no live data requested');if(route==='Home')renderHome();break;case'treeToggle':resourceOpen=!resourceOpen;renderResources();break;case'wrap':wrap=!wrap;renderDevelop();break;case'review':setStatus('Reviewed synthetic diff · no changes applied');break;case'editorToggle':editorCollapsed=!editorCollapsed;renderData();$('editorToggle')?.focus();break;case'run':clearTimeout(timer);let token=++runToken;page=0;orderId=1049;tab='Results';if(!/^\s*SELECT\b/i.test(sql)){query='rejected';setStatus('Preview rejected (SELECT only)');renderData();break}query='running';setStatus('Preview running','Data');renderData();timer=setTimeout(()=>{if(token!==runToken)return;query='finished';setStatus('Preview finished · 100 synthetic rows','Data');if(route==='Data')renderData()},650);break;case'cancel':clearTimeout(timer);runToken++;query='cancelled';setStatus('Preview cancelled');renderData();break;case'prev':page=Math.max(0,page-1);orderId=orders[page*pageSize].id;renderData();break;case'next':page=Math.min(Math.ceil(100/pageSize)-1,page+1);orderId=orders[page*pageSize].id;renderData();break;case'pause':paused=!paused;setStatus(paused?'Sampling preview paused':'Sampling preview resumed');renderObserve();break}});
+document.addEventListener('input',e=>{if(e.target.id==='sql')sql=e.target.value;if(e.target.id==='resourceSearch'){homeFilter=e.target.value;renderHomeList()}if(e.target.id==='connectionAlias'){conn.alias=e.target.value;conn.checked=false;syncConnectionControls()}if(e.target.id==='procFilter'){filter=e.target.value;processRows()}});document.addEventListener('change',e=>{if(e.target.id==='activityFilter'){activityFilter=e.target.value;renderActivity()}if(e.target.id==='settingLanding'){prefs.landing=e.target.value;setStatus('Startup preference changed in this tab','Settings')}if(e.target.id==='pageSize'){pageSize=Number(e.target.value);page=0;orderId=1049;renderData()}if(e.target.id==='procSort'){sort=e.target.value;processRows()}});
+// V0.4 resource and preference state is tab-local and synthetic.
+const resources=[
+{id:"repo",title:"atlas-service",route:"Develop",kind:"Git & files",desc:"Read-only changes · main branch",icon:"Develop"},
+{id:"db",title:"Atlas test · PostgreSQL",route:"Data",kind:"SQL sample",desc:"Fixed 100-row dataset · no database",icon:"Data"},
+{id:"ssh",title:"Atlas connection fixture",route:"Connect",kind:"Connection preview",desc:"Inspect, prepare and close a synthetic session",icon:"Connect"},
+{id:"host",title:"Local demo host",route:"Observe",kind:"Diagnostics",desc:"Synthetic metrics and process samples",icon:"Observe"}
+];
+const routeNames=["Home","Develop","Data","Connect","Observe","Activity","Settings"];
+const planned={Develop:[["File browser","Full directory navigation and file operations"],["Clipboard history","Local auxiliary tool; no clipboard access"]],Data:[["Redis","No Redis session"],["MongoDB","No MongoDB session"],["Object storage","No object access"]],Connect:[["SFTP / PTY","No file transfer or shell"],["HTTP client","No HTTP requests"],["Kafka / MQTT","No broker connection"],["Containers","No container management"]],Observe:[["Network inspector","Network metric only; no live packet capture"],["Advanced system diagnostics","No process mutation"]]};
+let selectedResource="repo",homeFilter="",devScope="atlas-service",eventSeq=0,activityFilter="All",eventSelection=null,settingTab="Appearance",clearConfirm=false;
+let prefs={dark:false,compact:false,focus:false,showPlanned:true,landing:"Home"};
+const conn={alias:"Atlas demo",checked:false,state:"idle",lastOutcome:"No session created"};
+const steps=(labels)=>'<div class="flow-line">'+labels.map((x,i)=>'<span><b>'+(i+1)+'</b>'+esc(x)+'</span>').join('')+'</div>';
+function plannedDetails(r){return !prefs.showPlanned||!planned[r]?"":'<details class="details-card"><summary>'+planned[r].length+' planned capabilities · unavailable in preview</summary><div class="planned-list">'+planned[r].map(([x,y])=>'<div class="planned-item"><div><strong>'+esc(x)+'</strong><br><small>'+esc(y)+'</small></div>'+chip('Planned')+'</div>').join('')+'</div></details>'}
+function fileVisible(path){return devScope==="atlas-service"||path.startsWith(devScope+"/")}
+function renderResources(){
+ let h='<div class="panel-title">Resources <button class="mobile-control" id="treeToggle" aria-expanded="'+resourceOpen+'">'+(resourceOpen?'Hide':'Show')+'</button></div><div class="tree">';
+ if(route==="Develop"){h+=treeButton("atlas-service","box","",devScope==="atlas-service")+["src","migrations","tests"].map(x=>treeButton(x,"folder","tree-child",devScope===x)).join("")}
+ else if(route==="Data"){h+=treeButton("Atlas test · PostgreSQL","Data","",true)+treeButton("public","folder","tree-child")+treeButton("orders","Data","tree-sub",true)+'<button class="tree-sub" disabled data-tree="customers">'+icon("Data")+"customers</button><button class=\"tree-sub\" disabled data-tree=\"events\">"+icon("Data")+"events</button>"}
+ else if(route==="Observe"){h+=treeButton("Local demo host","box","",true)+treeButton("Overview","Observe","tree-child")+treeButton("Processes","cpu","tree-child",true)+'<button class="tree-child" disabled data-tree="Network">'+icon("Connect")+"Network</button>"}
+ else if(route==="Connect"){h+=treeButton("Atlas connection fixture","Connect","",true)+treeButton("Session lifecycle","shield","tree-child")}
+ else h+=treeButton("Atlas demo workspace","box","",true);
+ $("resources").classList.toggle("open",resourceOpen);$("resources").innerHTML=h+"</div><div class=\"hint\">Local resources · synthetic only.</div>"
+}
+function selectTree(value){
+ if(route==="Develop"){
+  devScope=value;const first=files.findIndex(f=>fileVisible(f[0]));if(first!==-1&&!fileVisible(files[fileIdx][0]))fileIdx=first;
+  setStatus("File scope selected: "+value);renderResources();renderDevelop();appendPlanned("Develop");
+ }else if(route==="Observe"&&value==="Processes"){$("procFilter")?.focus();setStatus("Process list selected")}
+ else if(route==="Observe"&&value==="Overview"){$("main").scrollTop=0;setStatus("Diagnostics overview selected")}
+ else if(route==="Data"&&value==="orders"){$("sql")?.focus();setStatus("Orders query selected")}
+ else if(route==="Connect"&&value==="Session lifecycle"){$("connectionPanel")?.scrollIntoView({block:"nearest"});setStatus("Synthetic session lifecycle selected")}
+ else setStatus("Scope selected: "+value)
+}
+function homeResource(){return resources.find(x=>x.id===selectedResource)||resources[0]}
+function renderHome(){
+ const r=homeResource();
+ $("main").innerHTML=head("Workspace","Atlas demo workspace · choose a resource before opening a tool","", "Home")+steps(["Choose resource","Open work area","Review activity"])+'<section class="primary-resource"><div><p class="eyebrow">Selected resource</p><h2>'+icon(r.icon)+" "+esc(r.title)+'</h2><p>'+esc(r.desc)+'</p></div><button class="primary" id="openSelected">Open '+esc(r.route)+' →</button></section><div class="card"><div class="card-head">Workspace resources <input id="resourceSearch" type="search" aria-label="Search resources" placeholder="Filter resources…" value="'+esc(homeFilter)+'"></div><div id="homeResourceList" class="resource-list" style="padding:10px"></div></div><div class="note">These four predefined resources are illustrative. No workspace directory or credential store has been read.</div><details class="details-card"><summary>Recently used · in this tab</summary><div class="planned-list">'+(events.length?events.slice(0,3).map(e=>'<div class="planned-item"><div><strong>'+esc(e.resource)+'</strong><br><small>'+esc(e.message)+'</small></div></div>').join(""):"<p>No preview activity yet.</p>")+'</div><button class="outline" data-route="Activity">View activity →</button></details>';
+ renderHomeList();
+ $("inspector").innerHTML='<div class="panel-title">Resource details</div><section><h2>'+esc(r.title)+'</h2>'+kv("Tool",esc(r.route))+kv("Kind",esc(r.kind))+kv("Access",chip("Preview only","good"))+'<p>'+esc(r.desc)+'</p></section>'+security()
+}
+function renderHomeList(){
+ const q=homeFilter.toLowerCase(),all=resources.filter(r=>(r.title+" "+r.kind+" "+r.desc).toLowerCase().includes(q));
+ $("homeResourceList").innerHTML=all.length?all.map(r=>'<div class="resource-item '+(r.id===selectedResource?"selected-resource":"")+'"><div><h3>'+icon(r.icon)+" "+esc(r.title)+'</h3><p>'+esc(r.kind)+" · "+esc(r.desc)+'</p></div><div class="action-slot">'+(r.id===selectedResource?chip("Selected","good"):'<button class="outline" data-resource="'+r.id+'">Select</button>')+'</div></div>').join(""):'<div class="empty">No matching synthetic resources.</div>'
+}
+function connectionStage(){return conn.state==="open"?"Session open · synthetic":conn.state==="closed"?"Session closed · synthetic":conn.checked?"Fixture inspected":"Ready for inspection"}
+function syncConnectionControls(){const a=$("inspectConnection"),b=$("openConnection");if(a)a.disabled=conn.state==="open"||!conn.alias.trim();if(b)b.disabled=conn.state==="open"||!conn.checked;textConn("connectionState",connectionStage())}
+function textConn(id,v){if($(id))$(id).textContent=v}
+function renderConnect(){
+ $("main").innerHTML=head("Connections",icon("Connect")+" Atlas / synthetic connection fixture",chip(conn.state==="open"?"Open sample":"No external connection",conn.state==="open"?"good":""),"Connect")+steps(["Inspect fixture","Prepare & open sample","Close & review"])+'<div class="workspace-grid"><section class="card form-card"><h2>01 · Connection profile</h2><div class="field"><label for="connectionAlias">Display name<small>Tab-local label only</small></label><input id="connectionAlias" maxlength="48" value="'+esc(conn.alias)+'" '+(conn.state==="open"?"disabled":"")+'></div><div class="field"><label>Target</label><div>'+chip("Atlas synthetic fixture")+'<small>Not a resolvable endpoint.</small></div></div><div class="field"><label>Protocol</label><div>'+chip("SSH lifecycle · conceptual")+'<small>No network, key, password or command.</small></div></div><div class="note">Default deny: this profile is a visual scenario only. No authentication attempt or real session.</div><button class="outline" id="inspectConnection">Inspect fixture</button></section><section class="card form-card" id="connectionPanel"><h2>02 · Session lifecycle</h2><div class="security-badge" id="connectionState">'+esc(connectionStage())+'</div><p class="note">'+esc(conn.lastOutcome)+'</p><div class="page-actions">'+(conn.state==="open"?'<button class="primary" id="closeConnection">Close sample session</button>':'<button class="primary" id="openConnection">Open sample session</button>')+'</div><div class="note">No SSH transport, remote shell or file system exists. Session status refers only to this mock lifecycle.</div><button class="outline" data-route="Activity">Review activity →</button></section></div>'+plannedDetails("Connect");
+ syncConnectionControls();
+ $("inspector").innerHTML='<div class="panel-title">Connection details</div><section><h2>'+esc(conn.alias||"Unnamed fixture")+'</h2>'+kv("Target","Synthetic fixture")+kv("Lifecycle",chip(connectionStage(),conn.state==="open"?"good":""))+kv("Credentials",chip("None"))+kv("Network",chip("Disabled"))+'</section>'+security()
+}
+function eventList(){return events.filter(e=>activityFilter==="All"||e.scope===activityFilter)}
+function renderActivity(){
+ const list=eventList();if(!list.some(e=>e.id===eventSelection))eventSelection=list[0]?.id??null;const e=list.find(x=>x.id===eventSelection);
+ $("main").innerHTML=head("Activity & access","Atlas / tab-local preview history",chip("No external actions"))+'<div class="filterbar"><label for="activityFilter">Scope</label><select id="activityFilter">'+["All","Home","Develop","Data","Connect","Observe","Settings"].map(x=>'<option '+(activityFilter===x?"selected":"")+'>'+x+'</option>').join("")+'</select></div><div class="card"><div class="card-head">Preview events '+chip(list.length+" shown")+'</div>'+(list.length?list.map(x=>'<button class="activity-item" data-event="'+x.id+'" aria-pressed="'+(x.id===eventSelection)+'"><span><strong>'+esc(x.message)+'</strong><small>#'+x.id+" · "+esc(x.resource)+'</small></span>'+chip(x.scope)+'</button>').join(""):'<div class="empty">No matching preview events.</div>')+'</div><div class="note">Events record only interactive preview actions. They are not system audits, authorization receipts or actual operation outcomes. Approval and recovery workflows are planned; no authorization or system mutation is available here.</div><div class="page-actions"><button class="outline" data-route="Settings" data-setting="Permissions">View access settings →</button><button class="outline" data-route="Settings" data-setting="Local data">Manage preview history →</button></div>';
+ $("inspector").innerHTML='<div class="panel-title">Event details</div>'+(e?'<section><h2>Preview event #'+e.id+'</h2>'+kv("Scope",esc(e.scope))+kv("Resource",esc(e.resource))+kv("Actual action",chip("None"))+'<p>'+esc(e.message)+'</p></section>':"<section><h2>No event selected</h2></section>")+security()
+}
+function opts(key,choices){return '<div class="option-group">'+choices.map(([val,label])=>'<button class="outline '+(prefs[key]===val?"active-option":"")+'" data-pref="'+key+'" data-value="'+val+'" aria-pressed="'+(prefs[key]===val)+'">'+esc(label)+'</button>').join("")+'</div>'}
+function field(name,sub,body){return '<div class="field"><label>'+esc(name)+'<small>'+esc(sub)+'</small></label>'+body+'</div>'}
+function renderSettings(){
+ const groups=["Appearance","Workspace","Permissions","Local data"];
+ let h=head("Settings","Atlas / local preferences",chip("In-memory only"))+'<div class="settings-nav" role="tablist" aria-label="Settings groups">'+groups.map(x=>'<button class="outline" role="tab" data-setting="'+x+'" aria-selected="'+(x===settingTab)+'">'+x+'</button>').join("")+'</div><div class="settings-panel"><section class="card form-card" role="tabpanel"><h2>'+settingTab+'</h2>';
+ if(settingTab==="Appearance"){h+=field("Theme","Applies to every work area",opts("dark",[[false,"Light"],[true,"Dark"]]))+field("Density","Row padding and spacing",opts("compact",[[false,"Comfortable"],[true,"Compact"]]))+field("Focus mode","Hide resource and detail panels on wide work areas",opts("focus",[[false,"Standard"],[true,"Focus"]]))}
+ else if(settingTab==="Workspace"){h+=field("Selected resource","The current resource is shared with Home",'<div><strong>'+esc(homeResource().title)+'</strong><br><button class="outline" data-route="Home">Choose resource</button></div>')+field("Startup view","Applied by a simulated return only; no persisted setting",'<select id="settingLanding">'+["Home","Develop","Data","Connect","Observe","Activity"].map(x=>'<option '+(prefs.landing===x?"selected":"")+'>'+x+'</option>').join("")+'</select>')+'<button class="outline" id="simulateStartup">Preview startup view →</button>'+field("Planned modules","Show clearly unavailable tool categories",opts("showPlanned",[[true,"Show planned"],[false,"Hide planned"]]))}
+ else if(settingTab==="Permissions"){h+=field("AI access","Default off; not an AI gateway",chip("OFF · cannot enable in preview"))+field("External connections","No network request or live transport",chip("Denied"))+field("Mutating actions","No Git writes, SQL execution, process control, file operations",chip("Denied"))+field("Local data access","Four illustrative resources",chip("Synthetic only"))+'<div class="note warn">Real permissions must be enforced by services and OS controls. This UI is not a production authorization mechanism.</div>'}
+ else{h+=field("Environment","Prototype only · native platform unknown",chip("Browser review"))+field("Local storage","No files, credential store or persistent application data",chip("Not accessed"))+field("Preview events","Only this tab",chip(events.length+" events"))+'<div class="note">Clearing the synthetic event list does not affect real files, credentials or any application database.</div><div class="page-actions">'+(clearConfirm?'<button class="primary" id="confirmClear">Confirm clear this preview history</button><button class="outline" id="cancelClear">Cancel</button>':'<button class="outline" id="requestClear">Clear preview history…</button>')+'</div>'+field("Production import/export","No actual data transfer",'<button disabled class="outline">Unavailable in preview</button>')+field("Credential & key storage","Planned local encrypted store; no secret access",chip("Unavailable"))+field("Update channel","Planned native updater; no check performed",chip("Not checked"))}
+ $("main").innerHTML=h+'</section></div><div class="note">These preferences apply to the open prototype tab only. Reload resets them; no OS or application preferences are changed.</div>';
+ $("inspector").innerHTML='<div class="panel-title">Preference details</div><section><h2>Atlas demo workspace</h2>'+kv("Theme",prefs.dark?"Dark":"Light")+kv("Density",prefs.compact?"Compact":"Comfortable")+kv("Focus mode",prefs.focus?"On":"Off")+kv("Persistence",chip("None"))+'</section>'+security()
+}
+function setPref(key,val){
+ prefs[key]=val;
+ document.documentElement.classList.toggle("dark",prefs.dark);document.documentElement.classList.toggle("compact",prefs.compact);document.documentElement.classList.toggle("focus-mode",prefs.focus);
+ $("theme").setAttribute("aria-pressed",String(prefs.dark));$("density").setAttribute("aria-pressed",String(prefs.compact));$("focusMode").setAttribute("aria-pressed",String(prefs.focus));
+ $("theme").textContent=prefs.dark?"Light":"Dark";$("density").textContent=prefs.compact?"Comfortable":"Compact";$("focusMode").setAttribute("aria-label",prefs.focus?"Focus mode: show resource and detail panels":"Focus mode: hide resource and detail panels");
+ setStatus("Preview preference: "+key+" "+(val?"on":"off"),"Settings");if(route==="Settings")renderSettings()
+}
+function appendPlanned(r){$("main").insertAdjacentHTML("beforeend",plannedDetails(r))}
+function render(){
+ $("nav").innerHTML='<div class="nav-label">Workspace</div>'+routeNames.slice(0,6).map(n=>'<button data-route="'+n+'" '+(n===route?'aria-current="page"':'')+'>'+icon(n)+'<span>'+n+'</span></button>').join("")+'<div class="nav-label secondary">Preferences</div><button data-route="Settings" '+(route==="Settings"?'aria-current="page"':'')+'>'+icon("Settings")+'<span>Settings</span></button><div class="nav-foot">OPERLITH<br>Independent local workstation</div>';
+ document.querySelector(".body").classList.toggle("wide-route",["Home","Activity","Settings"].includes(route));renderResources();
+ if(route==="Develop"){renderDevelop();appendPlanned("Develop")}
+ else if(route==="Data"){renderData();appendPlanned("Data")}
+ else if(route==="Observe"){renderObserve();appendPlanned("Observe")}
+ else if(route==="Home")renderHome();else if(route==="Connect")renderConnect();else if(route==="Activity")renderActivity();else renderSettings();
+}
+function selectRoute(r,{push=true}={}){
+ if(!routeNames.includes(r))return;route=r;clearConfirm=false;
+ const rr=resources.find(x=>x.route===r);if(rr)selectedResource=rr.id;
+ if(push&&location.hash!=="#"+r.toLowerCase())history.pushState({route:r},"","#"+r.toLowerCase());
+ render();$("main").scrollTop=0;
+}
+function handleNewButton(b,d){
+ if(d.resource){selectedResource=d.resource;setStatus("Selected resource: "+homeResource().title,"Home");renderHome();return true}
+ if(d.setting){settingTab=d.setting;if(d.route){selectRoute("Settings")}else{clearConfirm=false;renderSettings()}return true}
+ if(d.pref){setPref(d.pref,d.value==="true");return true}
+ if(d.event){eventSelection=Number(d.event);renderActivity();return true}
+ switch(b.id){
+ case"openSelected":selectRoute(homeResource().route);return true;
+ case"inspectConnection":if(conn.alias.trim()&&conn.state!=="open"){conn.checked=true;conn.lastOutcome="Fixture inspected locally. No handshake attempted.";setStatus("Inspected connection fixture","Connect");renderConnect()}return true;
+ case"openConnection":if(conn.checked&&conn.state!=="open"){conn.state="open";conn.lastOutcome="Sample session opened in memory only. No SSH transport.";setStatus("Opened synthetic session · no transport","Connect");renderConnect()}return true;
+ case"closeConnection":if(conn.state==="open"){conn.state="closed";conn.lastOutcome="Sample session closed. No connection or resource existed to release.";setStatus("Closed synthetic session · no transport","Connect");renderConnect()}return true;
+ case"simulateStartup":selectRoute(prefs.landing);return true;
+ case"requestClear":clearConfirm=true;renderSettings();return true;
+ case"cancelClear":clearConfirm=false;renderSettings();return true;
+ case"confirmClear":if(clearConfirm){events=[];eventSelection=null;clearConfirm=false;$("status").textContent="Preview history cleared · Synthetic preview only";renderSettings()}return true;
+ }
+ return false
+}
+window.addEventListener("popstate",()=>{const r=routeNames.find(x=>"#"+x.toLowerCase()===location.hash)||"Home";selectRoute(r,{push:false})});
+const originalRenderDevelop=renderDevelop,originalRenderData=renderData,originalRenderObserve=renderObserve;
+// Keep planned sections present after original core interactions refresh their view.
+renderDevelop=function(){originalRenderDevelop();if(!fileVisible(files[fileIdx][0]))$("inspector").innerHTML='<div class="panel-title">Inspector</div><section><h2>No selected file</h2><p>No synthetic changed files in this folder.</p></section>'+security();appendPlanned("Develop")};
+renderData=function(){originalRenderData();appendPlanned("Data")};
+renderObserve=function(){originalRenderObserve();appendPlanned("Observe")};
+appendPlanned=function(r){if(!$("main").querySelector(".planned-modules")){const html=plannedDetails(r);if(html){$("main").insertAdjacentHTML("beforeend",html);$("main").lastElementChild.classList.add("planned-modules")}}};
+// View-only portrait layout controller. All domain actions remain V0.4.
+const mobileMQ=matchMedia("(max-width:650px)");
+let mobileDetailsOpen=false,mobileResourceOpen=false,desktopWrapPref=wrap,mobileWrapPref=true;
+const viewBody=document.querySelector(".body");
+function mobileLayout(){
+ viewBody.classList.toggle("mobile-inspector-open",mobileDetailsOpen);
+ viewBody.classList.toggle("mobile-resource-open",mobileResourceOpen);
+ const a=$("mobileResources"),d=$("mobileDetails");
+ a.setAttribute("aria-expanded",String(mobileResourceOpen));a.textContent=mobileResourceOpen?"Hide resources":"Resources";
+ d.setAttribute("aria-expanded",String(mobileDetailsOpen));d.textContent=mobileDetailsOpen?"Hide details":"Details";
+ $("mobileCurrent").textContent=route;
+ const inspector=$("inspector");
+ if(!$("mobileReturn")){
+  const b=document.createElement("button");b.id="mobileReturn";b.className="mobile-detail-return";b.textContent="↑ Back to workspace";b.addEventListener("click",()=>{mobileDetailsOpen=false;mobileLayout();$("mobileDetails").scrollIntoView({block:"center"});$("mobileDetails").focus({preventScroll:true})});inspector.prepend(b)
+ }
+}
+function scrollToMobile(node){if(!node)return;const context=document.querySelector(".mobile-context");node.style.scrollMarginTop=Math.ceil(context.getBoundingClientRect().height+10)+"px";node.scrollIntoView({block:"start",behavior:"auto"})}
+$("mobileResources").addEventListener("click",()=>{mobileResourceOpen=!mobileResourceOpen;mobileLayout();if(mobileResourceOpen)scrollToMobile($("resources"))});
+$("mobileDetails").addEventListener("click",()=>{mobileDetailsOpen=!mobileDetailsOpen;mobileLayout();if(mobileDetailsOpen){scrollToMobile($("inspector"));$("mobileReturn")?.focus({preventScroll:true})}else $("mobileDetails").focus({preventScroll:true})});
+const oldRenderMobile=render,oldRouteMobile=selectRoute,oldDevMobile=renderDevelop,oldDataMobile=renderData,oldObsMobile=renderObserve,oldConnectMobile=renderConnect,oldHomeMobile=renderHome,oldActMobile=renderActivity,oldSettingsMobile=renderSettings;
+renderDevelop=function(){oldDevMobile();mobileLayout()};
+renderData=function(){oldDataMobile();mobileLayout()};
+renderObserve=function(){oldObsMobile();mobileLayout()};
+renderConnect=function(){oldConnectMobile();mobileLayout()};
+renderHome=function(){oldHomeMobile();mobileLayout()};
+renderActivity=function(){oldActMobile();mobileLayout()};
+renderSettings=function(){oldSettingsMobile();mobileLayout()};
+render=function(){oldRenderMobile();mobileLayout()};
+selectRoute=function(r,opts){if(r!==route){mobileResourceOpen=false;mobileDetailsOpen=false}oldRouteMobile(r,opts);if(mobileMQ.matches)window.scrollTo(0,0);mobileLayout()};
+if(mobileMQ.matches)wrap=mobileWrapPref;
+mobileMQ.addEventListener("change",e=>{if(e.matches){desktopWrapPref=wrap;wrap=mobileWrapPref}else{mobileWrapPref=wrap;wrap=desktopWrapPref}if(route==="Develop")renderDevelop();mobileLayout()});
+
+const initialRoute=routeNames.find(x=>"#"+x.toLowerCase()===location.hash)||"Home";history.replaceState({route:initialRoute},"","#"+initialRoute.toLowerCase());selectRoute(initialRoute,{push:false});
+
+</script></body></html>
