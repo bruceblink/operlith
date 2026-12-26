@@ -46,16 +46,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\windows\check-sour
 
 数据库基础设施改动需要真实环境验证时，运行 `make db-test`。该命令会启动专用 Docker 容器并写入测试数据；`make db-test-clean` 会删除这些测试容器、卷和凭据。
 
-## 提交 Pull Request
+## 开发与提交
 
-1. 从本仓库最新的 `main` 创建聚焦的分支。
-2. 保持一个 PR 只解决一个明确问题；不要混入无关重构或格式化。
-3. 为新增或修改的核心逻辑补充测试，并运行与改动范围匹配的验证命令。
-4. 在 PR 描述中说明问题、方案、验证结果，以及需要人工验证的平台。
-5. 不要在提交、截图、日志或测试数据中包含真实凭据、用户数据或私有服务地址。
+1. 默认在最新 `main` 开发。开始前检查工作树和远端状态，获取远端提交。有本地提交时，将其变基到最新上游提交。
+2. 每个独立功能或修复单独验收、提交并正常推送。为核心逻辑补充测试，运行与改动范围匹配的验证命令。
+3. 用户明确要求或分支保护要求 PR 时，从最新 `main` 创建聚焦分支。一个 PR 只解决一个明确问题，说明方案、验证结果和需要人工验证的平台，按分支保护要求合并。
+4. 不要在提交、截图、日志或测试数据中包含真实凭据、用户数据或私有服务地址。
 
 CI 会在 Linux、macOS 和 Windows 上检查格式、编译、Clippy、测试和桌面打包逻辑。维护者可能要求补充测试、拆分范围或调整实现后再合并。
 
 ## English summary
 
-Contributions are welcome. This repository is an independent downstream project based on the [upstream project](https://api.github.com/repositories/1221331978). Keep platform-specific work here and prepare general fixes as separate upstream pull requests when appropriate. Please use public issues for reproducible bugs and feature discussions, keep pull requests focused, run the relevant checks, enable the repository pre-commit hook with `scripts/install-githooks.sh` or `scripts/install-githooks.ps1`, and never include credentials or private data. Report security-sensitive issues through [SECURITY.md](SECURITY.md).
+Contributions are welcome. This repository is an independent downstream project based on the [upstream project](https://api.github.com/repositories/1221331978). Develop on the latest `main` by default. Validate and push each independent change. Use a focused branch and pull request when requested or required by branch protection. Keep platform-specific work here and prepare general fixes as separate upstream pull requests when appropriate. Please use public issues for reproducible bugs and feature discussions, run the relevant checks, enable the repository pre-commit hook with `scripts/install-githooks.sh` or `scripts/install-githooks.ps1`, and never include credentials or private data. Report security-sensitive issues through [SECURITY.md](SECURITY.md).
