@@ -114,6 +114,22 @@ SQLite 和 SQL 共享包测试通过 48 项。
 cargo test --locked -p operlith-infra-sqlite -p operlith-infra-sql-shared -- --test-threads=1
 ```
 
+### 查询与传输反馈离屏检查
+
+在 GPUI 离屏窗口中，SFTP 多行错误撑开任务行，详情按钮位于约 `y=2081`，超出视口。`91392fa8` 修复后，任务摘要显示错误首行，并省略超出部分。详情保留完整错误。`360x640`、`1024x768`、`1440x900` 和 `360x240` 的检查覆盖详情入口、滚动至错误末尾、复制原文和关闭。定向测试通过 2 项。SSH 包测试通过 97 项，忽略 1 项。
+
+`80b63777` 的 SQLite 查询页测试使用权限受控的临时文件。写入被拒绝后，错误卡片提供重试，编辑器保留原 SQL。恢复权限并点击重试后，独立回读确认值从 7 变为 8，失败写入未自动执行。定向测试通过 1 项，重复运行 6 次均通过。数据库客户端包测试通过 391 项。首页预览测试另通过 13 项。
+
+```sh
+cargo test --locked -p operlith-tool-ssh --lib transfer_detail_tests -- --test-threads=1
+cargo test --locked -p operlith-tool-dbclient --lib sqlite_readonly_error_can_be_retried_without_replaying_writes -- --test-threads=1
+cargo test --locked -p operlith-ui --example operlith-home -- --test-threads=1
+```
+
+以上交互由 GPUI 离屏测试执行。Mac 锁屏期间，原生详情、网络恢复重试和权限提示的实窗复验仍待进行。输入法组合、辅助技术和输入到屏幕可见反馈的延迟仍需相应设备证据。用户尚需确认[设计取舍与 V1 验收清单](#v0-设计取舍与-v1-验收清单)。
+
+`cargo test-all` 通过 3,030 项，失败 0 项，忽略 33 项。`cargo fmt-check`、源码大小检查、`cargo check-all`、`cargo clippy-all`、主程序和预览构建均通过。SSH、SQLite Designer、System 的 `1280x800 --smoke` 均正常打开并退出。Mac 锁屏期间，启动检查无法验证原生窗口交互。
+
 ### 数据库隔离服务检查
 
 本机隔离 Compose 使用 MySQL 8.4.13 和 PostgreSQL 17.12，回环端口分别为 `54648`、`54647`。两项服务健康检查、TCP 连接和真实认证查询均通过。集成测试通过 35 项，另有 2 项因未准备完整种子数据而跳过。已执行项覆盖查询、错误、事务、保存点、独立回读和迁移。两个独立项目的容器、网络和卷均已清理。
@@ -130,8 +146,11 @@ cargo test --locked -p operlith-infra-postgres -p operlith-infra-mysql --test in
 
 `e34073bf` 在 macOS ARM64 的系统包测试通过 116 项，其中 `real_process_search_and_exit_reconcile_details` 通过 1 项。测试启动两个专用 `sleep` 进程，由实际 `HostCollector` 采样。GPUI 离屏检查按名称和 PID 筛选、选择详情，以及进程退出后清除所选项和详情。测试进程与资源已回收。`ui-preview system light 1280 800 --smoke` 通过启动和退出检查。Mac 锁屏，进程筛选和退出仍需在原生窗口复验。
 
+`3dd1ff19` 的系统包测试通过 117 项。`confirmed_action_ends_only_the_selected_owned_process` 使用实际采样核对两个专用子进程的身份。GPUI 离屏点击结束任务后，取消操作保留两个进程。确认操作通过生产入口向选中的进程发送 `SIGTERM`，对照进程仍存活。新采样清除已退出进程的详情。测试进程与临时目录已回收。Mac 锁屏，原生窗口的确认交互仍待复验。
+
 ```sh
 cargo test --locked -p operlith-tool-system real_process_search_and_exit_reconcile_details -- --test-threads=1
+cargo test --locked -p operlith-tool-system -- --test-threads=1
 ```
 
 ## 本机验证记录
