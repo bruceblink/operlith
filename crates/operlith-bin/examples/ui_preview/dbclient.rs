@@ -357,6 +357,32 @@ mod tests {
             assert_eq!(result.rows.len(), 1);
             assert_eq!(result.columns.len(), 16);
 
+            let empty = futures::executor::block_on(preview.connection.execute(
+                config,
+                &Query::new("SELECT display_name FROM users WHERE 1 = 0"),
+            ))?;
+            assert!(empty.rows.is_empty());
+            assert_eq!(empty.columns, ["display_name"]);
+            let invalid = futures::executor::block_on(
+                preview
+                    .connection
+                    .execute(config, &Query::new("SELECT FROM users")),
+            );
+            assert!(invalid.is_err());
+            let recovered = futures::executor::block_on(preview.connection.execute(
+                config,
+                &Query::new("SELECT display_name, email, quota FROM users"),
+            ))?;
+            assert_eq!(recovered.columns, ["display_name", "email", "quota"]);
+            assert_eq!(recovered.rows.len(), 1);
+            assert!(matches!(
+                recovered.rows[0].values.as_slice(),
+                [operlith_domain::entities::Value::Text(name),
+                 operlith_domain::entities::Value::Text(email),
+                 operlith_domain::entities::Value::Int(12)]
+                    if name == "UI preview" && email == "preview@example.invalid"
+            ));
+
             preview.connection.evict_pool(config);
         }
         drop(backing);
