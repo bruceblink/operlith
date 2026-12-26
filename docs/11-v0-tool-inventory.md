@@ -173,6 +173,18 @@ python3 scripts/ssh-test/recovery-test.py
 
 本轮 `cargo test-all` 通过 3,031 项，失败 0 项，忽略 34 项。真实 SFTP 恢复测试需单独运行上述脚本。格式、源码大小、`cargo check-all`、`cargo clippy-all`、主程序和预览构建均通过。SSH 和 System 的 `1280x800 --smoke` 启动与退出检查通过，实窗交互仍待复验。
 
+### SFTP 写入能力检查
+
+基于 `dcc2646f`，GPUI 离屏测试模拟目录已显示、SFTP 能力为 `Available`、操作系统为 `Unknown` 且平台探测仍在进行。原版上传入口仍可通过键盘获得焦点。服务的写入检查会拒绝未知平台上的写操作。
+
+`eb13f845` 对齐写入入口与能力状态，离屏测试通过 1 项。平台未知或 SFTP 能力失败时，上传和新建目录无法获得焦点。平台与 SFTP 能力确认后，两个入口恢复。测试点击新建，确认就绪时打开对话框，未就绪时不打开。测试中的刷新入口保持可用，生产连接隐藏写入控件。界面在执行写操作前再次检查能力。远程编辑器在能力未确认时禁用保存并保留草稿。菜单和编辑器交互仍待单独复验。
+
+SSH 包测试通过 98 项，忽略 2 项，严格 Clippy 通过。使用[真实 SFTP 恢复复验](#真实-sftp-恢复复验)脚本另行通过 1 项，测试资源已清理。`cargo test-all` 通过 3,032 项，失败 0 项，忽略 34 项。格式、源码大小、全仓检查、严格 Clippy、主程序和预览构建通过。SSH 预览的 `1280x800 --smoke` 启动与退出检查通过。Mac 原生窗口、输入法、辅助技术、输入到屏幕可见反馈的延迟和用户设计确认仍待完成。
+
+```sh
+cargo test --locked -p operlith-tool-ssh --lib sftp_writes_wait_for_confirmed_platform_and_channel -- --test-threads=1
+```
+
 ## 本机验证记录
 
 基线 `abce9bdb`，macOS ARM64，Rust 1.100.1。
