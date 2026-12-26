@@ -426,6 +426,8 @@ mod jumpserver_tests;
 mod lifecycle_tests;
 mod manager_tests;
 mod restored_workspace_tests;
+#[cfg(unix)]
+mod sftp_recovery_tests;
 #[cfg(target_os = "macos")]
 #[path = "render_test/ssh_manager_visual_test.rs"]
 mod ssh_manager_visual_test;

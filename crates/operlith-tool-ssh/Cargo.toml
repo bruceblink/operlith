@@ -24,3 +24,6 @@ tracing = { workspace = true }
 [dev-dependencies]
 async-trait = { workspace = true }
 gpui-kit = { workspace = true, features = ["test-support"] }
+operlith-infra-ssh = { workspace = true }
+tempfile = "3"
+tokio = { workspace = true }

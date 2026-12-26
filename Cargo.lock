@@ -8760,12 +8760,15 @@ dependencies = [
  "gpui-kit",
  "operlith-app",
  "operlith-domain",
+ "operlith-infra-ssh",
  "operlith-terminal",
  "operlith-ui",
  "rfd",
  "schemars",
  "serde",
  "serde_json",
+ "tempfile",
+ "tokio",
  "tracing",
 ]
 
