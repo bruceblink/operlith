@@ -102,9 +102,37 @@ cargo test --locked -p operlith-infra-ssh --test integration sftp_disconnect:: -
 cargo test --locked -p operlith-infra-ssh --test integration sftp_ -- --test-threads=1
 ```
 
+### SQLite 权限恢复检查
+
+基于 `825e3266`，使用隔离 SQLite 文件和目录。文件权限设为 `0444`、目录设为 `0555` 后，读取成功，写入返回只读错误 `code 8`。恢复权限不会主动刷新已打开的连接。`16188ca6` 在非手动事务的独立查询收到只读错误时关闭当前连接，保留错误供用户查看。此范围包含单批事务。用户显式重试时使用新连接。
+
+独立回读验证值从 7 变为 8，确认失败写入未自动重放。检查覆盖 `UPDATE`、`RETURNING`、单批事务和手动事务失败后的回滚。只读期间再次查询可能缓存另一个只读连接。恢复后首次写入仍可能报一次只读错误，再次重试成功。原生窗口中的权限提示仍待复验。
+
+SQLite 和 SQL 共享包测试通过 48 项。
+
+```sh
+cargo test --locked -p operlith-infra-sqlite -p operlith-infra-sql-shared -- --test-threads=1
+```
+
+### 数据库隔离服务检查
+
+本机隔离 Compose 使用 MySQL 8.4.13 和 PostgreSQL 17.12，回环端口分别为 `54648`、`54647`。两项服务健康检查、TCP 连接和真实认证查询均通过。集成测试通过 35 项，另有 2 项因未准备完整种子数据而跳过。已执行项覆盖查询、错误、事务、保存点、独立回读和迁移。两个独立项目的容器、网络和卷均已清理。
+
+运行前需配置隔离服务和对应测试数据。
+
+```sh
+cargo test --locked -p operlith-infra-postgres -p operlith-infra-mysql --test integration --test transaction_savepoints --test migration_replay -- --test-threads=1 --nocapture
+```
+
 ### 系统诊断检查
 
-源码审核确认真实采样间隔可调整。当前没有真实暂停和恢复入口，HTML 原型中的暂停状态仅用于演示。合成测试中，`process_panel` 通过 8 项，进程身份、详情线程数和延迟采样状态各通过 1 项。进程筛选和退出仍需在原生窗口用自行启动的测试进程验证。
+源码审核确认真实采样间隔可调整。当前没有真实暂停和恢复入口，HTML 原型中的暂停状态仅用于演示。合成测试中，`process_panel` 通过 8 项，进程身份、详情线程数和延迟采样状态各通过 1 项。
+
+`e34073bf` 在 macOS ARM64 的系统包测试通过 116 项，其中 `real_process_search_and_exit_reconcile_details` 通过 1 项。测试启动两个专用 `sleep` 进程，由实际 `HostCollector` 采样。GPUI 离屏检查按名称和 PID 筛选、选择详情，以及进程退出后清除所选项和详情。测试进程与资源已回收。`ui-preview system light 1280 800 --smoke` 通过启动和退出检查。Mac 锁屏，进程筛选和退出仍需在原生窗口复验。
+
+```sh
+cargo test --locked -p operlith-tool-system real_process_search_and_exit_reconcile_details -- --test-threads=1
+```
 
 ## 本机验证记录
 
@@ -138,3 +166,28 @@ cargo test --locked -p operlith-bin --example ui-preview sqlite_designer_preview
 2. 工作空间与 Git/SFTP 优先检查筛选后身份、切换资源后的迟到结果、传输取消和工作树变更。数据工作区分别检查 SQL、Redis、MongoDB 的实际语义和写入回读。系统诊断检查采样时刻、缺失、过期与进程身份变化。
 3. [首页预览测试](../crates/operlith-ui/examples/operlith-home/tests.rs)、[数据库结果错误测试](../crates/operlith-tool-dbclient/src/views/query_tab/error_feedback_tests.rs)、[API 请求测试](../crates/operlith-tool-api/src/request_roundtrip_tests.rs)和[系统屏幕测试](../crates/operlith-tool-system/src/screen_tests/rendered_screens.rs)提供现有测试入口。此次盘点未重新运行这些测试，真实服务和原生验收结果按[主线计划](01-development-plan.md)及[验收标准](04-ui-acceptance-standard.md)分别记录。
 4. 按[单文件原型](prototypes/operlith-v0.5/Operlith-V0.5-Interactive.html)检查空、等待、错误、取消、过期、权限和任务反馈。用户确认设计与可检验条件后，才关闭 V0。
+
+## V0 设计取舍与 V1 验收清单
+
+以下供用户检视。视觉参考仅使用 [PR #127 单文件原型](prototypes/operlith-v0.5/Operlith-V0.5-Interactive.html)，功能取舍以本页用例盘点和 [VNext 设计](10-vnext-product-design.md)为依据。原型使用合成数据。当前建议尚待用户确认，V0 保持进行中。
+
+| 关键流程 | 建议取舍 | 验收条件 |
+|---|---|---|
+| 工作空间与开发资源 | 按项目、环境和连接组织资源。首页区分最近使用与收藏。Git 保留仓库、文件、片段身份。SFTP 保留主机、路径、覆盖确认和传输任务。 | 搜索和切换资源后保持正确选择。旧结果不覆盖新资源。Git 暂存与撤回后回读索引。SFTP 使用隔离服务验证覆盖、取消、断线和恢复，回读目标与临时文件状态。 |
+| 数据工作区 | SQL 保留连接、对象、查询和事务上下文。Redis 与 MongoDB 保留各自的数据操作。结果按页和内存预算展示。 | 使用隔离数据库核对对象、空结果列、查询、取消、写入与回滚。断线或失败时保留输入并说明结果。缺少可靠行标识时禁用写入。大结果滚动与分页不串连接。 |
+| 运行与诊断 | 统一总览、趋势和进程明细。采样与显示独立调度，显示采样时刻、缺失和过期。系统原型的 Pause preview 只切换合成演示状态，V0 未要求实现原生暂停。 | 调整采样间隔，核对真实采样与历史。筛选、排序及进程退出后保持正确身份。检查过期和权限不足提示。使用自行启动的测试进程验证结束动作及结果。 |
+
+V1 使用固定合成数据验证共享外壳的资源导航、标签、命令面板、主题、任务与访问反馈。三个流程的真实连接、写入、取消、恢复和结果回读在 V2 按各工具语义验收。空、等待、失败、取消和权限状态应有文字说明。写入和危险操作须显示目标及影响。其余工具按[主线计划](01-development-plan.md)的 V3 顺序推进。用户需确认上述取舍、原型视觉方向和 V1 验收范围。
+
+V1 的性能候选使用三组固定负载。Git 或文件对象覆盖 1k、10k、100k 项，系统进程覆盖 1k、10k 项，数据库结果覆盖 10k、100k 行并包含宽表、长文本和慢查询。检查可见行数、选择稳定性、迟到结果隔离、取消和内存上限。完整负载定义见 [VNext 性能办法](10-vnext-product-design.md#性能设计原则及比较办法)。
+
+本轮候选 `e34073bf` 使用 macOS ARM64、Rust 1.100.1。`cargo test-all` 通过 3,027 项，失败 0 项，忽略 33 项。格式、源码大小、`cargo check-all`、`cargo clippy-all`、主程序和预览构建均通过。SQLite 设计器和系统预览在 `1280x800` 下通过 `--smoke` 启动与退出检查。Mac 锁屏，权限提示、SFTP 恢复和系统进程操作仍待实窗复验。
+
+### 验收证据与范围
+
+基于 `825e3266` 在 Mac 使用 Chrome 159.0.8154.113、Playwright 1.66.1 按[原型说明](prototypes/operlith-v0.5/README.md)离屏复验。`verify.cjs`、`mobile-test.cjs`、`reach.cjs`、`contrast.cjs` 均通过。对应结果为 109 项、614 项和 140 个页面状态、16 项、14 组颜色，最低对比度为 4.858245456:1。脚本未记录 JavaScript 错误或 HTTP(S) 请求。此轮未修改 HTML，离屏结果不覆盖真实输入法或辅助技术。
+
+- Mac 优先使用 ARM64 原生窗口和隔离资源。Git 片段与外部变更见 [Git 原生候选验收](#git-原生候选验收)，SQLite 与系统概览见[后续本机原生检查](#后续本机原生检查)，SFTP 断连见 [SFTP 断连原生检查](#sftp-断连原生检查)。已有结果只覆盖所记录的候选与操作。SFTP 详情和恢复重试、系统进程筛选和退出仍待实窗复验。
+- 按 [UI 验收标准](04-ui-acceptance-standard.md)检查 `360x640`、`1024x768`、`1440x900`，弹窗追加 `360x240`。分别记录离屏布局、键盘和真实窗口结果。中文输入法组合、辅助技术、真实权限与缩放需要对应设备或系统设置验证，未取得证据时保留待验收。
+- Windows x64 和 Linux x86_64 的原生交互仍需在各自环境核验。Mac 优先不改变[正式发布平台](06-desktop-release.md)，也不代表其他平台已验收。
+- 按 [VNext 性能办法](10-vnext-product-design.md#性能设计原则及比较办法)固定 Release 构建、设备、刷新率、数据量和操作脚本，至少测五次。记录冷启动、热启动、P50/P95/P99、资源占用、帧时间与回收。输入到可见反馈需合成器记录或同步高帧率录像。当前缺少该证据，候选目标尚未实测确认。
