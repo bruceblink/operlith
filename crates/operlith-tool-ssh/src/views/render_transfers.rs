@@ -1,11 +1,12 @@
 //! 工作区底部有界传输任务列表。
 
 use gpui_kit::component::{
-    ActiveTheme, Disableable as _, Sizable as _, button::ButtonVariants as _, h_flex, v_flex,
+    ActiveTheme, Disableable as _, Sizable as _, WindowExt as _, button::ButtonVariants as _,
+    h_flex, v_flex,
 };
 use gpui_kit::{
-    ClickEvent, Context, IntoElement, ParentElement, SharedString, Styled, div, prelude::*, px,
-    relative,
+    App, ClickEvent, ClipboardItem, Context, IntoElement, ParentElement, SharedString, Styled,
+    Window, div, prelude::*, px, relative,
 };
 use operlith_domain::entities::{
     OverwritePolicy, TransferDirection, TransferStatus, TransferTask, format_bytes,
@@ -123,8 +124,8 @@ fn transfer_row(task: TransferTask, cx: &mut Context<SshView>) -> impl IntoEleme
     };
     let progress = transfer_progress(&task);
     let id = task.id.clone();
-    let id_for_overwrite = id.clone();
     let id_for_cancel = id.clone();
+    let error_details = transfer_error(&task).map(str::to_owned);
     h_flex()
         .debug_selector(|| "ssh-transfer-row".into())
         .w_full()
@@ -185,6 +186,20 @@ fn transfer_row(task: TransferTask, cx: &mut Context<SshView>) -> impl IntoEleme
                 .text_color(cx.theme().muted_foreground)
                 .child(progress),
         )
+        .when_some(error_details, |row, error| {
+            row.child(
+                operlith_ui::clickable_button(SharedString::from(format!(
+                    "ssh-transfer-details-{id}"
+                )))
+                .debug_selector(|| "ssh-transfer-error-details".into())
+                .outline()
+                .xsmall()
+                .label("错误详情")
+                .on_click(move |_: &ClickEvent, window, app| {
+                    open_transfer_error_dialog(error.clone(), window, app);
+                }),
+            )
+        })
         .when(!task.status.is_terminal(), |row| {
             row.child(
                 operlith_ui::clickable_button(SharedString::from(format!(
@@ -203,35 +218,78 @@ fn transfer_row(task: TransferTask, cx: &mut Context<SshView>) -> impl IntoEleme
                 task.status,
                 TransferStatus::Failed | TransferStatus::Cancelled
             ),
-            |row| {
-                row.child(
-                    operlith_ui::clickable_button(SharedString::from(format!(
-                        "retry-ssh-transfer-{id}"
-                    )))
-                    .outline()
-                    .xsmall()
-                    .label("重试")
-                    .on_click(cx.listener(
-                        move |this, _: &ClickEvent, _, cx| {
-                            this.retry_transfer(id.clone(), OverwritePolicy::Refuse, cx);
-                        },
-                    )),
-                )
-                .child(
-                    operlith_ui::clickable_button(SharedString::from(format!(
-                        "overwrite-retry-ssh-transfer-{id_for_overwrite}"
-                    )))
-                    .danger()
-                    .xsmall()
-                    .label("覆盖")
-                    .on_click(cx.listener(
-                        move |this, _: &ClickEvent, window, cx| {
-                            this.confirm_overwrite_retry(id_for_overwrite.clone(), window, cx);
-                        },
-                    )),
-                )
-            },
+            |row| row.child(transfer_retry_buttons(id, cx)),
         )
+}
+
+fn transfer_retry_buttons(
+    id: operlith_domain::entities::TransferId,
+    cx: &mut Context<SshView>,
+) -> impl IntoElement {
+    let id_for_retry = id.clone();
+    h_flex()
+        .gap(px(10.0))
+        .child(
+            operlith_ui::clickable_button(SharedString::from(format!("retry-ssh-transfer-{id}")))
+                .outline()
+                .xsmall()
+                .label("重试")
+                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                    this.retry_transfer(id_for_retry.clone(), OverwritePolicy::Refuse, cx);
+                })),
+        )
+        .child(
+            operlith_ui::clickable_button(SharedString::from(format!(
+                "overwrite-retry-ssh-transfer-{id}"
+            )))
+            .danger()
+            .xsmall()
+            .label("覆盖")
+            .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                this.confirm_overwrite_retry(id.clone(), window, cx);
+            })),
+        )
+}
+
+fn open_transfer_error_dialog(error: String, window: &mut Window, cx: &mut App) {
+    window.open_dialog(cx, move |dialog, window, _| {
+        let message = error.clone();
+        let copy = error.clone();
+        let height = (operlith_ui::responsive_dialog_max_height(window) - px(120.0))
+            .max(px(96.0))
+            .min(px(480.0));
+        dialog
+            .title("传输错误详情")
+            .width(operlith_ui::responsive_dialog_width(window, 640.0))
+            .max_h(operlith_ui::responsive_dialog_max_height(window))
+            .margin_top(operlith_ui::responsive_dialog_top(window))
+            .content(move |content, _, _| {
+                content.child(
+                    div()
+                        .id("ssh-transfer-error-scroll")
+                        .max_h(height)
+                        .overflow_y_scroll()
+                        .whitespace_normal()
+                        .child(
+                            div()
+                                .debug_selector(|| "ssh-transfer-error-text".into())
+                                .child(message.clone()),
+                        ),
+                )
+            })
+            .footer(
+                h_flex().w_full().justify_end().child(
+                    operlith_ui::clickable_button("ssh-transfer-error-copy")
+                        .debug_selector(|| "ssh-transfer-error-copy".into())
+                        .outline()
+                        .small()
+                        .label("复制错误信息")
+                        .on_click(move |_: &ClickEvent, _, app| {
+                            app.write_to_clipboard(ClipboardItem::new_string(copy.clone()));
+                        }),
+                ),
+            )
+    });
 }
 
 fn transfer_error(task: &TransferTask) -> Option<&str> {
@@ -283,6 +341,9 @@ mod tests {
             "/remote/file",
         );
         task.finish(Err("传输已取消".into()), true);
+        assert_eq!(transfer_error(&task), None);
+
+        task.status = TransferStatus::Completed;
         assert_eq!(transfer_error(&task), None);
 
         task.status = TransferStatus::Failed;

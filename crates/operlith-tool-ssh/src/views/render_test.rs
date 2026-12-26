@@ -392,7 +392,9 @@ impl SshDriver for MockSshDriver {
         _cancellation: TransferCancellation,
         _progress: SshProgressFn,
     ) -> Result<()> {
-        Err(DomainError::NotImplemented("mock download".into()))
+        Err(DomainError::ConnectionFailed(
+            "读取远程文件失败；远程临时文件可能仍存在，请检查目标目录".into(),
+        ))
     }
 
     async fn disconnect(&self, _profile_id: &SshProfileId) -> Result<()> {
@@ -426,6 +428,7 @@ mod restored_workspace_tests;
 mod ssh_manager_visual_test;
 mod support;
 mod toolbar_tests;
+mod transfer_detail_tests;
 mod workspace_tests;
 
 use support::*;
