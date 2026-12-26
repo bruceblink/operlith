@@ -54,7 +54,7 @@ fn sensor(
     snapshot.readings.push(value);
 }
 
-pub(super) fn snapshot(sequence: u64) -> Snapshot {
+pub(crate) fn snapshot(sequence: u64) -> Snapshot {
     use MonitorKind as M;
     use SensorKind as K;
     use Unit as U;

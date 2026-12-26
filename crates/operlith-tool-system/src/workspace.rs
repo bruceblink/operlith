@@ -383,6 +383,9 @@ mod construct;
 #[path = "workspace/delivery.rs"]
 mod delivery;
 #[cfg(test)]
+#[path = "workspace/freshness_recovery_tests.rs"]
+mod freshness_recovery_tests;
+#[cfg(test)]
 #[path = "workspace/tests.rs"]
 mod tests;
 #[path = "workspace/view.rs"]

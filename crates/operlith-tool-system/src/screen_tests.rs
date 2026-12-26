@@ -8,7 +8,7 @@ use gpui_kit::{AppContext, Entity, Modifiers, TestAppContext, VisualTestContext}
 use system_pulse_model::Screen;
 
 #[path = "screen_fixture.rs"]
-mod fixture;
+pub(crate) mod fixture;
 
 fn accept(
     view: &Entity<ScreenView>,
