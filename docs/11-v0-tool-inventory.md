@@ -86,6 +86,26 @@ cargo test --locked -p operlith-infra-ssh --test integration sftp_disconnect:: -
 
 运行前须配置隔离服务和测试连接。未配置 `OPERLITH_TEST_SSH_HOST` 时该测试会跳过实际连接。
 
+### SFTP 断连原生检查
+
+基于 `43a2b58b`，在 macOS ARM64、1280 × 800 的 `ui-preview -- ssh` 窗口，用合成配置连接本机隔离的 Debian 12.15/OpenSSH 9.2。两次同名上传均使用 768 MiB 文件。回环中继发现正在写入的专用临时文件后触发断连。
+
+短暂断连后，任务约在 1% 显示失败，并提供重试和覆盖。直接回读确认旧目标和同目录核验文件逐字节保持原样，临时文件已清除。持续离线时任务也约在 1% 显示失败，两个原文件保持原样，留下一个未提交临时文件。任务行错误文字被截断，通知消失后无法读到完整残留提示。详情查看和恢复重试仍待原生复验。
+
+详情修复提交为 `23c28a69`。GPUI 定向回归通过 1 项，覆盖焦点遍历、Enter 打开详情、完整复制和 Esc 关闭。已取消和已完成的任务不显示详情入口。`ui-preview ssh light 1280 800 --smoke` 确认窗口可打开并正常退出。Mac 锁屏，原生详情查看和网络恢复后的重试仍待复验。
+
+`cargo test-all` 通过 3,024 项，失败 0 项，忽略 33 项。`cargo fmt-check`、源码大小、`cargo check-all`、`cargo clippy-all`、主二进制和预览构建均通过。本轮 Docker 服务和中继已回收。
+
+本轮真实服务复验通过 5 项。运行前须配置隔离服务和测试连接。
+
+```sh
+cargo test --locked -p operlith-infra-ssh --test integration sftp_ -- --test-threads=1
+```
+
+### 系统诊断检查
+
+源码审核确认真实采样间隔可调整。当前没有真实暂停和恢复入口，HTML 原型中的暂停状态仅用于演示。合成测试中，`process_panel` 通过 8 项，进程身份、详情线程数和延迟采样状态各通过 1 项。进程筛选和退出仍需在原生窗口用自行启动的测试进程验证。
+
 ## 本机验证记录
 
 基线 `abce9bdb`，macOS ARM64，Rust 1.100.1。
