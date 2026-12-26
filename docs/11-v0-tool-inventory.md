@@ -35,7 +35,32 @@ Linux 组合根不注册剪贴板入口。其他九个工具在组合根注册�
 
 首条验证用例为 Git 文件差异与暂存。使用隔离的本地测试仓库，准备一个含两个文件改动和一个未跟踪文件的工作树。先在[原型 Develop](prototypes/operlith-v0.5/Operlith-V0.5-Interactive.html)核对资源树、文件筛选、差异和选中状态，再在现有[差异视图](../crates/operlith-tool-vcs/src/views/workspace_diff.rs)查看同一文件。原型仅展示合成差异。
 
-在现有[暂存操作](../crates/operlith-tool-vcs/src/views/vcs_view_ops_patch.rs)中核对暂存片段前后的仓库、文件和片段身份。暂存后用 `git diff --cached` 和 `git diff` 检查索引与工作树，未选改动应保留。切换文件或刷新后再次核对选择，过期片段应提示重新选择。失败时记录错误和实际索引状态。已有[状态转换测试](../crates/operlith-tool-vcs/src/views/vcs_view_ops_sync/tests.rs)覆盖暂存与取消暂存后的分组变化。Git 驱动已在真实临时仓库验证读回和局部暂存撤回。新原生窗口的完整操作流程仍待验收。
+在现有[暂存操作](../crates/operlith-tool-vcs/src/views/vcs_view_ops_patch.rs)中核对暂存片段前后的仓库、文件和片段身份。暂存后用 `git diff --cached` 和 `git diff` 检查索引与工作树，未选改动应保留。切换文件或刷新后再次核对选择，过期片段应提示重新选择。失败时记录错误和实际索引状态。已有[状态转换测试](../crates/operlith-tool-vcs/src/views/vcs_view_ops_sync/tests.rs)覆盖暂存与取消暂存后的分组变化。
+
+原型的目录范围筛选、文件选择和差异预览使用合成数据。原型显示只读差异。现有原生 Changes 视图支持按路径搜索、分组、暂存和撤回片段。提交与比较视图不提供片段写操作。
+
+## Git 原生候选验收
+
+以 `c8be5151` 为代码基线，使用独立的 Git 工作台预览和临时仓库。仓库不配置远端。准备两个文件的改动和一个未跟踪文件，并在一个文件中准备两个分离片段。状态目录须为仓库外尚不存在的绝对路径。将下面的路径替换为本次创建的临时路径后启动。
+
+```sh
+cargo run --locked -p operlith-bin --example git-workbench-preview -- --repo /绝对/临时仓库 --state-dir /绝对/新状态目录
+```
+
+在最近列表打开该仓库。搜索不存在的路径应显示空结果，搜索 `SRC/` 应显示对应文件。选择 `src/service.rs`，逐个暂存两个片段并撤回。每一步用 `git diff --cached` 和 `git diff` 查看差异，核对索引仅包含已选择的片段，工作树与其他文件保持原样。用 `git show :src/service.rs` 读取索引中的文件字节。打开文件历史，核对路径和基线提交。对末尾没有换行的文件重复暂存与撤回，用 `git show :tests/service_tests.rs` 读取索引中的实际字节。
+
+在 macOS ARM64、Rust 1.100.1 的 1280 × 800 GPUI 实窗中，搜索、空状态、片段暂存和撤回、文件历史均通过上述检查。第二片段的上下文包含末尾换行。末尾没有换行的 `tests/service_tests.rs` 暂存和撤回后，索引字节保持准确。
+
+候选版本的 Git 仓库集成测试通过 17 项。VCS 库测试通过 193 项，忽略 6 项。可用以下命令复验驱动和视图的相关测试。
+
+```sh
+cargo test --locked -p operlith-infra-git --test integration repository_tests:: -- --test-threads=1
+cargo test --locked -p operlith-tool-vcs --lib -- --test-threads=1
+```
+
+测试覆盖旧索引冲突和末尾换行状态变化后的旧片段标识。窗口操作使用真实临时仓库，索引和工作树由本机 Git 命令回读核对。
+
+其他程序同时修改工作树、SFTP、辅助技术、输入到实际显示的延迟及其他平台的原生窗口仍需单独验收。
 
 ## 本机验证记录
 
